@@ -110,11 +110,18 @@ export async function POST(req: Request) {
         if (subject.grade !== klass.grade) {
             return new NextResponse('That subject belongs to a different grade', { status: 400 });
         }
+        if (teacherProfileId) {
+            const teacher = await prisma.teacherProfile.findFirst({
+                where: { id: teacherProfileId, user: { schoolId: auth.schoolId! } },
+                select: { id: true },
+            });
+            if (!teacher) return new NextResponse('That teacher was not found in this school', { status: 400 });
+        }
 
         const item = await prisma.classSubject.upsert({
             where: { classId_subjectId: { classId, subjectId } },
             create: { classId, subjectId, teacherProfileId: teacherProfileId || null },
-            update: { teacherProfileId: teacherProfileId ?? undefined },
+            update: { teacherProfileId: teacherProfileId === undefined ? undefined : teacherProfileId || null },
             include: {
                 class: { select: { name: true, grade: true } },
                 subject: { select: { name: true, code: true, offering: true } },

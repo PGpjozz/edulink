@@ -19,6 +19,10 @@ export interface UserData {
     className?: string | null;
     classId?: string | null;
     grade?: string | null;
+    learnerProfileId?: string | null;
+    childLearnerProfileIds?: string[];
+    children?: string[];
+    parents?: string[];
 }
 
 export type ClassOption = { id: string; name: string; grade: string };
@@ -29,7 +33,13 @@ export interface SubjectData {
     code?: string | null;
     grade: string;
     offering?: 'COMPULSORY' | 'OPTIONAL';
-    classSubjects?: { classId: string; class?: { id: string; name: string; grade: string } }[];
+    classSubjects?: {
+        id?: string;
+        classId: string;
+        teacherProfileId?: string | null;
+        class?: { id: string; name: string; grade: string };
+        teacher?: { user: { firstName: string; lastName: string } } | null;
+    }[];
     teacherId?: string | null;
     teacher?: { user: { firstName: string; lastName: string } } | null;
 }

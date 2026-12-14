@@ -8,6 +8,7 @@ import { validateSaId, normalizeSaId } from '@/lib/sa-id';
 import { validatePassword, generateTemporaryPassword } from '@/lib/password';
 import { isProduction } from '@/lib/env';
 import { canManageUsers } from '@/lib/permissions';
+import { linkParentToLearners } from '@/lib/parent-links';
 
 // GET: Fetch users (Teachers, Learners, Admins)
 export async function GET(req: Request) {
@@ -30,19 +31,38 @@ export async function GET(req: Request) {
                 isActive: true,
                 permissions: true,
                 teacherProfile: { select: { id: true } },
-                learnerProfile: { select: { grade: true, classId: true, class: { select: { name: true, grade: true } } } },
+                learnerProfile: { select: { id: true, grade: true, classId: true, parentIds: true, class: { select: { name: true, grade: true } } } },
+                parentProfile: { select: { learnerIds: true } },
             },
             orderBy: { role: 'asc' }
         });
 
+        const learnerNameByProfile = new Map<string, string>();
+        const nameByUser = new Map<string, string>();
+        for (const u of users) {
+            nameByUser.set(u.id, `${u.firstName} ${u.lastName}`);
+            if (u.learnerProfile) learnerNameByProfile.set(u.learnerProfile.id, `${u.firstName} ${u.lastName}`);
+        }
+
         return NextResponse.json(
-            users.map((u) => ({
-                ...u,
-                teacherProfileId: u.teacherProfile?.id || null,
-                grade: u.learnerProfile?.grade ?? null,
-                classId: u.learnerProfile?.classId ?? null,
-                className: u.learnerProfile?.class ? `${u.learnerProfile.class.name} (Gr ${u.learnerProfile.class.grade})` : null,
-            }))
+            users.map(({ parentProfile, learnerProfile, ...u }) => {
+                const childIds = (parentProfile?.learnerIds ?? []).filter((id) => learnerNameByProfile.has(id));
+                const parentIds = (learnerProfile?.parentIds ?? []).filter((id) => nameByUser.has(id));
+                return {
+                    ...u,
+                    learnerProfile: learnerProfile
+                        ? { grade: learnerProfile.grade, classId: learnerProfile.classId, class: learnerProfile.class }
+                        : null,
+                    teacherProfileId: u.teacherProfile?.id || null,
+                    learnerProfileId: learnerProfile?.id ?? null,
+                    grade: learnerProfile?.grade ?? null,
+                    classId: learnerProfile?.classId ?? null,
+                    className: learnerProfile?.class ? `${learnerProfile.class.name} (Gr ${learnerProfile.class.grade})` : null,
+                    childLearnerProfileIds: u.role === 'PARENT' ? childIds : undefined,
+                    children: u.role === 'PARENT' ? childIds.map((id) => learnerNameByProfile.get(id)!) : undefined,
+                    parents: u.role === 'LEARNER' ? parentIds.map((id) => nameByUser.get(id)!) : undefined,
+                };
+            })
         );
     } catch (error) {
         console.error('Error fetching users:', error);
@@ -61,7 +81,7 @@ export async function POST(req: Request) {
     try {
         const body = await readJson<any>(req);
         if (body instanceof NextResponse) return body;
-        const { firstName, lastName, email, role, idNumber, password: rawPassword, grade, classId, learnerProfileId, departmentId, alsoTeaches } = body;
+        const { firstName, lastName, email, role, idNumber, password: rawPassword, grade, classId, learnerProfileId, learnerProfileIds, departmentId, alsoTeaches, parent: parentInput } = body;
 
         if (!firstName || !lastName || !role) {
             return new NextResponse('Missing required fields', { status: 400 });
@@ -120,15 +140,59 @@ export async function POST(req: Request) {
             }
         }
 
-        // Validate learnerProfileId for PARENT linking
-        let linkedLearnerProfile: { id: string } | null = null;
-        if (role === 'PARENT' && learnerProfileId) {
-            linkedLearnerProfile = await prisma.learnerProfile.findFirst({
-                where: { id: learnerProfileId, user: { schoolId: auth.schoolId as string } },
-                select: { id: true }
+        // Children to link when creating a PARENT (a list; the single id is still accepted).
+        const childIds: string[] = role === 'PARENT'
+            ? [...new Set([
+                  ...(Array.isArray(learnerProfileIds) ? learnerProfileIds : []),
+                  ...(learnerProfileId ? [learnerProfileId] : []),
+              ].filter((v): v is string => typeof v === 'string' && v.length > 0))]
+            : [];
+        if (childIds.length) {
+            const found = await prisma.learnerProfile.count({
+                where: { id: { in: childIds }, user: { schoolId: auth.schoolId as string } },
             });
-            if (!linkedLearnerProfile) {
-                return new NextResponse('Invalid learner profile ID', { status: 400 });
+            if (found !== childIds.length) {
+                return new NextResponse('One or more learners were not found in this school', { status: 400 });
+            }
+        }
+
+        // Optional parent when creating a LEARNER: link an existing parent, or create a new one.
+        let parentPlan:
+            | { kind: 'existing'; userId: string }
+            | { kind: 'new'; firstName: string; lastName: string; email: string; password: string }
+            | null = null;
+        if (role === 'LEARNER' && parentInput && typeof parentInput === 'object') {
+            if (parentInput.userId) {
+                const existingParent = await prisma.user.findFirst({
+                    where: { id: parentInput.userId, schoolId: auth.schoolId as string, role: 'PARENT' },
+                    select: { id: true },
+                });
+                if (!existingParent) return new NextResponse('That parent was not found in this school', { status: 400 });
+                parentPlan = { kind: 'existing', userId: existingParent.id };
+            } else {
+                const pEmail = String(parentInput.email ?? '').trim();
+                const pFirst = String(parentInput.firstName ?? '').trim();
+                const pLast = String(parentInput.lastName ?? '').trim();
+                const pPassword = String(parentInput.password ?? '').trim();
+                if (!pEmail || !pFirst || !pLast) {
+                    return new NextResponse("Enter the parent's first name, last name and email", { status: 400 });
+                }
+                const sameEmail = await prisma.user.findFirst({
+                    where: { email: { equals: pEmail, mode: 'insensitive' } },
+                    select: { id: true, role: true, schoolId: true },
+                });
+                if (sameEmail) {
+                    if (sameEmail.role === 'PARENT' && sameEmail.schoolId === auth.schoolId) {
+                        // Brother or sister of a child already at the school: reuse the parent.
+                        parentPlan = { kind: 'existing', userId: sameEmail.id };
+                    } else {
+                        return new NextResponse('That parent email already belongs to another account', { status: 409 });
+                    }
+                } else {
+                    const parentPasswordError = validatePassword(pPassword);
+                    if (parentPasswordError) return new NextResponse(`Parent password: ${parentPasswordError}`, { status: 400 });
+                    parentPlan = { kind: 'new', firstName: pFirst, lastName: pLast, email: pEmail, password: pPassword };
+                }
             }
         }
 
@@ -192,22 +256,53 @@ export async function POST(req: Request) {
                     },
                 }),
                 ...(role === 'PARENT' && {
-                    parentProfile: { create: { learnerIds: linkedLearnerProfile ? [linkedLearnerProfile.id] : [] } }
+                    parentProfile: { create: { learnerIds: [] } }
                 }),
-            }
+            },
+            include: { learnerProfile: { select: { id: true } } },
         });
 
-        // Bidirectional link: also add parent User ID to LearnerProfile.parentIds
-        if (role === 'PARENT' && linkedLearnerProfile) {
-            const existing = await prisma.learnerProfile.findUnique({
-                where: { id: linkedLearnerProfile.id },
-                select: { parentIds: true }
-            });
-            if (existing && !existing.parentIds.includes(user.id)) {
-                await prisma.learnerProfile.update({
-                    where: { id: linkedLearnerProfile.id },
-                    data: { parentIds: { push: user.id } }
+        if (role === 'PARENT' && childIds.length) {
+            await linkParentToLearners(auth.schoolId as string, user.id, childIds, 'add');
+        }
+
+        let parentResult: { id: string; email: string | null; name: string; created: boolean } | null = null;
+        if (role === 'LEARNER' && parentPlan && user.learnerProfile) {
+            let parentUserId: string;
+            if (parentPlan.kind === 'new') {
+                const created = await prisma.user.create({
+                    data: {
+                        firstName: parentPlan.firstName,
+                        lastName: parentPlan.lastName,
+                        email: parentPlan.email,
+                        password: await bcrypt.hash(parentPlan.password, 10),
+                        role: 'PARENT',
+                        schoolId: auth.schoolId as string,
+                        isActive: true,
+                        mustChangePassword: true,
+                        parentProfile: { create: { learnerIds: [] } },
+                    },
+                    select: { id: true },
                 });
+                parentUserId = created.id;
+                await writeAuditLog({
+                    schoolId: auth.schoolId,
+                    userId: auth.userId,
+                    action: 'CREATE_USER',
+                    entity: 'USER',
+                    entityId: created.id,
+                    details: { createdRole: 'PARENT', email: parentPlan.email, withLearner: user.id },
+                });
+            } else {
+                parentUserId = parentPlan.userId;
+            }
+            await linkParentToLearners(auth.schoolId as string, parentUserId, [user.learnerProfile.id], 'add');
+            const p = await prisma.user.findUnique({
+                where: { id: parentUserId },
+                select: { id: true, email: true, firstName: true, lastName: true },
+            });
+            if (p) {
+                parentResult = { id: p.id, email: p.email, name: `${p.firstName} ${p.lastName}`, created: parentPlan.kind === 'new' };
             }
         }
 
@@ -226,6 +321,8 @@ export async function POST(req: Request) {
             lastName: user.lastName,
             email: user.email,
             role: user.role,
+            idNumber: user.idNumber,
+            ...(parentResult ? { parent: parentResult } : {}),
             ...(usesDefaultPassword && !isProduction() ? { temporaryPassword: plainPassword } : {}),
         });
     } catch (error) {

@@ -21,6 +21,7 @@ import {
 import { Add as AddIcon } from '@mui/icons-material';
 import { DataGrid, GridColDef, GridToolbar } from '@mui/x-data-grid';
 import AddUserModal from '../../AddUserModal';
+import LearnerMultiSelect, { useSchoolLearners } from '../../_components/LearnerMultiSelect';
 import type { ClassOption, UserData } from '../../_components/types';
 
 function errorText(msg: string) {
@@ -47,6 +48,10 @@ export default function PrincipalUsersPage() {
     const [alsoTeaches, setAlsoTeaches] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [linking, setLinking] = useState<UserData | null>(null);
+    const [linkIds, setLinkIds] = useState<string[]>([]);
+    const [linkError, setLinkError] = useState('');
+    const { learners, loading: learnersLoading } = useSchoolLearners(!!linking);
 
     const fetchUsers = () => {
         setLoading(true);
@@ -99,6 +104,32 @@ export default function PrincipalUsersPage() {
         }
     };
 
+    const openLink = (row: UserData) => {
+        setLinking(row);
+        setLinkIds(row.childLearnerProfileIds ?? []);
+        setLinkError('');
+    };
+
+    const saveLink = async () => {
+        if (!linking) return;
+        setSaving(true);
+        setLinkError('');
+        try {
+            const res = await fetch(`/api/users/${linking.id}/children`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ learnerProfileIds: linkIds }),
+            });
+            if (!res.ok) throw new Error(errorText(await res.text()) || 'Could not save the children');
+            setLinking(null);
+            fetchUsers();
+        } catch (err) {
+            setLinkError(err instanceof Error ? err.message : 'Could not save the children');
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const userColumns: GridColDef[] = [
         { field: 'firstName', headerName: 'First Name', flex: 1 },
         { field: 'lastName', headerName: 'Last Name', flex: 1 },
@@ -110,13 +141,28 @@ export default function PrincipalUsersPage() {
             flex: 1,
             valueGetter: (_v, row) => (row?.role === 'LEARNER' ? row?.className || 'Not in a class' : '—'),
         },
+        {
+            field: 'family',
+            headerName: 'Children / Parents',
+            flex: 1.5,
+            valueGetter: (_v, row) => {
+                if (row?.role === 'PARENT') return row.children?.length ? row.children.join(', ') : 'No children linked';
+                if (row?.role === 'LEARNER') return row.parents?.length ? row.parents.join(', ') : 'No parent linked';
+                return '—';
+            },
+        },
         { field: 'isActive', headerName: 'Active', width: 90, type: 'boolean' },
         {
             field: 'actions',
             headerName: 'Actions',
-            width: 110,
+            width: 200,
             renderCell: (params) => (
-                <Button size="small" variant="outlined" onClick={() => openEdit(params.row)}>Edit</Button>
+                <Box display="flex" gap={1} alignItems="center" height="100%">
+                    <Button size="small" variant="outlined" onClick={() => openEdit(params.row)}>Edit</Button>
+                    {params.row.role === 'PARENT' && (
+                        <Button size="small" variant="outlined" onClick={() => openLink(params.row)}>Children</Button>
+                    )}
+                </Box>
             ),
         },
     ];
@@ -128,13 +174,28 @@ export default function PrincipalUsersPage() {
             <Box display="flex" justifyContent="space-between" mb={2}>
                 <Box>
                     <Typography variant="h6">School Users</Typography>
-                    <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, or deactivate an account.</Typography>
+                    <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, link parents to their children, or deactivate an account.</Typography>
                 </Box>
                 <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsUserModalOpen(true)}>Add user</Button>
             </Box>
             <Box sx={{ height: 480, width: '100%' }}>
                 <DataGrid rows={users} columns={userColumns} loading={loading} disableRowSelectionOnClick slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
             </Box>
+            <Dialog open={!!linking} onClose={() => setLinking(null)} maxWidth="sm" fullWidth>
+                <DialogTitle>Children of {linking?.firstName} {linking?.lastName}</DialogTitle>
+                <DialogContent>
+                    {linkError && <Alert severity="error" sx={{ mb: 2 }}>{linkError}</Alert>}
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                        Add every child this parent looks after. They see each one when they sign in and get their attendance alerts.
+                    </Typography>
+                    <LearnerMultiSelect learners={learners} loading={learnersLoading} value={linkIds} onChange={setLinkIds} />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setLinking(null)}>Cancel</Button>
+                    <Button variant="contained" onClick={saveLink} disabled={saving}>Save</Button>
+                </DialogActions>
+            </Dialog>
+
             <AddUserModal open={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} onSuccess={fetchUsers} />
 
             <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth="xs" fullWidth>

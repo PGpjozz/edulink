@@ -20,7 +20,7 @@ import {
     Typography,
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
-import AssignTeacherModal from '../../AssignTeacherModal';
+import SubjectTeachersDialog from '../../_components/SubjectTeachersDialog';
 import type { ClassOption, SubjectData, TeacherOption } from '../../_components/types';
 
 const GRADES = ['R', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -40,11 +40,7 @@ export default function PrincipalSubjectsPage() {
     const [classes, setClasses] = useState<ClassOption[]>([]);
     const [loading, setLoading] = useState(false);
     const [teacherOptions, setTeacherOptions] = useState<TeacherOption[]>([]);
-    const [assignOpen, setAssignOpen] = useState(false);
-    const [assignTitle, setAssignTitle] = useState('');
-    const [assignDescription, setAssignDescription] = useState<string>();
-    const [assignInitialTeacherProfileId, setAssignInitialTeacherProfileId] = useState<string | null>(null);
-    const [assignTargetId, setAssignTargetId] = useState<string | null>(null);
+    const [teachersFor, setTeachersFor] = useState<SubjectData | null>(null);
     const [name, setName] = useState('');
     const [code, setCode] = useState('');
     const [grade, setGrade] = useState('11');
@@ -116,33 +112,33 @@ export default function PrincipalSubjectsPage() {
             },
         },
         {
+            field: 'taughtBy',
+            headerName: 'Taught by',
+            flex: 1.2,
+            valueGetter: (_v, row: SubjectData) => {
+                const links = row?.classSubjects ?? [];
+                if (links.length === 0) return 'No class yet';
+                const names = links.map((cs) =>
+                    cs.teacher ? `${cs.teacher.user.firstName} ${cs.teacher.user.lastName}` : null,
+                );
+                const distinct = [...new Set(names)];
+                if (distinct.length === 1) return distinct[0] ?? 'No teacher yet';
+                return links
+                    .map((cs, i) => `${cs.class?.name ?? '?'}: ${names[i] ?? 'none'}`)
+                    .join(', ');
+            },
+        },
+        {
             field: 'actions', headerName: 'Actions', width: 280,
             renderCell: (params) => (
                 <Box display="flex" gap={1}>
                     <Button size="small" variant="outlined" onClick={() => openEdit(params.row)}>Edit</Button>
-                    <Button size="small" variant="outlined" onClick={() => {
-                        setAssignTargetId(params.row.id);
-                        setAssignTitle(`Assign teacher: ${params.row.name}`);
-                        setAssignDescription('Default teacher for this subject. Each class can still have its own teacher.');
-                        setAssignInitialTeacherProfileId(params.row.teacherId || null);
-                        setAssignOpen(true);
-                    }}>Teacher</Button>
+                    <Button size="small" variant="outlined" onClick={() => setTeachersFor(params.row)}>Teachers</Button>
                     <Button size="small" color="error" onClick={() => removeSubject(params.row)}>Delete</Button>
                 </Box>
             ),
         },
     ];
-
-    const handleSaveAssignment = async (teacherProfileId: string | null) => {
-        if (!assignTargetId) return;
-        const res = await fetch('/api/subjects', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ subjectId: assignTargetId, teacherProfileId }),
-        });
-        if (!res.ok) throw new Error(await res.text());
-        fetchSubjects();
-    };
 
     const handleAddSubject = async () => {
         setError('');
@@ -230,7 +226,7 @@ export default function PrincipalSubjectsPage() {
         <Box>
             <Typography variant="h6" gutterBottom>Subjects</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Compulsory subjects go to every class in the grade. Otherwise pick the classes in that grade that take it.
+                Compulsory subjects go to every class in the grade. Otherwise pick the classes in that grade that take it. Use Teachers to choose who teaches it: one teacher for every class, or one per class.
             </Typography>
             {error && !editing && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <Box display="flex" gap={2} mb={2} flexWrap="wrap" alignItems="center">
@@ -269,7 +265,7 @@ export default function PrincipalSubjectsPage() {
             <Box sx={{ height: 480, width: '100%' }}>
                 <DataGrid rows={subjects} columns={subjectColumns} loading={loading} disableRowSelectionOnClick />
             </Box>
-            <AssignTeacherModal open={assignOpen} onClose={() => setAssignOpen(false)} title={assignTitle} description={assignDescription} teachers={teacherOptions} initialTeacherProfileId={assignInitialTeacherProfileId} onSave={handleSaveAssignment} />
+            <SubjectTeachersDialog subject={teachersFor} teachers={teacherOptions} onClose={() => setTeachersFor(null)} onSaved={fetchSubjects} />
 
             <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth="sm" fullWidth>
                 <DialogTitle>Edit {editing?.name}</DialogTitle>

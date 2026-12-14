@@ -14,12 +14,15 @@ import {
     MenuItem,
     Alert,
     Box,
-    Snackbar,
     InputAdornment,
     IconButton,
     Typography
 } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
+import { Refresh as RefreshIcon } from '@mui/icons-material';
+import { validateSaId } from '@/lib/sa-id';
+import LearnerMultiSelect, { useSchoolLearners } from './_components/LearnerMultiSelect';
+import CredentialsDialog, { type Credential } from './_components/CredentialsDialog';
+import { generateFriendlyPassword } from './_components/passwords';
 
 interface AddUserModalProps {
     open: boolean;
@@ -27,14 +30,17 @@ interface AddUserModalProps {
     onSuccess: () => void;
 }
 
-interface LearnerOption {
-    id: string;
-    profileId: string;
-    name: string;
-    grade: string;
-}
+const ROLE_LABELS: Record<string, string> = {
+    TEACHER: 'Teacher',
+    HOD: 'Head of department',
+    LEARNER: 'Learner',
+    PARENT: 'Parent',
+    SCHOOL_ADMIN: 'Admin',
+};
 
-const GRADES = ['8', '9', '10', '11', '12'];
+function gradeOrder(g: string) {
+    return g === 'R' ? 0 : Number(g) || 99;
+}
 
 export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalProps) {
     const [firstName, setFirstName] = useState('');
@@ -42,44 +48,36 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
     const [email, setEmail] = useState('');
     const [role, setRole] = useState('TEACHER');
     const [idNumber, setIdNumber] = useState('');
-    const [grade, setGrade] = useState('8');
-    const [learnerProfileId, setLearnerProfileId] = useState('');
+    const [grade, setGrade] = useState('');
+    const [childIds, setChildIds] = useState<string[]>([]);
     const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const [successInfo, setSuccessInfo] = useState('');
+    const [created, setCreated] = useState<Credential[] | null>(null);
     const [alsoTeaches, setAlsoTeaches] = useState(false);
-    const [learners, setLearners] = useState<LearnerOption[]>([]);
     const [classes, setClasses] = useState<{ id: string; name: string; grade: string }[]>([]);
     const [classId, setClassId] = useState('');
+    const { learners, loading: learnersLoading } = useSchoolLearners(open && role === 'PARENT');
 
     useEffect(() => {
         if (!open) return;
-        if (role === 'LEARNER') {
-            fetch('/api/classes')
-                .then((r) => r.json())
-                .then((data) => setClasses(Array.isArray(data) ? data.map((c) => ({ id: c.id, name: c.name, grade: String(c.grade) })) : []))
-                .catch(() => setClasses([]));
-        }
-        if (role === 'PARENT') {
-            fetch('/api/learners')
-                .then(r => r.json())
-                .then((data: any[]) => setLearners(
-                    Array.isArray(data) ? data.map(l => ({
-                        id: l.user?.id ?? l.userId,
-                        profileId: l.id,
-                        name: `${l.user?.firstName ?? ''} ${l.user?.lastName ?? ''}`.trim(),
-                        grade: l.grade ?? ''
-                    })) : []
-                ))
-                .catch(() => setLearners([]));
-        }
-    }, [open, role]);
+        setPassword(generateFriendlyPassword());
+        setCreated(null);
+        fetch('/api/classes')
+            .then((r) => r.json())
+            .then((data) => setClasses(Array.isArray(data) ? data.map((c) => ({ id: c.id, name: c.name, grade: String(c.grade) })) : []))
+            .catch(() => setClasses([]));
+    }, [open]);
+
+    // Only offer grades that have a class, so a learner always lands on a register.
+    const grades = [...new Set(classes.map((c) => c.grade))].sort((a, b) => gradeOrder(a) - gradeOrder(b));
+    useEffect(() => {
+        if (!grade && grades.length) setGrade(grades[0]);
+    }, [grade, grades]);
 
     const reset = () => {
         setFirstName(''); setLastName(''); setEmail(''); setIdNumber('');
-        setGrade('8'); setLearnerProfileId(''); setClassId(''); setPassword(''); setRole('TEACHER');
+        setChildIds([]); setClassId(''); setPassword(generateFriendlyPassword()); setError('');
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -92,6 +90,15 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
             setError('Password is required');
             setLoading(false);
             return;
+        }
+
+        if (role === 'LEARNER') {
+            const check = validateSaId(idNumber);
+            if (!check.valid) {
+                setError(check.error || 'Enter a valid 13-digit ID number');
+                setLoading(false);
+                return;
+            }
         }
 
         if (role === 'LEARNER' && !classId) {
@@ -113,7 +120,7 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                     password: finalPassword,
                     grade: role === 'LEARNER' ? grade : undefined,
                     classId: role === 'LEARNER' ? classId : undefined,
-                    learnerProfileId: role === 'PARENT' && learnerProfileId ? learnerProfileId : undefined,
+                    learnerProfileIds: role === 'PARENT' ? childIds : undefined,
                     alsoTeaches: role === 'SCHOOL_ADMIN' ? alsoTeaches : undefined,
                 }),
             });
@@ -130,11 +137,15 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                 throw new Error(display || 'Failed to create user');
             }
 
-            const login = role === 'LEARNER' ? `ID: ${idNumber}` : `Email: ${email}`;
-            setSuccessInfo(`User created. Login: ${login} | Password: ${finalPassword}`);
+            const label = ROLE_LABELS[role] ?? role;
+            const children = learners.filter((l) => childIds.includes(l.profileId)).map((l) => l.name);
+            setCreated([{
+                who: `${label}: ${firstName.trim()} ${lastName.trim()}`,
+                login: role === 'LEARNER' ? idNumber.replace(/\D/g, '') : email.trim(),
+                password: finalPassword,
+                note: role === 'PARENT' && children.length ? `Linked to ${children.join(', ')}` : undefined,
+            }]);
             onSuccess();
-            reset();
-            onClose();
         } catch (err: any) {
             setError(err?.message || 'Error creating user.');
         } finally {
@@ -142,21 +153,22 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
         }
     };
 
+    if (created) {
+        return (
+            <CredentialsDialog
+                open={open}
+                title="Account created"
+                items={created}
+                onClose={() => { reset(); onClose(); }}
+                onAddAnother={() => { reset(); setCreated(null); }}
+            />
+        );
+    }
+
     return (
         <>
-            <Snackbar
-                open={!!successInfo}
-                autoHideDuration={12000}
-                onClose={() => setSuccessInfo('')}
-                anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-            >
-                <Alert severity="success" onClose={() => setSuccessInfo('')} sx={{ width: '100%' }}>
-                    {successInfo}
-                </Alert>
-            </Snackbar>
-
             <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-                <DialogTitle>Add New User</DialogTitle>
+                <DialogTitle>Add a person</DialogTitle>
                 <form onSubmit={handleSubmit}>
                     <DialogContent>
                         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -232,8 +244,14 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                                     required
                                     value={idNumber}
                                     onChange={(e) => setIdNumber(e.target.value)}
-                                    helperText="Learners log in with their ID number"
+                                    inputProps={{ inputMode: 'numeric' }}
+                                    helperText="13-digit South African ID number. Learners sign in with it."
                                 />
+                                {grades.length === 0 && (
+                                    <Alert severity="warning" sx={{ mt: 1 }}>
+                                        Create a class first (Classes). Every learner is placed in a class.
+                                    </Alert>
+                                )}
                                 <FormControl fullWidth margin="dense">
                                     <InputLabel>Grade</InputLabel>
                                     <Select
@@ -245,7 +263,7 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                                         }}
                                         required
                                     >
-                                        {GRADES.map(g => <MenuItem key={g} value={g}>Grade {g}</MenuItem>)}
+                                        {grades.map(g => <MenuItem key={g} value={g}>Grade {g}</MenuItem>)}
                                     </Select>
                                 </FormControl>
                                 <FormControl fullWidth margin="dense" required>
@@ -267,40 +285,29 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                         )}
 
                         {role === 'PARENT' && (
-                            <FormControl fullWidth margin="dense">
-                                <InputLabel>Link to Learner (optional)</InputLabel>
-                                <Select
-                                    value={learnerProfileId}
-                                    label="Link to Learner (optional)"
-                                    onChange={(e) => setLearnerProfileId(e.target.value)}
-                                >
-                                    <MenuItem value=""><em>None — link later</em></MenuItem>
-                                    {learners.map(l => (
-                                        <MenuItem key={l.profileId} value={l.profileId}>
-                                            {l.name} (Grade {l.grade})
-                                        </MenuItem>
-                                    ))}
-                                </Select>
-                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, ml: 1 }}>
-                                    Linking enables attendance alerts and portal access for this child.
-                                </Typography>
-                            </FormControl>
+                            <LearnerMultiSelect
+                                learners={learners}
+                                loading={learnersLoading}
+                                value={childIds}
+                                onChange={setChildIds}
+                                label="Their children (optional)"
+                                helperText="Pick every child at this school. You can change this later from Users."
+                            />
                         )}
 
                         <TextField
                             margin="dense"
-                            label="Initial Password"
+                            label="First password"
                             fullWidth
-                            type={showPassword ? 'text' : 'password'}
+                            required
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Minimum 8 characters"
-                            helperText="The user must change this password after first login."
+                            helperText="Easy to read out. They choose their own at first sign-in."
                             InputProps={{
                                 endAdornment: (
                                     <InputAdornment position="end">
-                                        <IconButton onClick={() => setShowPassword(p => !p)} edge="end">
-                                            {showPassword ? <VisibilityOff /> : <Visibility />}
+                                        <IconButton onClick={() => setPassword(generateFriendlyPassword())} edge="end" aria-label="Generate a new password">
+                                            <RefreshIcon />
                                         </IconButton>
                                     </InputAdornment>
                                 )
@@ -311,7 +318,7 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                     <DialogActions sx={{ p: 3 }}>
                         <Button onClick={onClose} disabled={loading}>Cancel</Button>
                         <Button type="submit" variant="contained" disabled={loading}>
-                            Create User
+                            {loading ? 'Creating…' : 'Create'}
                         </Button>
                     </DialogActions>
                 </form>

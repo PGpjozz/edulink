@@ -16,7 +16,16 @@ export async function GET() {
             include: {
                 teacher: { include: { user: { select: { firstName: true, lastName: true } } } },
                 department: { select: { id: true, name: true } },
-                classSubjects: { select: { classId: true, class: { select: { id: true, name: true, grade: true } } } },
+                classSubjects: {
+                    select: {
+                        id: true,
+                        classId: true,
+                        teacherProfileId: true,
+                        class: { select: { id: true, name: true, grade: true } },
+                        teacher: { select: { user: { select: { firstName: true, lastName: true } } } },
+                    },
+                    orderBy: { class: { name: 'asc' } },
+                },
                 _count: { select: { assessments: true, quizzes: true, classSubjects: true } },
             },
             orderBy: [{ grade: 'asc' }, { name: 'asc' }],
@@ -53,7 +62,7 @@ export async function PATCH(req: Request) {
 
         const existingSubject = await prisma.subject.findFirst({
             where: { id: subjectId, schoolId: auth.schoolId as string },
-            select: { id: true }
+            select: { id: true, teacherId: true }
         });
 
         if (!existingSubject) {
@@ -108,6 +117,21 @@ export async function PATCH(req: Request) {
             await attachCompulsorySubject(auth.schoolId as string, subjectId);
         } else if (Array.isArray(classIds)) {
             await assignSubjectToClasses(auth.schoolId as string, subjectId, classIds);
+        }
+
+        // The subject's teacher is the default for its classes. Pass it on to every class that has
+        // no teacher yet or still had the previous default; a class given its own teacher keeps them.
+        if (teacherProfileId !== undefined) {
+            await prisma.classSubject.updateMany({
+                where: {
+                    subjectId,
+                    OR: [
+                        { teacherProfileId: null },
+                        ...(existingSubject.teacherId ? [{ teacherProfileId: existingSubject.teacherId }] : []),
+                    ],
+                },
+                data: { teacherProfileId: teacherProfileId || null },
+            });
         }
 
         return NextResponse.json(updated);
