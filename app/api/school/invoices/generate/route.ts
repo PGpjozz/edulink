@@ -26,7 +26,8 @@ export async function POST() {
             where: { id: auth.schoolId as string },
             include: {
                 users: {
-                    where: { role: 'LEARNER' },
+                    // Only current learners: not those who left (switched off at year end).
+                    where: { role: 'LEARNER', isActive: true, learnerProfile: { classId: { not: null } } },
                     include: {
                         learnerProfile: {
                             include: {

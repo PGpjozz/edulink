@@ -26,11 +26,10 @@ export async function GET(req: Request) {
 
     try {
         const sp = new URL(req.url).searchParams;
-        const scope = await resolveCommentScope(auth, { subjectId: sp.get('subjectId'), classId: sp.get('classId') });
-        if (!scope) return new NextResponse('Not found or not allowed', { status: 404 });
-
         const calendar = await loadTermCalendar(schoolId);
         const { term, year } = readPeriod(sp.get('term'), sp.get('year'), termForDate(new Date(), calendar));
+        const scope = await resolveCommentScope(auth, { subjectId: sp.get('subjectId'), classId: sp.get('classId'), year });
+        if (!scope) return new NextResponse('Not found or not allowed', { status: 404 });
         const learnerIds = scope.learners.map((l) => l.id);
         const tone = (['formal', 'encouraging', 'brief'] as const).find((t) => t === sp.get('tone')) ?? 'formal';
 
@@ -101,11 +100,10 @@ export async function PUT(req: Request) {
         }>(req);
         if (body instanceof NextResponse) return body;
 
-        const scope = await resolveCommentScope(auth, { subjectId: body.subjectId, classId: body.classId });
-        if (!scope) return new NextResponse('Not found or not allowed', { status: 404 });
-
         const calendar = await loadTermCalendar(schoolId);
         const { term, year } = readPeriod(body.term, body.year, termForDate(new Date(), calendar));
+        const scope = await resolveCommentScope(auth, { subjectId: body.subjectId, classId: body.classId, year });
+        if (!scope) return new NextResponse('Not found or not allowed', { status: 404 });
         if (!Array.isArray(body.comments) || body.comments.length > 500) {
             return new NextResponse('Invalid comments', { status: 400 });
         }

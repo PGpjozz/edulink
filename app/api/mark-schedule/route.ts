@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
-import { canAccessSubject, getLearnersForSubject, getStaffContext } from '@/lib/staff-context';
+import { canAccessSubject, getStaffContext } from '@/lib/staff-context';
+import { classLearnersForYear, subjectLearnersForYear } from '@/lib/cohort';
 import { capsLevel } from '@/lib/caps';
 import { assessmentTerm, toPercent, weightedAverage } from '@/lib/grading';
 import { subjectIdsForLearnerClass } from '@/lib/learner-subjects';
@@ -30,20 +31,13 @@ export async function GET(req: Request) {
         const term = Math.min(4, Math.max(1, Number(sp.get('term')) || now.term));
         const year = Number(sp.get('year')) || now.year;
 
-        const klass = await prisma.class.findFirst({
+        const found = await prisma.class.findFirst({
             where: { id: classId, schoolId },
-            select: {
-                id: true,
-                name: true,
-                grade: true,
-                teacherProfileId: true,
-                learners: {
-                    select: { id: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
-                    orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }],
-                },
-            },
+            select: { id: true, name: true, grade: true, teacherProfileId: true },
         });
-        if (!klass) return new NextResponse('Class not found', { status: 404 });
+        if (!found) return new NextResponse('Class not found', { status: 404 });
+        // The class list for that year: after year end, the recorded list.
+        const klass = { ...found, learners: await classLearnersForYear(schoolId, found.id, year) };
 
         const base = (l: (typeof klass.learners)[number]) => [l.user.lastName, l.user.firstName, l.user.idNumber ?? ''];
         const baseCols = ['Surname', 'First name', 'ID number'];
@@ -52,7 +46,7 @@ export async function GET(req: Request) {
             if (!(await canAccessSubject(auth, subjectId))) return new NextResponse('Forbidden', { status: 403 });
             if (auth.role === 'TEACHER') {
                 // A subject teacher only gets learners they teach this subject to.
-                const mine = new Set((await getLearnersForSubject(auth, subjectId)).map((l) => l.id));
+                const mine = new Set((await subjectLearnersForYear(auth, subjectId, year)).map((l) => l.id));
                 klass.learners = klass.learners.filter((l) => mine.has(l.id));
                 if (klass.learners.length === 0) return new NextResponse('You do not teach this subject to this class', { status: 403 });
             }

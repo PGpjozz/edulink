@@ -108,3 +108,50 @@ describe('csv', () => {
         assert.equal(toCsv([['=SUM(A1)', 'a,b', 'ok']]), `'=SUM(A1),"a,b",ok`);
     });
 });
+
+import { CHOOSE, LEAVE, chunk, gradeNum, isUsualLeavingGrade, suggestTarget, topGrade, yearRisk } from '../../lib/year-end';
+
+describe('year end', () => {
+    const classes = [
+        { id: 'r', name: 'Grade R', grade: 'R' },
+        { id: '8a', name: '8A', grade: '8' },
+        { id: '8b', name: '8B', grade: '8' },
+        { id: '9b', name: '9B', grade: '9' },
+        { id: '9a', name: '9A', grade: '9' },
+        { id: '11a', name: '11A', grade: '11' },
+        { id: '12a', name: '12A', grade: '12' },
+    ];
+    it('reads grades', () => {
+        assert.equal(gradeNum('R'), 0);
+        assert.equal(gradeNum('Grade R'), 0);
+        assert.equal(gradeNum('Grade 9'), 9);
+        assert.equal(topGrade(classes), 12);
+    });
+    it('keeps the class letter when moving up', () => {
+        assert.equal(suggestTarget(classes[1], classes), '9a');
+        assert.equal(suggestTarget(classes[2], classes), '9b');
+    });
+    it('only the last grade leaves; a missing next class must be chosen', () => {
+        assert.equal(suggestTarget(classes[6], classes), LEAVE);
+        assert.equal(suggestTarget(classes[3], classes), CHOOSE); // no Grade 10 class yet
+        assert.equal(suggestTarget(classes[0], classes), CHOOSE); // no Grade 1 class
+        assert.equal(isUsualLeavingGrade('7'), true);
+        assert.equal(isUsualLeavingGrade('9'), false);
+    });
+    it('flags learners from their year marks', () => {
+        assert.equal(yearRisk([]).risk, 'no-marks');
+        assert.equal(yearRisk([{ name: 'Maths', mark: null }]).risk, 'no-marks');
+        assert.equal(yearRisk([{ name: 'Maths', mark: 60 }, { name: 'English', mark: 70 }]).risk, 'ok');
+        const check = yearRisk([{ name: 'Maths', mark: 35 }, { name: 'English', mark: 65 }]);
+        assert.equal(check.risk, 'check');
+        assert.equal(check.average, 50);
+        assert.equal(yearRisk([{ name: 'Maths', mark: 25 }, { name: 'English', mark: 80 }]).risk, 'high');
+        const many = yearRisk(['A', 'B', 'C', 'D'].map((name) => ({ name, mark: 38 })));
+        assert.equal(many.risk, 'high');
+        assert.equal(many.below40.length, 4);
+    });
+    it('splits moves into batches', () => {
+        assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+        assert.deepEqual(chunk([], 2), []);
+    });
+});

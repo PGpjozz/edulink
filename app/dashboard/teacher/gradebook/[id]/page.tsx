@@ -82,7 +82,7 @@ export default function MasterGradebook() {
     const fetchData = useCallback(async (quiet = false) => {
         if (!quiet) setLoading(true);
         try {
-            const res = await fetch(`/api/subjects/${subjectId}/grades`);
+            const res = await fetch(`/api/subjects/${subjectId}/grades?year=${year}`);
             if (!res.ok) throw new Error(await res.text());
             const json: GradebookData = await res.json();
             setData(json);
@@ -98,7 +98,7 @@ export default function MasterGradebook() {
         } finally {
             setLoading(false);
         }
-    }, [subjectId]);
+    }, [subjectId, year]);
 
     useEffect(() => {
         if (subjectId) fetchData();

@@ -80,7 +80,7 @@ export default function AssessmentGrading() {
             const [assessmentRes, gradesRes, learnersRes, subsRes] = await Promise.all([
                 fetch(`/api/assessments/${assessmentId}`),
                 fetch(`/api/grades?assessmentId=${assessmentId}`),
-                fetch(`/api/subjects/${subjectId}/learners`),
+                fetch(`/api/subjects/${subjectId}/learners?assessmentId=${assessmentId}`),
                 fetch(`/api/assessments/${assessmentId}/submissions`),
             ]);
 
