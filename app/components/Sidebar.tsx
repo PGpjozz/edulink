@@ -72,6 +72,8 @@ const ADMIN_NAV = [
     { label: 'Departments', icon: <School />, path: '/dashboard/principal/departments' },
     { label: 'Admissions', icon: <AppRegistration />, path: '/dashboard/principal/admissions' },
     { label: 'Report comments', icon: <AutoAwesome />, path: '/dashboard/principal/report-comments' },
+    { label: 'Mark schedules', icon: <MenuBookIcon />, path: '/dashboard/principal/sa-sams' },
+    { label: 'Year end', icon: <School />, path: '/dashboard/principal/year-end' },
     { label: 'Library & Assets', icon: <Inventory />, path: '/dashboard/principal/assets' },
     { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription' },
     { label: 'Audit Logs', icon: <HistoryIcon />, path: '/dashboard/principal/audit-logs' },

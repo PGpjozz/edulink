@@ -44,7 +44,7 @@ type Learner = {
     id: string;
     classId?: string | null;
     class?: { id: string; name: string } | null;
-    user: { firstName: string; lastName: string };
+    user: { firstName: string; lastName: string; idNumber?: string | null };
 };
 type Grade = { learnerId: string; assessmentId: string; score: number };
 type GradebookData = {
@@ -197,13 +197,17 @@ export default function MasterGradebook() {
     const exportCSV = () => {
         if (!data) return;
         const header = [
-            'Learner',
+            'Surname',
+            'First name',
+            'ID number',
             'Class',
             ...assessments.map((a) => `${a.title} (/${a.totalMarks}, weight ${a.weight})`),
             termFilter === 'all' ? 'Year mark %' : `Term ${termFilter} mark %`,
         ];
         const rows = learners.map((l) => [
-            `${l.user.firstName} ${l.user.lastName}`,
+            l.user.lastName,
+            l.user.firstName,
+            l.user.idNumber ?? '',
             l.class?.name ?? '',
             ...assessments.map((a) => scores[cellKey(l.id, a.id)] ?? ''),
             termMark(l.id) ?? '',
