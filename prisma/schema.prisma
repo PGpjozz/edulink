@@ -54,6 +54,8 @@ model School {
 
   // Settings
   gradesOffered  String[]      // e.g. ["8", "9", "10", "11", "12"]
+  /// Bell schedule for the timetable: { days: string[], periods: { label, start, end, kind: "LESSON" | "BREAK" }[] }
+  timetableConfig Json?
 
   // Relations
   users          User[]
@@ -276,6 +278,8 @@ model ClassSubject {
   subject          Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   teacherProfileId String?
   teacher          TeacherProfile? @relation(fields: [teacherProfileId], references: [id], onDelete: SetNull)
+  /// How many lessons of this subject the class has each week (used by the timetable generator).
+  periodsPerWeek   Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

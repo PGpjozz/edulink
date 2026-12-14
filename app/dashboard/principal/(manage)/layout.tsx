@@ -12,6 +12,7 @@ const TABS = [
     { label: 'Classes & Grades', href: '/dashboard/principal/classes' },
     { label: 'Teachers & Staff', href: '/dashboard/principal/users' },
     { label: 'Subjects', href: '/dashboard/principal/subjects' },
+    { label: 'Timetable', href: '/dashboard/principal/timetable' },
     { label: 'Departments', href: '/dashboard/principal/departments' },
 ] as const;
 
@@ -43,7 +44,7 @@ function PrincipalManageLayoutInner({ children }: { children: React.ReactNode })
             <Container maxWidth="xl">
                 <PageHeader
                     title="School Management"
-                    subtitle="Overview, classes, staff, subjects, and departments."
+                    subtitle="Overview, classes, staff, subjects, timetable and departments."
                 />
                 <Paper
                     sx={{

@@ -40,3 +40,21 @@ a {
     color-scheme: dark;
   }
 }
+
+/* Printing a timetable: drop navigation and controls, keep the grid. */
+@media print {
+  .no-print,
+  nav,
+  header,
+  aside,
+  .MuiDrawer-root,
+  .MuiTabs-root,
+  .MuiToggleButtonGroup-root,
+  .MuiAppBar-root {
+    display: none !important;
+  }
+  .timetable-print {
+    break-inside: avoid;
+    border: none !important;
+  }
+}

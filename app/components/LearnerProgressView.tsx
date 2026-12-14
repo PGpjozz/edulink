@@ -278,7 +278,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
             {tabValue === 1 && (
                 <Box component={motion.div} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                     <Typography variant="h5" fontWeight="bold" gutterBottom>Weekly Schedule</Typography>
-                    <TimetableView timetable={data.learner.timetable} />
+                    <TimetableView timetable={data.learner.timetable} showTeacher />
                 </Box>
             )}
 

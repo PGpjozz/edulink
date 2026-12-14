@@ -54,6 +54,16 @@ export default function TeacherDashboard() {
     const [timetableOpen, setTimetableOpen] = useState(false);
     const [selectedClass, setSelectedClass] = useState<ClassInfo | null>(null);
     const [addLearnerClass, setAddLearnerClass] = useState<ClassInfo | null>(null);
+    const [myTimetable, setMyTimetable] = useState<{ timetable: unknown; lessons: number } | null>(null);
+    const [myTimetableOpen, setMyTimetableOpen] = useState(false);
+
+    const openMyTimetable = () => {
+        setMyTimetableOpen(true);
+        fetch('/api/timetable/mine')
+            .then((r) => r.json())
+            .then((d) => setMyTimetable({ timetable: d.timetable, lessons: d.lessons ?? 0 }))
+            .catch(() => setMyTimetable({ timetable: null, lessons: 0 }));
+    };
     const router = useRouter();
     const { data: session } = useSession();
     const mayAddLearners = canManageUsers({
@@ -105,11 +115,16 @@ export default function TeacherDashboard() {
                             : `${subjects.length} subjects assigned · ${classes.length} classes`
                     }
                     actions={
-                        session?.user?.role === 'HOD' ? (
-                            <Button variant="outlined" onClick={() => router.push('/dashboard/hod')}>
-                                Department overview
+                        <Box display="flex" gap={1} flexWrap="wrap">
+                            <Button variant="contained" startIcon={<Schedule />} onClick={openMyTimetable}>
+                                My timetable
                             </Button>
-                        ) : undefined
+                            {session?.user?.role === 'HOD' && (
+                                <Button variant="outlined" onClick={() => router.push('/dashboard/hod')}>
+                                    Department overview
+                                </Button>
+                            )}
+                        </Box>
                     }
                 />
 
@@ -253,12 +268,25 @@ export default function TeacherDashboard() {
                         fetch('/api/classes').then((res) => res.json()).then((data) => setClasses(Array.isArray(data) ? data : [])).catch(() => {});
                     }}
                 />
+                <Dialog open={myTimetableOpen} onClose={() => setMyTimetableOpen(false)} maxWidth="lg" fullWidth>
+                    <Box p={3}>
+                        <Typography variant="h5" fontWeight="bold" gutterBottom>My week</Typography>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                            {myTimetable ? `${myTimetable.lessons} lessons a week across your classes` : 'Loading…'}
+                        </Typography>
+                        {myTimetable && <TimetableView timetable={myTimetable.timetable} />}
+                        <Box mt={2} display="flex" justifyContent="flex-end" gap={1}>
+                            <Button onClick={() => window.print()}>Print</Button>
+                            <Button onClick={() => setMyTimetableOpen(false)}>Close</Button>
+                        </Box>
+                    </Box>
+                </Dialog>
                 <Dialog open={timetableOpen} onClose={() => setTimetableOpen(false)} maxWidth="lg" fullWidth>
                     <Box p={3}>
                         <Typography variant="h5" fontWeight="bold" gutterBottom>
                             {selectedClass?.name} — weekly schedule
                         </Typography>
-                        <TimetableView timetable={selectedClass?.timetable} />
+                        <TimetableView timetable={selectedClass?.timetable} showTeacher />
                         <Box mt={2} display="flex" justifyContent="flex-end">
                             <Button onClick={() => setTimetableOpen(false)}>Close</Button>
                         </Box>
