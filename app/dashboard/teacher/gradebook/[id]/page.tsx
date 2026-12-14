@@ -28,6 +28,7 @@ import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import { toPercent, weightedAverage } from '@/lib/grading';
+import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 
 type Assessment = {
     id: string;
@@ -74,6 +75,7 @@ export default function MasterGradebook() {
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const [termFilter, setTermFilter] = useState<number | 'all'>(currentTerm());
     const [classFilter, setClassFilter] = useState('all');
+    const markTermChosen = useSchoolTermDefault<number | 'all'>(setTermFilter, (t) => t);
 
     const cellKey = (learnerId: string, assessmentId: string) => `${learnerId}:${assessmentId}`;
 
@@ -255,7 +257,7 @@ export default function MasterGradebook() {
                         size="small"
                         exclusive
                         value={termFilter}
-                        onChange={(_, v) => v !== null && setTermFilter(v)}
+                        onChange={(_, v) => { if (v !== null) { markTermChosen(); setTermFilter(v); } }}
                     >
                         {[1, 2, 3, 4].map((t) => (
                             <ToggleButton key={t} value={t}>Term {t}</ToggleButton>

@@ -18,6 +18,7 @@ import {
     Switch,
     Typography,
 } from '@mui/material';
+import { termForDate, type TermCalendar } from '@/lib/terms';
 
 export type AssessmentFormValue = {
     id: string;
@@ -49,10 +50,11 @@ const TYPES = [
     { value: 'ORAL', label: 'Oral' },
 ];
 
+let calendarCache: TermCalendar | null = null;
+
 function termOf(dateStr: string): { term: number; year: number } {
-    const d = dateStr ? new Date(dateStr) : new Date();
-    const month = d.getMonth() + 1;
-    return { term: month <= 3 ? 1 : month <= 6 ? 2 : month <= 9 ? 3 : 4, year: d.getFullYear() };
+    const d = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
+    return termForDate(d, calendarCache);
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -69,6 +71,19 @@ export default function AddAssessmentModal({ open, onClose, onSuccess, subjectId
     const [released, setReleased] = useState(true);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (!open || calendarCache) return;
+        fetch('/api/school/terms')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (!d) return;
+                calendarCache = d.calendar ?? {};
+                if (!termTouched && date) setTerm(termOf(date).term);
+            })
+            .catch(() => undefined);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
 
     useEffect(() => {
         if (!open) return;

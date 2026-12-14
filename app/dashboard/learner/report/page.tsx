@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { useSearchParams } from 'next/navigation';
 import ReportCard from '@/app/components/ReportCard';
+import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 import { ArrowBack } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 
@@ -32,6 +33,10 @@ function LearnerReportPageInner() {
         const t = searchParams.get('term');
         return t && ['1', '2', '3', '4', 'year'].includes(t) ? t : currentTerm();
     });
+    const markPeriodChosen = useSchoolTermDefault<string>(
+        (v) => { if (!searchParams.get('term')) setPeriod(v); },
+        (t) => String(t)
+    );
 
     useEffect(() => {
         const qs = new URLSearchParams();
@@ -61,7 +66,7 @@ function LearnerReportPageInner() {
                 <Typography variant="h5" fontWeight="bold" sx={{ flexGrow: 1 }}>
                     Academic Report Card
                 </Typography>
-                <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v) => v && setPeriod(v)}>
+                <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v) => { if (v) { markPeriodChosen(); setPeriod(v); } }}>
                     {['1', '2', '3', '4'].map((t) => (
                         <ToggleButton key={t} value={t}>Term {t}</ToggleButton>
                     ))}

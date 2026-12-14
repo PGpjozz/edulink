@@ -26,6 +26,7 @@ import { motion } from 'framer-motion';
 import AnalyticsChart from './AnalyticsChart';
 import TimetableView from './TimetableView';
 import SubjectHub from './SubjectHub';
+import { useSchoolTermDefault } from './useSchoolTerm';
 import BehaviorTracker from './BehaviorTracker';
 import AIInsightsSection from './AIInsightsSection';
 import { MenuBook, EmojiEvents, HistoryEdu, AutoAwesome } from '@mui/icons-material';
@@ -64,6 +65,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
         const m = new Date().getMonth() + 1;
         return String(m <= 3 ? 1 : m <= 6 ? 2 : m <= 9 ? 3 : 4);
     });
+    const markPeriodChosen = useSchoolTermDefault<string>(setPeriod, (t) => String(t));
 
     useEffect(() => {
         const qs = new URLSearchParams();
@@ -107,7 +109,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
             size="small"
             exclusive
             value={period}
-            onChange={(_, v) => v && setPeriod(v)}
+            onChange={(_, v) => { if (v) { markPeriodChosen(); setPeriod(v); } }}
             sx={{ flexWrap: 'wrap' }}
         >
             {['1', '2', '3', '4'].map((t) => (

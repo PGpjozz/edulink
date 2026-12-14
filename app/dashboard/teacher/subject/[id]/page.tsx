@@ -32,6 +32,7 @@ import SubjectHub from '@/app/components/SubjectHub';
 import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
+import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 
 interface AssessmentData extends AssessmentFormValue {
     term: number;
@@ -59,6 +60,7 @@ export default function SubjectDetail() {
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const [termFilter, setTermFilter] = useState<number | 'all'>(currentTerm());
     const year = new Date().getFullYear();
+    const markTermChosen = useSchoolTermDefault<number | 'all'>(setTermFilter, (t) => t);
 
     const fetchAssessments = useCallback(() => {
         Promise.resolve().then(() => setLoading(true));
@@ -241,7 +243,7 @@ export default function SubjectDetail() {
                             size="small"
                             exclusive
                             value={termFilter}
-                            onChange={(_, v) => v !== null && setTermFilter(v)}
+                            onChange={(_, v) => { if (v !== null) { markTermChosen(); setTermFilter(v); } }}
                         >
                             {[1, 2, 3, 4].map((t) => (
                                 <ToggleButton key={t} value={t}>Term {t}</ToggleButton>

@@ -24,7 +24,7 @@ export function useUploadsEnabled(): boolean | null {
 }
 
 type Props = {
-    kind: 'handin' | 'homework' | 'resource';
+    kind: 'handin' | 'homework' | 'resource' | 'logo';
     value: string;
     onChange: (url: string) => void;
     /** Called with the original file name after an upload. */

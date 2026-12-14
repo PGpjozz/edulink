@@ -16,6 +16,8 @@ import {
 } from '@mui/material';
 import { useThemeContext } from '@/app/theme/ThemeContext';
 import { Palette, CloudUpload } from '@mui/icons-material';
+import FileOrLinkInput from '@/app/components/FileOrLinkInput';
+import TermDates from './TermDates';
 
 export default function BrandingSettings() {
     const [loading, setLoading] = useState(true);
@@ -50,11 +52,12 @@ export default function BrandingSettings() {
             });
 
             if (res.ok) {
-                setMessage({ type: 'success', text: 'Branding updated successfully!' });
+                setMessage({ type: 'success', text: 'Saved.' });
                 setPrimaryColor(branding.primaryColor); // Instant update in UI
                 if (branding.logoUrl) setLogoUrl(branding.logoUrl);
             } else {
-                setMessage({ type: 'error', text: 'Failed to update branding.' });
+                const d = await res.json().catch(() => ({}));
+                setMessage({ type: 'error', text: d.error || 'Failed to update branding.' });
             }
         } catch (err) {
             setMessage({ type: 'error', text: 'An unexpected error occurred.' });
@@ -68,8 +71,8 @@ export default function BrandingSettings() {
     return (
         <Container maxWidth="md" sx={{ mt: 4 }}>
             <Box mb={4}>
-                <Typography variant="h4" fontWeight="bold">School Branding</Typography>
-                <Typography color="text.secondary">Customize how BrightCampus looks for your staff and parents.</Typography>
+                <Typography variant="h4" fontWeight="bold">School settings</Typography>
+                <Typography color="text.secondary">Logo, colours and term dates.</Typography>
             </Box>
 
             {message.text && (
@@ -87,17 +90,22 @@ export default function BrandingSettings() {
                                     <CloudUpload color="primary" />
                                     <Typography variant="h6" fontWeight="bold">Logo & Identity</Typography>
                                 </Box>
-                                <TextField
-                                    fullWidth
-                                    label="Logo URL"
-                                    variant="outlined"
+                                {branding.logoUrl && (
+                                    <Box
+                                        component="img"
+                                        src={branding.logoUrl}
+                                        alt="School logo"
+                                        sx={{ height: 80, width: 80, objectFit: 'contain', mb: 2, display: 'block' }}
+                                    />
+                                )}
+                                <FileOrLinkInput
+                                    kind="logo"
                                     value={branding.logoUrl}
-                                    onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })}
-                                    placeholder="https://example.com/logo.png"
-                                    sx={{ mb: 2 }}
+                                    onChange={(url) => setBranding({ ...branding, logoUrl: url })}
+                                    label="Logo link"
                                 />
                                 <Typography variant="caption" color="text.secondary">
-                                    Provide a public URL to your school's logo. Recommended size: 200x200px.
+                                    A square PNG or JPG works best (about 200×200 px). It appears on report cards.
                                 </Typography>
                             </CardContent>
                         </Card>
@@ -151,6 +159,10 @@ export default function BrandingSettings() {
                     </Grid>
                 </Grid>
             </form>
+
+            <Box mt={4} mb={6}>
+                <TermDates />
+            </Box>
         </Container>
     );
 }
