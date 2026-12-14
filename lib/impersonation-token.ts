@@ -25,7 +25,11 @@ export function verifyImpersonationToken(
 
         const payload = decoded.slice(0, lastColon);
         const signature = decoded.slice(lastColon + 1);
-        if (!signature || sign(payload) !== signature) return null;
+        const expected = Buffer.from(sign(payload));
+        const provided = Buffer.from(signature);
+        if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) {
+            return null;
+        }
 
         const [providerUserId, targetUserId, expiresRaw] = payload.split(':');
         const expiresAt = Number(expiresRaw);

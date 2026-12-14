@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import bcrypt from "bcryptjs";
 import { getNextAuthSecret } from "./env";
 import { verifyImpersonationToken } from "./impersonation-token";
+import { checkRateLimit } from "./rate-limit";
 import {
     type DashboardRole,
     defaultDashboardRole,
@@ -101,7 +102,7 @@ export const authOptions: NextAuthOptions = {
                 password: { label: "Password", type: "password" },
                 impersonationToken: { label: "Impersonation Token", type: "text" },
             },
-            async authorize(credentials) {
+            async authorize(credentials, req) {
                 if (credentials?.impersonationToken) {
                     return authorizeImpersonation(credentials.impersonationToken);
                 }
@@ -112,6 +113,19 @@ export const authOptions: NextAuthOptions = {
 
                 const { password } = credentials;
                 const normalizedIdentifier = credentials.identifier.trim();
+
+                // Slow down password guessing: per account, and per client IP.
+                const headers = (req?.headers ?? {}) as Record<string, string | string[] | undefined>;
+                const forwarded = headers['x-forwarded-for'];
+                const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0].trim()
+                    || (headers['x-real-ip'] as string | undefined)
+                    || 'unknown';
+                const windowMs = 15 * 60 * 1000;
+                const byAccount = checkRateLimit(`login:id:${normalizedIdentifier.toLowerCase()}`, 10, windowMs);
+                const byIp = checkRateLimit(`login:ip:${ip}`, 30, windowMs);
+                if (!byAccount.allowed || !byIp.allowed) {
+                    throw new Error("Too many sign-in attempts. Please wait 15 minutes and try again.");
+                }
 
                 const user = await prisma.user.findFirst({
                     where: normalizedIdentifier.includes('@')

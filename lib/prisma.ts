@@ -52,15 +52,22 @@ if (
     globalForPrisma.prisma = undefined;
 }
 
-export const prisma =
-    globalForPrisma.prisma ??
-    (connectionString
-        ? prismaClientSingleton(connectionString)
-        : (() => {
-              throw new Error('DATABASE_URL is not set');
-          })());
-
-if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.prisma = prisma;
-    globalForPrisma.prismaDatabaseUrl = connectionString;
+/**
+ * Create the client on first use rather than at import time, so `next build` can collect
+ * page data for API routes without a database (e.g. preview builds with no DATABASE_URL).
+ */
+function getPrisma(): PrismaClientSingleton {
+    if (!globalForPrisma.prisma) {
+        globalForPrisma.prisma = prismaClientSingleton(connectionString ?? '');
+        globalForPrisma.prismaDatabaseUrl = connectionString;
+    }
+    return globalForPrisma.prisma;
 }
+
+export const prisma = new Proxy({} as PrismaClientSingleton, {
+    get(_target, prop) {
+        const client = getPrisma();
+        const value = Reflect.get(client, prop, client);
+        return typeof value === 'function' ? value.bind(client) : value;
+    },
+});

@@ -14,7 +14,7 @@ Before onboarding a real school:
 - [ ] Configure Resend (`RESEND_API_KEY`, `EMAIL_FROM`) for invites and password reset
 - [ ] Configure PayFast (`PAYFAST_*` vars, `PAYFAST_SANDBOX=false`)
 - [ ] Do **not** set `ENABLE_DEV_ROUTES` in production
-- [ ] Run `npx prisma migrate deploy` (or `db push` for first deploy)
+- [ ] Schema is applied by `prisma db push` during `npm run build` (the migrations folder is not complete, so don't use `migrate deploy`). Back up the database before deploying schema changes.
 - [ ] Set `CRON_SECRET` (32+ random characters) so the daily billing job can run
 - [ ] Leave `ENABLE_DEMO_ACCOUNTS` unset on the live site (the build then deactivates the demo logins)
 

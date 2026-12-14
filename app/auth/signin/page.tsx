@@ -82,9 +82,11 @@ function SignInPage() {
       if (result?.error) {
         const raw = result.error.toLowerCase();
         setError(
-          raw.includes('suspended') || raw.includes('inactive')
-            ? 'This school is suspended. Contact BrightCampus to restore access.'
-            : 'Invalid email or password',
+          raw.includes('too many')
+            ? 'Too many sign-in attempts. Please wait 15 minutes and try again.'
+            : raw.includes('suspended') || raw.includes('inactive')
+              ? 'This school is suspended. Contact BrightCampus to restore access.'
+              : 'Invalid email or password',
         );
       } else {
         router.push('/dashboard');
