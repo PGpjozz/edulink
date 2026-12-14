@@ -4,6 +4,7 @@ import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
 import { canManageSchool } from '@/lib/permissions';
 import { checkScore } from '@/lib/grading';
+import { notifyMarksAvailable } from '@/lib/marks-notify';
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -101,7 +102,7 @@ export async function POST(req: Request) {
 
         const assessment = await prisma.assessment.findFirst({
             where: { id: assessmentId, subject: { schoolId: auth.schoolId as string } },
-            select: { id: true, subjectId: true, totalMarks: true }
+            select: { id: true, subjectId: true, totalMarks: true, released: true }
         });
 
         if (!assessment) {
@@ -153,6 +154,15 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Some marks could not be saved', problems }, { status: 400 });
         }
 
+        const alreadyMarked = new Set(
+            (
+                await prisma.grade.findMany({
+                    where: { assessmentId, learnerId: { in: toSave.map((g) => g.learnerId) } },
+                    select: { learnerId: true },
+                })
+            ).map((g) => g.learnerId)
+        );
+
         const results = await prisma.$transaction(async (tx: TxClient) => {
             if (toRemove.length > 0) {
                 await tx.grade.deleteMany({ where: { assessmentId, learnerId: { in: toRemove } } });
@@ -187,6 +197,11 @@ export async function POST(req: Request) {
                 )
             );
         }, { timeout: 20_000, maxWait: 10_000 });
+
+        if (assessment.released) {
+            const newlyMarked = toSave.map((g) => g.learnerId).filter((id) => !alreadyMarked.has(id));
+            await notifyMarksAvailable(assessmentId, newlyMarked).catch((e) => console.error('Mark notifications failed', e));
+        }
 
         await writeAuditLog({
             schoolId: auth.schoolId,

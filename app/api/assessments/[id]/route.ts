@@ -5,6 +5,7 @@ import { requireAuth, readJson, writeAuditLog, type AuthContext } from '@/lib/ap
 import { canAccessSubject } from '@/lib/staff-context';
 import { canManageSchool } from '@/lib/permissions';
 import { assessmentTerm, checkAssessmentInput } from '@/lib/grading';
+import { notifyMarksAvailable } from '@/lib/marks-notify';
 
 const STAFF = ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'];
 
@@ -77,6 +78,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         }
 
         const updated = await prisma.assessment.update({ where: { id }, data });
+
+        if (!found.assessment.released && updated.released) {
+            await notifyMarksAvailable(id).catch((e) => console.error('Mark notifications failed', e));
+        }
 
         await writeAuditLog({
             schoolId: auth.schoolId,

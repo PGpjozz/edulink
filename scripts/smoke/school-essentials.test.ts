@@ -91,3 +91,20 @@ describe('uploads and links', () => {
         assert.equal(checkFileLink('/api/files?path=%E0%A4%A', 'school-a').ok, false);
     });
 });
+
+import { parseCsv, parseCsvObjects, toCsv } from '../../lib/csv';
+
+describe('csv', () => {
+    it('reads quotes, commas and new lines inside quotes', () => {
+        const rows = parseCsv('a,b\r\n"x, y","line1\nline2"\r\n"say ""hi""",2\n');
+        assert.deepEqual(rows, [['a', 'b'], ['x, y', 'line1\nline2'], ['say "hi"', '2']]);
+    });
+    it('reads semicolon files and a BOM, and normalises headers', () => {
+        const { headers, rows } = parseCsvObjects('\uFEFFFirst Name;ID Number\nThandi;0801015800080\n');
+        assert.deepEqual(headers, ['first_name', 'id_number']);
+        assert.equal(rows[0].id_number, '0801015800080');
+    });
+    it('writes safe CSV that will not run formulas in Excel', () => {
+        assert.equal(toCsv([['=SUM(A1)', 'a,b', 'ok']]), `'=SUM(A1),"a,b",ok`);
+    });
+});

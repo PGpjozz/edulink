@@ -4,6 +4,7 @@ import { requireAuth, writeAuditLog } from '@/lib/api-auth';
 import { canManageFinance } from '@/lib/permissions';
 import { sendEmail } from '@/lib/email';
 import { invoiceIssuedEmailHtml } from '@/lib/notifications-delivery';
+import { createNotifications } from '@/lib/notifications';
 import { getTuitionFee } from '@/lib/subscription';
 import { requireSchoolFeature } from '@/lib/school-subscription';
 
@@ -76,6 +77,17 @@ export async function POST() {
 
             const parentIds = learnerUser.learnerProfile.parentIds ?? [];
             if (parentIds.length === 0) continue;
+
+            // In-app notice, so parents see it even when email is not set up.
+            await createNotifications(
+                parentIds.map((parentId) => ({
+                    userId: parentId,
+                    title: 'New school fee invoice',
+                    message: `${title} for ${learnerUser.firstName}: R ${tuitionAmount.toFixed(2)}, due ${dueDate.toLocaleDateString('en-ZA')}.`,
+                    type: 'BILLING' as const,
+                    link: '/dashboard/parent/billing',
+                }))
+            ).catch((e) => console.error('Invoice notifications failed', e));
 
             const parents = await prisma.user.findMany({
                 where: { id: { in: parentIds } },

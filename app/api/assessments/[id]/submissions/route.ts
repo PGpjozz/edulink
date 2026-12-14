@@ -6,6 +6,7 @@ import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
 import { learnerTakesSubject } from '@/lib/learner-subjects';
 import { checkScore } from '@/lib/grading';
 import { checkFileLink } from '@/lib/uploads';
+import { notifyMarksAvailable } from '@/lib/marks-notify';
 
 /** Assessment types learners hand work in for. */
 const HAND_IN_TYPES = ['ASSIGNMENT', 'PROJECT', 'PRACTICAL'];
@@ -198,6 +199,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             }
             return sub;
         });
+
+        if (score != null) {
+            await notifyMarksAvailable(id, [learnerId]).catch((e) => console.error('Mark notifications failed', e));
+        }
 
         await writeAuditLog({
             schoolId: auth.schoolId,

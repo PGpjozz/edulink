@@ -48,7 +48,7 @@ export async function getAnnouncementRecipientIds(
             if (!grade) return [];
             {
                 const learners = await prisma.learnerProfile.findMany({
-                    where: { grade },
+                    where: { grade, user: { schoolId, isActive: true } },
                     select: { userId: true, parentIds: true },
                 });
                 const parentIds = learners.flatMap((l) => l.parentIds);
@@ -59,7 +59,7 @@ export async function getAnnouncementRecipientIds(
             if (!classId) return [];
             {
                 const learners = await prisma.learnerProfile.findMany({
-                    where: { classId },
+                    where: { classId, class: { schoolId }, user: { isActive: true } },
                     select: { userId: true, parentIds: true },
                 });
                 const parentIds = learners.flatMap((l) => l.parentIds);
