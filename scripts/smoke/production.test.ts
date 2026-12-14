@@ -10,6 +10,7 @@ import { canManageAdmissions, hasPermission } from '../../lib/permissions';
 import { calculateSchoolBill, getTierDefaultFee, getEffectiveMonthlyFee } from '../../lib/provider-pricing';
 import { getTuitionFee } from '../../lib/subscription';
 import { createImpersonationToken, verifyImpersonationToken } from '../../lib/impersonation-token';
+import { isAuthorizedCronRequest } from '../../lib/cron-auth';
 
 describe('SA ID validation', () => {
     it('accepts a valid test ID', () => {
@@ -159,5 +160,32 @@ describe('Impersonation tokens', () => {
         assert.ok(parsed);
         assert.equal(parsed?.providerUserId, 'provider-1');
         assert.equal(parsed?.targetUserId, 'user-2');
+    });
+});
+
+describe('Cron authorization', () => {
+    const secret = 'a'.repeat(40);
+    const req = (auth?: string) =>
+        new Request('https://example.com/api/provider/cron/billing', {
+            headers: auth ? { authorization: auth } : {},
+        });
+
+    it('accepts the configured bearer secret', () => {
+        process.env.CRON_SECRET = secret;
+        assert.equal(isAuthorizedCronRequest(req(`Bearer ${secret}`)), true);
+    });
+
+    it('rejects a wrong or missing secret', () => {
+        process.env.CRON_SECRET = secret;
+        assert.equal(isAuthorizedCronRequest(req('Bearer wrong')), false);
+        assert.equal(isAuthorizedCronRequest(req()), false);
+    });
+
+    it('rejects everything when CRON_SECRET is unset or too short', () => {
+        delete process.env.CRON_SECRET;
+        assert.equal(isAuthorizedCronRequest(req('Bearer ')), false);
+        process.env.CRON_SECRET = 'short';
+        assert.equal(isAuthorizedCronRequest(req('Bearer short')), false);
+        delete process.env.CRON_SECRET;
     });
 });

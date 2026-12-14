@@ -1,3 +1,4 @@
+import { DEMO_SCHOOL_SUBDOMAIN } from '@/lib/demo';
 import { prisma } from '@/lib/prisma';
 import { calculateSchoolBill, type BillingTier } from '@/lib/provider-pricing';
 import { writeAuditLog } from '@/lib/api-auth';
@@ -147,6 +148,8 @@ export async function generateBillsForAllSchools(providerUserId: string) {
         where: {
             isActive: true,
             subscriptionStatus: { in: ['ACTIVE', 'PAST_DUE', 'TRIALING'] },
+            // Never bill the public demo school.
+            OR: [{ subdomain: null }, { subdomain: { not: DEMO_SCHOOL_SUBDOMAIN } }],
         },
         select: { id: true, name: true, trialEndsAt: true, subscriptionStatus: true },
     });

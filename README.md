@@ -15,7 +15,8 @@ Before onboarding a real school:
 - [ ] Configure PayFast (`PAYFAST_*` vars, `PAYFAST_SANDBOX=false`)
 - [ ] Do **not** set `ENABLE_DEV_ROUTES` in production
 - [ ] Run `npx prisma migrate deploy` (or `db push` for first deploy)
-- [ ] Remove or rotate any demo seed credentials
+- [ ] Set `CRON_SECRET` (32+ random characters) so the daily billing job can run
+- [ ] Leave `ENABLE_DEMO_ACCOUNTS` unset on the live site (the build then deactivates the demo logins)
 
 ## Local development
 
@@ -58,6 +59,8 @@ curl "http://localhost:3000/api/setup?secret=brightcampus-setup-2026"
 | `PAYFAST_MERCHANT_KEY` | Production | PayFast merchant key |
 | `PAYFAST_PASSPHRASE` | Production | PayFast passphrase |
 | `PAYFAST_SANDBOX` | No | `true` for sandbox (default) |
+| `CRON_SECRET` | Production | Bearer secret for the scheduled billing job (min 32 chars) |
+| `ENABLE_DEMO_ACCOUNTS` | No | `true` to create and show the public demo logins; leave unset on the live site |
 | `ENABLE_DEV_ROUTES` | No | Never set in production; enables setup/seed routes |
 | `ALLOW_PAYMENT_SIMULATION` | No | Set `false` to disable even in dev |
 
@@ -70,6 +73,18 @@ curl "http://localhost:3000/api/setup?secret=brightcampus-setup-2026"
 | `npm run start` | Start production server |
 | `npm run lint` | ESLint |
 | `npm test` | Smoke tests (SA ID, password policy, env) |
+
+## Scheduled billing
+
+`vercel.json` runs `GET /api/provider/cron/billing` daily at 04:00 UTC (06:00 SAST). Each run issues
+this month's bill for every active school past its trial (once per month), skips the demo school,
+and suspends schools with bills 30+ days overdue. Vercel sends `Authorization: Bearer $CRON_SECRET`.
+
+On another host, call it from any scheduler:
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://YOUR_DOMAIN/api/provider/cron/billing
+```
 
 ## School onboarding flow
 

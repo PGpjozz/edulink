@@ -1,6 +1,11 @@
 /**
- * Upsert the public demo logins shown on /auth/signin.
- * Safe to run on every build: it only touches the Westview demo school and those four accounts.
+ * Manage the public demo logins shown on /auth/signin.
+ *
+ * - ENABLE_DEMO_ACCOUNTS=true: upsert the Westview demo school and its four accounts (password123).
+ * - Otherwise (the default): make sure the demo school and its accounts are deactivated, so the
+ *   publicly known passwords can't be used to sign in to a live database.
+ *
+ * Safe to run on every build: it only touches the Westview demo school and its users.
  */
 import { config } from 'dotenv';
 import { resolve } from 'path';
@@ -28,6 +33,24 @@ const pool = new Pool({
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
 const DEMO_PASSWORD = 'password123';
+const DEMO_SUBDOMAIN = 'westview';
+const DEMO_ENABLED = process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+
+async function disableDemo() {
+  const school = await prisma.school.findUnique({ where: { subdomain: DEMO_SUBDOMAIN } });
+  if (!school) {
+    console.log('Demo accounts disabled (ENABLE_DEMO_ACCOUNTS is not true). No demo school found.');
+    return;
+  }
+  const { count } = await prisma.user.updateMany({
+    where: { schoolId: school.id, isActive: true },
+    data: { isActive: false },
+  });
+  if (school.isActive) {
+    await prisma.school.update({ where: { id: school.id }, data: { isActive: false } });
+  }
+  console.log(`Demo accounts disabled (ENABLE_DEMO_ACCOUNTS is not true). Deactivated ${count} demo user(s).`);
+}
 
 async function main() {
   const password = await bcrypt.hash(DEMO_PASSWORD, 10);
@@ -143,7 +166,11 @@ async function main() {
 }
 
 try {
-  await main();
+  if (DEMO_ENABLED) {
+    await main();
+  } else {
+    await disableDemo();
+  }
 } finally {
   await prisma.$disconnect();
   await pool.end();

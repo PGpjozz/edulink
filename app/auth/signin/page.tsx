@@ -34,6 +34,9 @@ const DEMO_ACCOUNTS = [
   { role: 'Learner', identifier: '0801015001085', password: 'password123' },
 ] as const;
 
+/** Demo logins are only shown when ENABLE_DEMO_ACCOUNTS=true at build time (see next.config.ts). */
+const SHOW_DEMO_ACCOUNTS = process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === 'true';
+
 function SignInPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -219,6 +222,7 @@ function SignInPage() {
             </Button>
           </Box>
 
+          {SHOW_DEMO_ACCOUNTS && (
           <Box
             sx={{
               mt: 1,
@@ -266,6 +270,7 @@ function SignInPage() {
               ))}
             </Stack>
           </Box>
+          )}
 
           <Divider sx={{ my: 2 }} />
           <Typography variant="body2" color="text.secondary" textAlign="center">
