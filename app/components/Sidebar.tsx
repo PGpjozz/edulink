@@ -67,6 +67,7 @@ const ADMIN_NAV = [
     { label: 'Data Hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics' },
     { label: 'Classes', icon: <Class />, path: '/dashboard/principal/classes' },
     { label: 'Users', icon: <Person />, path: '/dashboard/principal/users' },
+    { label: 'Import', icon: <AppRegistration />, path: '/dashboard/principal/import' },
     { label: 'Subjects', icon: <Book />, path: '/dashboard/principal/subjects' },
     { label: 'Departments', icon: <School />, path: '/dashboard/principal/departments' },
     { label: 'Admissions', icon: <AppRegistration />, path: '/dashboard/principal/admissions' },
