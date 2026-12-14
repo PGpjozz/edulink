@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canAccessSubject } from '@/lib/staff-context';
 import { canManageSchool } from '@/lib/permissions';
+import { assessmentTerm, checkAssessmentInput } from '@/lib/grading';
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -25,6 +26,11 @@ export async function GET(req: Request) {
             return new NextResponse('Subject not found', { status: 404 });
         }
 
+        const learnerProfile =
+            auth.role === 'LEARNER'
+                ? await prisma.learnerProfile.findUnique({ where: { userId: auth.userId }, select: { id: true } })
+                : null;
+
         const assessments = await prisma.assessment.findMany({
             where: {
                 subjectId,
@@ -32,11 +38,32 @@ export async function GET(req: Request) {
             },
             orderBy: { date: 'asc' },
             include: {
-                _count: { select: { grades: true } }
+                _count: { select: { grades: true, submissions: true } },
+                ...(learnerProfile
+                    ? {
+                          submissions: {
+                              where: { learnerId: learnerProfile.id },
+                              select: { id: true, fileUrl: true, submittedAt: true, grade: true, feedback: true },
+                          },
+                      }
+                    : {}),
             }
         });
 
-        return NextResponse.json(assessments);
+        return NextResponse.json(
+            assessments.map((a) => {
+                const { term, year } = assessmentTerm(a);
+                const out: Record<string, unknown> = { ...a, term, year };
+                if (learnerProfile) {
+                    const subs = (a as typeof a & { submissions?: Array<Record<string, unknown>> }).submissions ?? [];
+                    const mine = subs[0] ?? null;
+                    // Hide the hand-in mark until the teacher releases marks.
+                    out.mySubmission = mine && !a.released ? { ...mine, grade: null, feedback: null } : mine;
+                    delete out.submissions;
+                }
+                return out;
+            })
+        );
     } catch (error) {
         console.error('Error fetching assessments:', error);
         return new NextResponse('Internal Error', { status: 500 });
@@ -48,17 +75,17 @@ export async function POST(req: Request) {
     if (auth instanceof NextResponse) return auth;
 
     try {
-        const body = await readJson<any>(req);
+        const body = await readJson<Record<string, unknown>>(req);
         if (body instanceof NextResponse) return body;
-        const { subjectId, title, type, totalMarks, weight, date } = body;
+        const subjectId = typeof body.subjectId === 'string' ? body.subjectId : '';
 
-        if (!subjectId || !title || !type || totalMarks === undefined || weight === undefined || !date) {
-            return new NextResponse('Missing required fields', { status: 400 });
+        if (!subjectId) {
+            return new NextResponse('Subject is required', { status: 400 });
         }
 
         const subject = await prisma.subject.findFirst({
             where: { id: subjectId, schoolId: auth.schoolId as string },
-            select: { id: true, teacherId: true }
+            select: { id: true }
         });
 
         if (!subject) {
@@ -69,25 +96,21 @@ export async function POST(req: Request) {
             return new NextResponse('Forbidden', { status: 403 });
         }
 
-        const totalMarksNum = Number(totalMarks);
-        const weightNum = Number(weight);
-        if (!Number.isFinite(totalMarksNum) || !Number.isFinite(weightNum)) {
-            return new NextResponse('Invalid numeric fields', { status: 400 });
-        }
-
-        const dateObj = new Date(date);
-        if (Number.isNaN(dateObj.getTime())) {
-            return new NextResponse('Invalid date', { status: 400 });
-        }
+        const checked = checkAssessmentInput(body);
+        if (!checked.ok) return new NextResponse(checked.error, { status: 400 });
+        const d = checked.data;
 
         const assessment = await prisma.assessment.create({
             data: {
                 subjectId,
-                title,
-                type, // TEST, EXAM, ASSIGNMENT
-                totalMarks: totalMarksNum,
-                weight: weightNum,
-                date: dateObj
+                title: d.title!,
+                type: d.type!,
+                totalMarks: d.totalMarks!,
+                weight: d.weight!,
+                date: d.date!,
+                term: d.term,
+                year: d.year,
+                released: d.released ?? true,
             }
         });
 
@@ -97,7 +120,7 @@ export async function POST(req: Request) {
             action: 'CREATE_ASSESSMENT',
             entity: 'ASSESSMENT',
             entityId: assessment.id,
-            details: { subjectId, title, type }
+            details: { subjectId, title: assessment.title, type: assessment.type }
         });
 
         return NextResponse.json(assessment);

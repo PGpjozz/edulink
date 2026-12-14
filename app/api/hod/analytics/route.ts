@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { roundOrNull, toPercent, weightedAverage } from '@/lib/grading';
 import { requireAuth } from '@/lib/api-auth';
 import { prisma } from '@/lib/prisma';
 import { getStaffContext } from '@/lib/staff-context';
@@ -72,22 +73,24 @@ export async function GET() {
                     select: {
                         grades: { select: { score: true } },
                         totalMarks: true,
+                        weight: true,
                     },
                 },
             },
         });
 
         const subjectPerformance = subjects.map((sub) => {
-            const percents: number[] = [];
-            sub.assessments.forEach((a) => {
-                a.grades.forEach((g) => {
-                    if (a.totalMarks > 0) percents.push((g.score / a.totalMarks) * 100);
-                });
+            // Average per assessment, then weighted across assessments.
+            const perAssessment = sub.assessments.map((a) => {
+                const percents = a.grades
+                    .map((g) => toPercent(g.score, a.totalMarks))
+                    .filter((p): p is number => p != null);
+                return {
+                    percent: percents.length ? percents.reduce((x, y) => x + y, 0) / percents.length : null,
+                    weight: a.weight,
+                };
             });
-            const avg =
-                percents.length > 0
-                    ? Math.round(percents.reduce((a, b) => a + b, 0) / percents.length)
-                    : null;
+            const avg = roundOrNull(weightedAverage(perAssessment));
             return { name: sub.code || sub.name, fullName: sub.name, average: avg };
         });
 

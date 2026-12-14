@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { resolveLearnerAccess } from '@/lib/parent-access';
-import { capsLevel, currentSchoolTerm } from '@/lib/caps';
+import { capsLevel } from '@/lib/caps';
+import { parseTermQuery, termDateRange } from '@/lib/grading';
+import { learnerResults, overallAverage } from '@/lib/learner-results';
 
+/** Report card for one term (?term=1..4&year=2026) or the full year (?term=year). */
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -32,62 +35,40 @@ export async function GET(req: Request) {
         }
 
         if (!learnerProfile.class) {
-            return new NextResponse('Learner not found', { status: 404 });
+            return new NextResponse('Learner is not in a class yet', { status: 404 });
         }
 
-        const subjects = await prisma.subject.findMany({
-            where: {
-                grade: learnerProfile.class.grade,
-                schoolId: auth.schoolId as string,
-            },
-            include: {
-                assessments: {
-                    include: {
-                        grades: {
-                            where: { learnerId: learnerProfile.id },
-                        },
-                    },
-                },
-            },
-        });
+        const period = parseTermQuery(searchParams);
+        const results = await learnerResults(
+            auth.schoolId as string,
+            { id: learnerProfile.id, class: learnerProfile.class },
+            period
+        );
 
-        const seenCodes = new Set<string>();
-        const uniqueSubjects = subjects.filter((sub) => {
-            const key = sub.code || sub.name;
-            if (seenCodes.has(key)) return false;
-            seenCodes.add(key);
-            return true;
-        });
-
-        const term = currentSchoolTerm();
-
-        const reportData = uniqueSubjects.map((sub) => {
-            const grades = sub.assessments.flatMap((a) => a.grades).map((g) => {
-                const assessment = sub.assessments.find((as) => as.id === g.assessmentId);
-                return assessment ? (g.score / assessment.totalMarks) * 100 : 0;
-            });
-            const average = grades.length > 0 ? grades.reduce((a, b) => a + b, 0) / grades.length : null;
-            const rounded = average ? Math.round(average) : null;
-            const caps = rounded != null ? capsLevel(rounded) : null;
-
+        const subjects = results.map((sub) => {
+            const caps = sub.average != null ? capsLevel(sub.average) : null;
+            const teacherComments = sub.assessments
+                .map((a) => a.comments)
+                .filter((c): c is string => !!c);
             return {
                 subjectName: sub.name,
                 subjectCode: sub.code || '',
-                average: rounded,
+                average: sub.average,
                 level: caps?.level ?? null,
-                comment: caps?.descriptor ?? 'No assessments recorded',
+                assessmentsCounted: sub.assessments.filter((a) => a.percentage != null).length,
+                comment: teacherComments[0] ?? caps?.descriptor ?? 'No marks recorded this term',
+                descriptor: caps?.descriptor ?? null,
             };
         });
 
+        const range = termDateRange(period.term, period.year);
         const attendance = await prisma.attendance.findMany({
-            where: { learnerId: learnerProfile.id },
+            where: { learnerId: learnerProfile.id, date: { gte: range.from, lt: range.to } },
+            select: { status: true },
         });
 
         const totalDays = attendance.length;
         const presentDays = attendance.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length;
-        const attendanceRate = totalDays > 0 ? (presentDays / totalDays) * 100 : 100;
-
-        const graded = reportData.filter((r) => r.average !== null);
 
         return NextResponse.json({
             learner: {
@@ -96,17 +77,16 @@ export async function GET(req: Request) {
                 className: learnerProfile.class.name,
                 schoolName: school?.name ?? 'School',
             },
-            term: term.label,
-            subjects: reportData,
+            term: period.label,
+            period: { term: period.term, year: period.year },
+            subjects,
             stats: {
-                attendanceRate: Math.round(attendanceRate),
-                overallAverage:
-                    graded.length > 0
-                        ? Math.round(graded.reduce((a, b) => a + (b.average || 0), 0) / graded.length)
-                        : 0,
+                attendanceRate: totalDays > 0 ? Math.round((presentDays / totalDays) * 100) : null,
+                overallAverage: overallAverage(subjects),
             },
         });
-    } catch {
+    } catch (error) {
+        console.error('Error building report:', error);
         return new NextResponse('Internal Error', { status: 500 });
     }
 }

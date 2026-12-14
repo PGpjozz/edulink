@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { resolveLearnerAccess } from '@/lib/parent-access';
+import { parseTermQuery } from '@/lib/grading';
+import { learnerResults } from '@/lib/learner-results';
 
+/** Learner (or parent's child) progress for a term (?term=1..4&year=) or the year (?term=year). */
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -30,57 +33,12 @@ export async function GET(req: Request) {
             return NextResponse.json({ learner: null, subjects: [] });
         }
 
-        const subjects = await prisma.subject.findMany({
-            where: {
-                grade: learnerProfile.class.grade,
-                schoolId: auth.schoolId as string,
-            },
-            include: {
-                assessments: {
-                    include: {
-                        grades: {
-                            where: { learnerId: learnerProfile.id },
-                        },
-                    },
-                },
-            },
-        });
-
-        const seenCodes = new Set<string>();
-        const uniqueSubjects = subjects.filter((sub) => {
-            const key = sub.code || sub.name;
-            if (seenCodes.has(key)) return false;
-            seenCodes.add(key);
-            return true;
-        });
-
-        const processedSubjects = uniqueSubjects.map((sub) => {
-            const assessmentsWithGrades = sub.assessments.map((ass) => {
-                const gradeEntry = ass.grades[0];
-                return {
-                    id: ass.id,
-                    title: ass.title,
-                    totalMarks: ass.totalMarks,
-                    userScore: gradeEntry?.score || null,
-                    percentage: gradeEntry ? (gradeEntry.score / ass.totalMarks) * 100 : null,
-                };
-            });
-
-            const gradedAssessments = assessmentsWithGrades.filter((a) => a.percentage !== null);
-            const average =
-                gradedAssessments.length > 0
-                    ? gradedAssessments.reduce((acc, curr) => acc + (curr.percentage || 0), 0) /
-                      gradedAssessments.length
-                    : null;
-
-            return {
-                id: sub.id,
-                name: sub.name,
-                code: sub.code,
-                average: average ? Math.round(average) : null,
-                assessments: assessmentsWithGrades,
-            };
-        });
+        const period = parseTermQuery(searchParams);
+        const subjects = await learnerResults(
+            auth.schoolId as string,
+            { id: learnerProfile.id, class: learnerProfile.class },
+            period
+        );
 
         return NextResponse.json({
             learner: {
@@ -90,9 +48,11 @@ export async function GET(req: Request) {
                 className: learnerProfile.class.name,
                 timetable: learnerProfile.class.timetable,
             },
-            subjects: processedSubjects,
+            period: { term: period.term, year: period.year, label: period.label },
+            subjects,
         });
-    } catch {
+    } catch (error) {
+        console.error('Error loading learner dashboard:', error);
         return new NextResponse('Internal Error', { status: 500 });
     }
 }

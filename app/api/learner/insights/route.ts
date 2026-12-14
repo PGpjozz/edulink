@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { resolveLearnerAccess } from '@/lib/parent-access';
 import { BRAND } from '@/lib/branding';
+import { toPercent, weightedAverage } from '@/lib/grading';
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
 
     try {
         const grades = await prisma.grade.findMany({
-            where: { learnerId: access.learnerProfileId },
+            where: { learnerId: access.learnerProfileId, assessment: { released: true } },
             include: { assessment: { include: { subject: true } } },
         });
 
@@ -24,17 +25,19 @@ export async function GET(req: Request) {
             });
         }
 
-        const subjectStats: Record<string, number[]> = {};
+        const subjectStats: Record<string, { percent: number | null; weight: number }[]> = {};
         grades.forEach((g) => {
             const subName = g.assessment.subject.name;
             if (!subjectStats[subName]) subjectStats[subName] = [];
-            subjectStats[subName].push((g.score / g.assessment.totalMarks) * 100);
+            subjectStats[subName].push({
+                percent: toPercent(g.score, g.assessment.totalMarks),
+                weight: g.assessment.weight,
+            });
         });
 
-        const averages = Object.keys(subjectStats).map((name) => ({
-            name,
-            avg: subjectStats[name].reduce((a, b) => a + b, 0) / subjectStats[name].length,
-        }));
+        const averages = Object.keys(subjectStats)
+            .map((name) => ({ name, avg: weightedAverage(subjectStats[name]) }))
+            .filter((s): s is { name: string; avg: number } => s.avg != null);
 
         const strongSubjects = averages.filter((s) => s.avg >= 75).map((s) => s.name);
         const weakSubjects = averages.filter((s) => s.avg < 50).map((s) => s.name);

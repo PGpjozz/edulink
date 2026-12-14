@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
+import { assessmentTerm } from '@/lib/grading';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-    const auth = await requireAuth({ requireSchoolId: true });
+    const auth = await requireAuth({ roles: ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'], requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
 
     const { id: subjectId } = await params;
@@ -14,18 +15,42 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     try {
+        const subject = await prisma.subject.findFirst({
+            where: { id: subjectId, schoolId: auth.schoolId as string },
+            select: { id: true, name: true, grade: true },
+        });
+        if (!subject) return new NextResponse('Subject not found', { status: 404 });
+
         const assessments = await prisma.assessment.findMany({
             where: { subjectId },
             orderBy: { date: 'asc' }
         });
 
         const learners = await getLearnersForSubject(auth, subjectId);
+        const learnerIds = learners.map((l) => l.id);
 
         const grades = await prisma.grade.findMany({
-            where: { assessmentId: { in: assessments.map((a) => a.id) } },
+            where: {
+                assessmentId: { in: assessments.map((a) => a.id) },
+                learnerId: { in: learnerIds },
+            },
+            select: { learnerId: true, assessmentId: true, score: true, comments: true },
         });
 
-        return NextResponse.json({ assessments, learners, grades });
+        const classIds = [...new Set(learners.map((l) => l.classId).filter((c): c is string => !!c))];
+        const classes = await prisma.class.findMany({
+            where: { id: { in: classIds }, schoolId: auth.schoolId as string },
+            select: { id: true, name: true, grade: true },
+            orderBy: { name: 'asc' },
+        });
+
+        return NextResponse.json({
+            subject,
+            classes,
+            assessments: assessments.map((a) => ({ ...a, ...assessmentTerm(a) })),
+            learners,
+            grades,
+        });
     } catch (error) {
         console.error('Error fetching subject gradebook data:', error);
         return new NextResponse('Internal Error', { status: 500 });

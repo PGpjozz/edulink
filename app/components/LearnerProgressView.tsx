@@ -17,7 +17,9 @@ import {
     DialogContent,
     DialogActions,
     Button,
-    Paper
+    Paper,
+    ToggleButton,
+    ToggleButtonGroup
 } from '@mui/material';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -31,9 +33,11 @@ import { MenuBook, EmojiEvents, HistoryEdu, AutoAwesome } from '@mui/icons-mater
 interface AssessmentView {
     id: string;
     title: string;
+    type?: string;
     userScore: number | null;
     totalMarks: number;
     percentage: number | null;
+    weight?: number;
 }
 
 interface SubjectView {
@@ -56,11 +60,16 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
     const [tabValue, setTabValue] = useState(0);
     const [hubOpen, setHubOpen] = useState(false);
     const [selectedSubject, setSelectedSubject] = useState<SubjectView | null>(null);
+    const [period, setPeriod] = useState<string>(() => {
+        const m = new Date().getMonth() + 1;
+        return String(m <= 3 ? 1 : m <= 6 ? 2 : m <= 9 ? 3 : 4);
+    });
 
     useEffect(() => {
-        const url = childId
-            ? `/api/learner/dashboard?childId=${childId}`
-            : '/api/learner/dashboard';
+        const qs = new URLSearchParams();
+        if (childId) qs.set('childId', childId);
+        qs.set('term', period);
+        const url = `/api/learner/dashboard?${qs.toString()}`;
 
         fetch(url)
             .then(res => {
@@ -70,7 +79,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
             .then(setData)
             .catch(err => setError(err.message))
             .finally(() => setLoading(false));
-    }, [childId]);
+    }, [childId, period]);
 
     if (loading) return <LinearProgress />;
     if (error) return <Alert severity="error">{error}</Alert>;
@@ -89,7 +98,24 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
         return Math.round(withAvg.reduce((sum, s) => sum + (s.average ?? 0), 0) / withAvg.length);
     })();
 
-    const reportHref = childId ? `/dashboard/learner/report?childId=${childId}` : '/dashboard/learner/report';
+    const reportHref = childId
+        ? `/dashboard/learner/report?childId=${childId}&term=${period}`
+        : `/dashboard/learner/report?term=${period}`;
+
+    const periodPicker = (
+        <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={period}
+            onChange={(_, v) => v && setPeriod(v)}
+            sx={{ flexWrap: 'wrap' }}
+        >
+            {['1', '2', '3', '4'].map((t) => (
+                <ToggleButton key={t} value={t}>Term {t}</ToggleButton>
+            ))}
+            <ToggleButton value="year">Year</ToggleButton>
+        </ToggleButtonGroup>
+    );
 
     const tabBar = (
         <Box sx={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: { md: 'flex-end' }, gap: 1 }}>
@@ -109,15 +135,12 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
                 <Tab label="Behavior Log" icon={<HistoryEdu />} iconPosition="start" />
                 <Tab label="AI Advisor" icon={<AutoAwesome />} iconPosition="start" />
             </Tabs>
-            <Button
-                variant="outlined"
-                size="small"
-                component={Link}
-                href={reportHref}
-                sx={{ mt: { xs: 1, md: 0 } }}
-            >
-                View Term Report
-            </Button>
+            <Box display="flex" gap={1} alignItems="center" flexWrap="wrap" sx={{ mt: { xs: 1, md: 0 } }}>
+                {periodPicker}
+                <Button variant="outlined" size="small" component={Link} href={reportHref}>
+                    {period === 'year' ? 'View Year Report' : 'View Term Report'}
+                </Button>
+            </Box>
         </Box>
     );
 
@@ -189,7 +212,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
                     {data.subjects.length === 0 ? (
                         <Paper sx={{ p: 4, textAlign: 'center', borderRadius: 2 }}>
                             <Typography color="text.secondary">
-                                No subject data available yet. Check back after your first assessments.
+                                No subjects are set up for this class yet.
                             </Typography>
                         </Paper>
                     ) : (
@@ -215,7 +238,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
                                             <Typography variant="h6" fontWeight="bold">
                                                 {subject.name}
                                             </Typography>
-                                            {subject.average !== null && (
+                                            {subject.average != null && (
                                                 <Box
                                                     sx={{
                                                         bgcolor: subject.average >= 50 ? 'success.light' : 'error.light',
@@ -240,18 +263,20 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
                                             Recent Results
                                         </Typography>
 
-                                        {subject.assessments.slice(0, 3).map((assessment) => (
-                                            <Box key={assessment.id} mb={1} display="flex" justifyContent="space-between">
+                                        {subject.assessments.slice(0, 4).map((assessment) => (
+                                            <Box key={assessment.id} mb={1} display="flex" justifyContent="space-between" gap={1}>
                                                 <Typography variant="body2">{assessment.title}</Typography>
-                                                <Typography variant="body2" fontWeight="bold">
+                                                <Typography variant="body2" fontWeight="bold" whiteSpace="nowrap">
                                                     {assessment.userScore !== null
-                                                        ? `${assessment.userScore}/${assessment.totalMarks}`
-                                                        : 'Pending'}
+                                                        ? `${assessment.userScore}/${assessment.totalMarks}${assessment.percentage != null ? ` (${Math.round(assessment.percentage)}%)` : ''}`
+                                                        : 'Not marked'}
                                                 </Typography>
                                             </Box>
                                         ))}
                                         {subject.assessments.length === 0 && (
-                                            <Typography variant="body2" color="text.secondary">No assessments yet.</Typography>
+                                            <Typography variant="body2" color="text.secondary">
+                                                No marks released {period === 'year' ? 'this year' : 'this term'}.
+                                            </Typography>
                                         )}
 
                                         <Box mt={3}>
@@ -305,7 +330,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
                 </DialogTitle>
                 <DialogContent dividers>
                     {selectedSubject && (
-                        <SubjectHub subjectId={selectedSubject.id} role="LEARNER" />
+                        <SubjectHub subjectId={selectedSubject.id} role={childId ? 'PARENT' : 'LEARNER'} />
                     )}
                 </DialogContent>
                 <DialogActions>

@@ -19,8 +19,11 @@ import {
     TextField,
     Chip,
     IconButton,
-    CircularProgress
+    CircularProgress,
+    Alert
 } from '@mui/material';
+
+const HAND_IN_TYPES = ['ASSIGNMENT', 'PROJECT', 'PRACTICAL'];
 import {
     CloudUpload,
     InsertDriveFile,
@@ -52,11 +55,12 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
         try {
             const [resRes, assessRes] = await Promise.all([
                 fetch(`/api/subjects/${subjectId}/resources`),
-                fetch(`/api/subjects/${subjectId}/assessments`) // Reusing existing assessments endpoint if possible or just filter
+                fetch(`/api/assessments?subjectId=${subjectId}`)
             ]);
-            setResources(await resRes.json());
-            const allAssess = await assessRes.json();
-            setAssessments(allAssess);
+            const resData = resRes.ok ? await resRes.json() : [];
+            setResources(Array.isArray(resData) ? resData : []);
+            const allAssess = assessRes.ok ? await assessRes.json() : [];
+            setAssessments(Array.isArray(allAssess) ? allAssess : []);
         } catch (err) {
             console.error(err);
         } finally {
@@ -98,10 +102,12 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
     const [submittingAssessment, setSubmittingAssessment] = useState<any>(null);
     const [submissionFile, setSubmissionFile] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
     const handleSubmitWork = async () => {
         if (!submittingAssessment || !submissionFile) return;
         setIsSubmitting(true);
+        setSubmitError('');
         try {
             const res = await fetch(`/api/assessments/${submittingAssessment.id}/submissions`, {
                 method: 'POST',
@@ -112,13 +118,22 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                 setSubmittingAssessment(null);
                 setSubmissionFile('');
                 fetchData();
+            } else {
+                setSubmitError((await res.text()) || 'Your work was not handed in. Try again.');
             }
         } catch (err) {
             console.error(err);
+            setSubmitError('Your work was not handed in. Try again.');
         } finally {
             setIsSubmitting(false);
         }
     };
+
+    // Upcoming tasks and anything from the last 60 days, soonest first.
+    const cutoff = Date.now() - 60 * 24 * 60 * 60 * 1000;
+    const visibleTasks = assessments
+        .filter((a: any) => new Date(a.date).getTime() >= cutoff)
+        .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     if (loading) return <CircularProgress />;
 
@@ -174,25 +189,53 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                         <Typography variant="h6" fontWeight="bold" gutterBottom>Active Tasks</Typography>
                         <Divider sx={{ mb: 2 }} />
                         <List>
-                            {assessments.map((assess: any) => (
-                                <ListItem key={assess.id}>
-                                    <ListItemIcon><Assignment /></ListItemIcon>
-                                    <ListItemText
-                                        primary={assess.title}
-                                        secondary={`Due: ${new Date(assess.date).toLocaleDateString()}`}
-                                    />
-                                    {role === 'LEARNER' ? (
-                                        <Button
-                                            variant="outlined"
-                                            size="small"
-                                            onClick={() => setSubmittingAssessment(assess)}
-                                        >
-                                            Submit Work
-                                        </Button>
-                                    ) : null}
-                                </ListItem>
-                            ))}
-                            {assessments.length === 0 && (
+                            {visibleTasks.map((assess: any) => {
+                                const handIn = HAND_IN_TYPES.includes(assess.type);
+                                const mine = assess.mySubmission;
+                                const marked = mine && mine.grade != null;
+                                return (
+                                    <ListItem key={assess.id}>
+                                        <ListItemIcon><Assignment /></ListItemIcon>
+                                        <ListItemText
+                                            primary={assess.title}
+                                            secondary={
+                                                <>
+                                                    {`${assess.type} · ${handIn ? 'Due' : 'Date'}: ${new Date(assess.date).toLocaleDateString()} · out of ${assess.totalMarks}`}
+                                                    {marked && (
+                                                        <Typography component="span" display="block" variant="body2" color="success.main">
+                                                            Marked: {mine.grade}/{assess.totalMarks}
+                                                            {mine.feedback ? ` · "${mine.feedback}"` : ''}
+                                                        </Typography>
+                                                    )}
+                                                </>
+                                            }
+                                        />
+                                        {role === 'LEARNER' && handIn ? (
+                                            mine ? (
+                                                marked ? (
+                                                    <Chip size="small" color="success" icon={<CheckCircle />} label="Marked" />
+                                                ) : (
+                                                    <Button size="small" onClick={() => { setSubmissionFile(mine.fileUrl); setSubmittingAssessment(assess); }}>
+                                                        Handed in · change
+                                                    </Button>
+                                                )
+                                            ) : (
+                                                <Button
+                                                    variant="outlined"
+                                                    size="small"
+                                                    onClick={() => { setSubmissionFile(''); setSubmittingAssessment(assess); }}
+                                                >
+                                                    Hand in work
+                                                </Button>
+                                            )
+                                        ) : null}
+                                        {role !== 'LEARNER' && handIn ? (
+                                            <Chip size="small" variant="outlined" label={`${assess._count?.submissions ?? 0} handed in`} />
+                                        ) : null}
+                                    </ListItem>
+                                );
+                            })}
+                            {visibleTasks.length === 0 && (
                                 <Typography variant="body2" color="text.secondary" textAlign="center" py={4}>
                                     No assessments scheduled.
                                 </Typography>
@@ -237,15 +280,17 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
 
             {/* Submission Dialog */}
             <Dialog open={!!submittingAssessment} onClose={() => setSubmittingAssessment(null)} fullWidth maxWidth="xs">
-                <DialogTitle>Submit: {submittingAssessment?.title}</DialogTitle>
+                <DialogTitle>Hand in: {submittingAssessment?.title}</DialogTitle>
                 <DialogContent>
                     <Box mt={2} display="flex" flexDirection="column" gap={2}>
+                        {submitError && <Alert severity="error">{submitError}</Alert>}
                         <TextField
                             label="Link to your work"
                             fullWidth
                             value={submissionFile}
                             onChange={(e) => setSubmissionFile(e.target.value)}
-                            helperText="Paste a share link. For written homework, use the Homework page instead."
+                            placeholder="https://..."
+                            helperText="Paste a share link (Google Drive, OneDrive). For written homework, use the Homework page instead."
                         />
                     </Box>
                 </DialogContent>
@@ -256,7 +301,7 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                         onClick={handleSubmitWork}
                         disabled={isSubmitting || !submissionFile}
                     >
-                        {isSubmitting ? 'Submitting...' : 'Submit Assignment'}
+                        {isSubmitting ? 'Handing in...' : 'Hand in'}
                     </Button>
                 </DialogActions>
             </Dialog>

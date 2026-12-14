@@ -29,10 +29,14 @@ export default function ReportCard({ data }: ReportCardProps) {
 
     if (!data) return null;
 
-    const scoreBg = (avg: number) =>
-        avg >= 50 ? alpha(theme.palette.success.main, 0.12) : alpha(theme.palette.error.main, 0.12);
-    const scoreColor = (avg: number) =>
-        avg >= 50 ? theme.palette.success.dark : theme.palette.error.dark;
+    const scoreBg = (avg: number | null) =>
+        avg == null
+            ? theme.palette.action.hover
+            : avg >= 50 ? alpha(theme.palette.success.main, 0.12) : alpha(theme.palette.error.main, 0.12);
+    const scoreColor = (avg: number | null) =>
+        avg == null
+            ? theme.palette.text.secondary
+            : avg >= 50 ? theme.palette.success.dark : theme.palette.error.dark;
 
     return (
         <Paper
@@ -109,12 +113,14 @@ export default function ReportCard({ data }: ReportCardProps) {
                         <Stack spacing={1}>
                             <Box display="flex" justifyContent="space-between">
                                 <Typography variant="body2" color="text.secondary">Attendance Rate</Typography>
-                                <Typography variant="h6" fontWeight="bold">{data.stats.attendanceRate}%</Typography>
+                                <Typography variant="h6" fontWeight="bold">
+                                    {data.stats.attendanceRate == null ? 'Not recorded' : `${data.stats.attendanceRate}%`}
+                                </Typography>
                             </Box>
                             <Box display="flex" justifyContent="space-between">
                                 <Typography variant="body2" color="text.secondary">Academic Average</Typography>
                                 <Typography variant="h6" fontWeight="bold" color="primary">
-                                    {data.stats.overallAverage}%
+                                    {data.stats.overallAverage == null ? 'No marks yet' : `${data.stats.overallAverage}%`}
                                 </Typography>
                             </Box>
                         </Stack>
@@ -159,7 +165,7 @@ export default function ReportCard({ data }: ReportCardProps) {
                                             fontWeight: '800',
                                         }}
                                     >
-                                        {sub.average ? `${sub.average}%` : 'N/A'}
+                                        {sub.average != null ? `${sub.average}%` : 'No marks'}
                                     </Box>
                                 </TableCell>
                                 <TableCell sx={{ fontStyle: 'italic', color: 'text.secondary', fontSize: '0.95rem' }}>

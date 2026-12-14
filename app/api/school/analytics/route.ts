@@ -12,19 +12,27 @@ export async function GET() {
     try {
         const schoolId = session.user.schoolId as string;
 
-        // 1. Academic Performance (Avg Grade by Month)
+        // 1. Academic Performance (average mark % by month, this year)
+        const yearStart = new Date(new Date().getFullYear(), 0, 1);
         const grades = await prisma.grade.findMany({
             where: {
-                assessment: { subject: { schoolId } }
+                assessment: { subject: { schoolId }, date: { gte: yearStart } }
             },
             select: {
                 score: true,
-                createdAt: true
+                assessment: { select: { totalMarks: true, date: true } }
             }
         });
 
-        // Group grades by month (e.g. "Jan", "Feb")
-        const academicTrend = processTrendData(grades, 'score');
+        const gradePercents = grades
+            .filter((g) => g.assessment.totalMarks > 0)
+            .map((g) => ({
+                createdAt: g.assessment.date,
+                score: Math.min(100, Math.max(0, (g.score / g.assessment.totalMarks) * 100)),
+            }));
+
+        // Group marks by month (e.g. "Jan", "Feb")
+        const academicTrend = processTrendData(gradePercents, 'score');
 
         // 2. Attendance Trends (Avg Attendance by Month)
         const attendance = await prisma.attendance.findMany({
@@ -71,9 +79,11 @@ export async function GET() {
             pending: invoices.filter(i => i.status === 'PENDING' || i.status === 'OVERDUE').reduce((sum, i) => sum + i.amount, 0)
         };
 
-        // Prepare data for AI insights (mocking _avg structure)
-        const totalAcademicScore = academicTrend.reduce((sum, item) => sum + item.value, 0);
-        const academicAvgScore = academicTrend.length > 0 ? totalAcademicScore / academicTrend.length : 0;
+        // Average over every mark this year (not over months, so empty months don't drag it down)
+        const academicAvgScore =
+            gradePercents.length > 0
+                ? Math.round(gradePercents.reduce((sum, g) => sum + g.score, 0) / gradePercents.length)
+                : null;
         const academicStats = { _avg: { score: academicAvgScore }, trend: academicTrend };
 
         const totalAttendanceValue = attendanceTrend.reduce((sum, item) => sum + item.value, 0);
@@ -86,25 +96,23 @@ export async function GET() {
         // 5. Generate AI Strategic Insights (Agentic Logic)
         const aiInsights: { type: string; title: string; content: string }[] = [];
 
-        if (academicStats._avg.score && academicStats._avg.score < 50) {
+        if (academicAvgScore == null) {
+            aiInsights.push({
+                type: 'info',
+                title: 'No marks yet',
+                content: 'No assessment marks have been captured this year. Insights will appear once teachers enter marks.'
+            });
+        } else if (academicAvgScore < 50) {
             aiInsights.push({
                 type: 'warning',
                 title: 'Academic Alert',
-                content: 'Overall academic performance is below target. Consider scheduling subject-specific intervention sessions for Grade 12 Biology.'
+                content: `The school-wide average mark this year is ${academicAvgScore}%, below 50%. Check subject averages to see where support is needed.`
             });
         } else {
             aiInsights.push({
                 type: 'success',
-                title: 'High Performance',
-                content: 'Your school is exceeding academic benchmarks in Mathematics. We recommend featuring these teaching methods in the next staff CPD.'
-            });
-        }
-
-        if (attendanceStats._avg.status && attendanceStats._avg.status === 0) { // If we have many absences
-            aiInsights.push({
-                type: 'info',
-                title: 'Attendance Trend',
-                content: 'Absence rates typically spike on Fridays. Automated SMS alerts for parents have been queued for tomorrow morning.'
+                title: 'On track',
+                content: `The school-wide average mark this year is ${academicAvgScore}%.`
             });
         }
 

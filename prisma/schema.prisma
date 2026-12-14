@@ -298,7 +298,11 @@ model Assessment {
   date           DateTime
   
   totalMarks     Int
-  weight         Int           // Percentage 0-100
+  weight         Int           // Relative weight 0-100 used for weighted averages
+
+  term           Int?          // School term 1-4 (null: worked out from date)
+  year           Int?          // Academic year (null: year of date)
+  released       Boolean       @default(true) // Learners and parents see marks only when true
   
   grades         Grade[]
   submissions    AssignmentSubmission[]
@@ -431,8 +435,9 @@ model AssignmentSubmission {
   fileUrl        String        // Link to submitted work
   submittedAt    DateTime      @default(now())
   
-  grade          Float?        // Optional automated or manual grade placeholder
+  grade          Float?        // Mark given by the teacher
   feedback       String?
+  gradedAt       DateTime?
 
   @@unique([assessmentId, learnerId])
   @@map("assignment_submissions")

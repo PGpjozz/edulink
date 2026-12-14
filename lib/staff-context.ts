@@ -257,6 +257,7 @@ export async function getLearnersForSubject(auth: AuthContext, subjectId: string
         },
         include: {
             user: { select: { firstName: true, lastName: true, idNumber: true, email: true } },
+            class: { select: { id: true, name: true } },
         },
         orderBy: { user: { lastName: 'asc' } },
     });
@@ -282,6 +283,7 @@ export async function getLearnersForSubject(auth: AuthContext, subjectId: string
         },
         include: {
             user: { select: { firstName: true, lastName: true, idNumber: true, email: true } },
+            class: { select: { id: true, name: true } },
         },
         orderBy: { user: { lastName: 'asc' } },
     });

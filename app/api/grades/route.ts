@@ -1,20 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
-import { canAccessSubject } from '@/lib/staff-context';
+import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
 import { canManageSchool } from '@/lib/permissions';
+import { checkScore } from '@/lib/grading';
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
-async function canGradeAssessment(auth: { role: string; schoolId: string | null; userId: string }, assessmentId: string) {
-    const assessment = await prisma.assessment.findFirst({
-        where: { id: assessmentId, subject: { schoolId: auth.schoolId as string } },
-        select: { subjectId: true },
-    });
-    if (!assessment) return false;
-    if (canManageSchool(auth.role)) return true;
-    return canAccessSubject(auth as Parameters<typeof canAccessSubject>[0], assessment.subjectId);
-}
+type IncomingGrade = { learnerId?: unknown; score?: unknown; comments?: unknown };
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ roles: ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER', 'LEARNER', 'PARENT'], requireSchoolId: true });
@@ -30,23 +23,46 @@ export async function GET(req: Request) {
     try {
         const assessment = await prisma.assessment.findFirst({
             where: { id: assessmentId, subject: { schoolId: auth.schoolId as string } },
-            select: { id: true, subject: { select: { teacherId: true } } }
+            select: { id: true, subjectId: true, released: true }
         });
 
         if (!assessment) {
             return new NextResponse('Assessment not found', { status: 404 });
         }
 
-        if (['TEACHER', 'HOD'].includes(auth.role)) {
-            if (!(await canGradeAssessment(auth, assessmentId))) {
-                return new NextResponse('Forbidden', { status: 403 });
-            }
+        const isStaff = ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'].includes(auth.role);
+        if (isStaff && !canManageSchool(auth.role) && !(await canAccessSubject(auth, assessment.subjectId))) {
+            return new NextResponse('Forbidden', { status: 403 });
+        }
+
+        // Learners and parents only see marks once the teacher releases them.
+        if (!isStaff && !assessment.released) return NextResponse.json([]);
+
+        let learnerFilter: string[] | null = null;
+        if (auth.role === 'LEARNER') {
+            const learnerProfile = await prisma.learnerProfile.findUnique({
+                where: { userId: auth.userId },
+                select: { id: true }
+            });
+            if (!learnerProfile) return NextResponse.json([]);
+            learnerFilter = [learnerProfile.id];
+        } else if (auth.role === 'PARENT') {
+            const parentProfile = await prisma.parentProfile.findUnique({
+                where: { userId: auth.userId },
+                select: { learnerIds: true }
+            });
+            if (!parentProfile?.learnerIds?.length) return NextResponse.json([]);
+            learnerFilter = parentProfile.learnerIds;
+        } else if (auth.role === 'TEACHER') {
+            // A subject teacher sees marks for their own learners only.
+            learnerFilter = (await getLearnersForSubject(auth, assessment.subjectId)).map((l) => l.id);
         }
 
         const grades = await prisma.grade.findMany({
             where: {
                 assessmentId,
-                assessment: { subject: { schoolId: auth.schoolId as string } }
+                assessment: { subject: { schoolId: auth.schoolId as string } },
+                ...(learnerFilter ? { learnerId: { in: learnerFilter } } : {}),
             },
             include: {
                 learner: {
@@ -55,24 +71,6 @@ export async function GET(req: Request) {
             }
         });
 
-        if (auth.role === 'LEARNER') {
-            const learnerProfile = await prisma.learnerProfile.findUnique({
-                where: { userId: auth.userId },
-                select: { id: true }
-            });
-            if (!learnerProfile) return NextResponse.json([]);
-            return NextResponse.json(grades.filter((g) => g.learnerId === learnerProfile.id));
-        }
-
-        if (auth.role === 'PARENT') {
-            const parentProfile = await prisma.parentProfile.findUnique({
-                where: { userId: auth.userId },
-                select: { learnerIds: true }
-            });
-            if (!parentProfile?.learnerIds?.length) return NextResponse.json([]);
-            return NextResponse.json(grades.filter((g) => parentProfile.learnerIds.includes(g.learnerId)));
-        }
-
         return NextResponse.json(grades);
     } catch (error) {
         console.error('Error fetching grades:', error);
@@ -80,75 +78,115 @@ export async function GET(req: Request) {
     }
 }
 
+/**
+ * Body: { assessmentId, grades: [{ learnerId, score, comments? }] }
+ * A score of null (or empty) removes that learner's mark.
+ */
 export async function POST(req: Request) {
     const auth = await requireAuth({ roles: ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'], requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
 
     try {
-        const body = await readJson<any>(req);
+        const body = await readJson<{ assessmentId?: unknown; grades?: unknown }>(req);
         if (body instanceof NextResponse) return body;
-        const { assessmentId, grades } = body; // grades: [{ learnerId, score, comments }]
+        const assessmentId = typeof body.assessmentId === 'string' ? body.assessmentId : '';
+        const grades = body.grades;
 
         if (!assessmentId || !Array.isArray(grades)) {
             return new NextResponse('Missing required fields', { status: 400 });
         }
+        if (grades.length > 2000) {
+            return new NextResponse('Too many marks in one save', { status: 400 });
+        }
 
         const assessment = await prisma.assessment.findFirst({
             where: { id: assessmentId, subject: { schoolId: auth.schoolId as string } },
-            select: { id: true, subject: { select: { teacherId: true } } }
+            select: { id: true, subjectId: true, totalMarks: true }
         });
 
         if (!assessment) {
             return new NextResponse('Assessment not found', { status: 404 });
         }
 
-        if (['TEACHER', 'HOD'].includes(auth.role)) {
-            if (!(await canGradeAssessment(auth, assessmentId))) {
-                return new NextResponse('Forbidden', { status: 403 });
+        if (!canManageSchool(auth.role) && !(await canAccessSubject(auth, assessment.subjectId))) {
+            return new NextResponse('Forbidden', { status: 403 });
+        }
+
+        // Only learners who take this subject (and, for a subject teacher, are in their classes).
+        const allowed = new Set((await getLearnersForSubject(auth, assessment.subjectId)).map((l) => l.id));
+
+        const problems: { learnerId: string; error: string }[] = [];
+        const toSave: { learnerId: string; score: number; comments: string | null }[] = [];
+        const toRemove: string[] = [];
+        const seen = new Set<string>();
+
+        for (const raw of grades as IncomingGrade[]) {
+            const learnerId = typeof raw?.learnerId === 'string' ? raw.learnerId : '';
+            if (!learnerId) {
+                problems.push({ learnerId: '', error: 'Missing learner' });
+                continue;
             }
+            if (seen.has(learnerId)) {
+                problems.push({ learnerId, error: 'Learner appears twice' });
+                continue;
+            }
+            seen.add(learnerId);
+            if (!allowed.has(learnerId)) {
+                problems.push({ learnerId, error: 'Learner does not take this subject in your classes' });
+                continue;
+            }
+            if (raw.score === null || raw.score === undefined || raw.score === '') {
+                toRemove.push(learnerId);
+                continue;
+            }
+            const check = checkScore(raw.score, assessment.totalMarks);
+            if (!check.ok) {
+                problems.push({ learnerId, error: check.error });
+                continue;
+            }
+            const comments =
+                typeof raw.comments === 'string' && raw.comments.trim() ? raw.comments.trim().slice(0, 1000) : null;
+            toSave.push({ learnerId, score: check.score, comments });
         }
 
-        const learnerIds = grades.map((g: any) => g.learnerId).filter(Boolean);
-        if (learnerIds.length !== grades.length) {
-            return new NextResponse('Invalid grades payload', { status: 400 });
+        if (problems.length > 0) {
+            return NextResponse.json({ error: 'Some marks could not be saved', problems }, { status: 400 });
         }
 
-        const validLearnerCount = await prisma.learnerProfile.count({
-            where: { id: { in: learnerIds }, user: { schoolId: auth.schoolId as string } }
-        });
-
-        if (validLearnerCount !== learnerIds.length) {
-            return new NextResponse('Invalid learnerIds', { status: 400 });
-        }
-
-        // Bulk upsert using transaction or Promise.all
-        // Prisma createMany doesn't support upsert, so we loop
         const results = await prisma.$transaction(async (tx: TxClient) => {
-            const upserts = await Promise.all(
-                grades.map((g: any) =>
+            if (toRemove.length > 0) {
+                await tx.grade.deleteMany({ where: { assessmentId, learnerId: { in: toRemove } } });
+                await tx.assignmentSubmission.updateMany({
+                    where: { assessmentId, learnerId: { in: toRemove } },
+                    data: { grade: null, gradedAt: null },
+                });
+            }
+            // Keep hand-ins in step with the mark, so the learner sees the same mark there.
+            const now = new Date();
+            const handedIn = new Set(
+                (
+                    await tx.assignmentSubmission.findMany({
+                        where: { assessmentId, learnerId: { in: toSave.map((g) => g.learnerId) } },
+                        select: { learnerId: true },
+                    })
+                ).map((s) => s.learnerId)
+            );
+            for (const g of toSave.filter((x) => handedIn.has(x.learnerId))) {
+                await tx.assignmentSubmission.updateMany({
+                    where: { assessmentId, learnerId: g.learnerId },
+                    data: { grade: g.score, feedback: g.comments, gradedAt: now },
+                });
+            }
+            return Promise.all(
+                toSave.map((g) =>
                     tx.grade.upsert({
-                        where: {
-                            assessmentId_learnerId: {
-                                assessmentId,
-                                learnerId: g.learnerId
-                            }
-                        },
-                        update: {
-                            score: Number(g.score),
-                            comments: g.comments
-                        },
-                        create: {
-                            assessmentId,
-                            learnerId: g.learnerId,
-                            score: Number(g.score),
-                            comments: g.comments
-                        }
+                        where: { assessmentId_learnerId: { assessmentId, learnerId: g.learnerId } },
+                        update: { score: g.score, comments: g.comments },
+                        create: { assessmentId, learnerId: g.learnerId, score: g.score, comments: g.comments },
                     })
                 )
             );
-
-            return upserts;
-        });
+        }, { timeout: 20_000, maxWait: 10_000 });
 
         await writeAuditLog({
             schoolId: auth.schoolId,
@@ -156,7 +194,7 @@ export async function POST(req: Request) {
             action: 'UPDATE_GRADES',
             entity: 'ASSESSMENT',
             entityId: assessmentId,
-            details: { learnerCount: grades.length }
+            details: { saved: toSave.length, removed: toRemove.length }
         });
 
         return NextResponse.json(results);
