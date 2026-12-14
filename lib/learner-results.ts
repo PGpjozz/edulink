@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { subjectIdsForLearnerClass } from './learner-subjects';
 import { assessmentTerm, inTerm, roundOrNull, toPercent, weightedAverage } from './grading';
+import type { TermCalendar } from './terms';
 
 export type AssessmentResult = {
     id: string;
@@ -33,9 +34,19 @@ export type SubjectResult = {
 export async function learnerResults(
     schoolId: string,
     learner: { id: string; class: { id: string; grade: string } },
-    period: { term: number | null; year: number }
+    period: { term: number | null; year: number },
+    calendar?: TermCalendar | null
 ): Promise<SubjectResult[]> {
-    const subjectIds = await subjectIdsForLearnerClass(schoolId, learner.class);
+    const [classSubjectIds, markedIn] = await Promise.all([
+        subjectIdsForLearnerClass(schoolId, learner.class),
+        // Subjects the learner has marks in (keeps past years right after a promotion).
+        prisma.grade.findMany({
+            where: { learnerId: learner.id, assessment: { subject: { schoolId } } },
+            select: { assessment: { select: { subjectId: true } } },
+            distinct: ['assessmentId'],
+        }),
+    ]);
+    const subjectIds = [...new Set([...classSubjectIds, ...markedIn.map((g) => g.assessment.subjectId)])];
     if (subjectIds.length === 0) return [];
 
     const subjects = await prisma.subject.findMany({
@@ -66,12 +77,15 @@ export async function learnerResults(
         },
     });
 
-    return subjects.map((sub) => {
+    // For a past year the learner's current class says nothing, so only subjects with marks count.
+    const isPastYear = period.year < new Date().getFullYear();
+    const takesNow = new Set(isPastYear ? [] : classSubjectIds);
+    return subjects.flatMap((sub) => {
         const assessments: AssessmentResult[] = sub.assessments
-            .filter((a) => inTerm(a, period.term, period.year))
+            .filter((a) => inTerm(a, period.term, period.year, calendar))
             .map((a) => {
                 const g = a.grades[0];
-                const { term, year } = assessmentTerm(a);
+                const { term, year } = assessmentTerm(a, calendar);
                 return {
                     id: a.id,
                     title: a.title,
@@ -89,13 +103,16 @@ export async function learnerResults(
 
         const average = weightedAverage(assessments.map((a) => ({ percent: a.percentage, weight: a.weight })));
 
-        return {
+        // A subject from another class/year only shows when it has marks in this period.
+        if (!takesNow.has(sub.id) && !assessments.some((a) => a.userScore != null)) return [];
+
+        return [{
             id: sub.id,
             name: sub.name,
             code: sub.code,
             average: roundOrNull(average),
             assessments,
-        };
+        }];
     });
 }
 

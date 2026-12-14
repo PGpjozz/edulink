@@ -17,7 +17,7 @@ import {
     useTheme,
     alpha,
 } from '@mui/material';
-import { Print, Verified, CalendarMonth } from '@mui/icons-material';
+import { Print, CalendarMonth } from '@mui/icons-material';
 import { BRAND } from '@/lib/branding';
 
 interface ReportCardProps {
@@ -68,23 +68,24 @@ export default function ReportCard({ data }: ReportCardProps) {
 
             <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={6} sx={{ position: 'relative', zIndex: 1 }}>
                 <Box>
-                    <Box display="flex" alignItems="center" gap={1.5} mb={1}>
-                        <Box
-                            component="img"
-                            src={BRAND.logoIconUrl}
-                            alt={`${BRAND.name} logo`}
-                            sx={{ height: 36, width: 36, objectFit: 'contain' }}
-                        />
-                        <Typography variant="h6" fontWeight="800" letterSpacing={0.5} color="text.secondary">
-                            {BRAND.name.toUpperCase()}
-                        </Typography>
+                    <Box display="flex" alignItems="center" gap={2} mb={1}>
+                        {data.learner.schoolLogoUrl && (
+                            <Box
+                                component="img"
+                                src={data.learner.schoolLogoUrl}
+                                alt={`${data.learner.schoolName} logo`}
+                                sx={{ height: 72, width: 72, objectFit: 'contain' }}
+                            />
+                        )}
+                        <Box>
+                            <Typography variant="h4" fontWeight="900" color="text.primary">
+                                {data.learner.schoolName}
+                            </Typography>
+                            <Typography variant="h6" color="primary" fontWeight="bold">
+                                Learner Report
+                            </Typography>
+                        </Box>
                     </Box>
-                    <Typography variant="h3" fontWeight="900" color="text.primary" sx={{ mb: 1 }}>
-                        Subject Report
-                    </Typography>
-                    <Typography variant="h5" color="primary" fontWeight="bold">
-                        {data.learner.schoolName}
-                    </Typography>
                 </Box>
                 <Box textAlign="right">
                     <Typography variant="h6" fontWeight="bold">{data.term ?? 'Current term'}</Typography>
@@ -139,16 +140,16 @@ export default function ReportCard({ data }: ReportCardProps) {
                                 CAPS Level
                             </TableCell>
                             <TableCell align="center" sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                Achievement (%)
+                                Mark (%)
                             </TableCell>
                             <TableCell sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                Teacher Observations
+                                Teacher&apos;s comment
                             </TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {data.subjects.map((sub: any) => (
-                            <TableRow key={sub.subjectName} sx={{ '&:last-child td': { border: 0 } }}>
+                            <TableRow key={sub.subjectId ?? sub.subjectName} sx={{ '&:last-child td': { border: 0 } }}>
                                 <TableCell sx={{ fontWeight: '700', py: 3 }}>{sub.subjectName}</TableCell>
                                 <TableCell align="center" sx={{ fontWeight: 700 }}>
                                     {sub.level != null ? `Level ${sub.level}` : '—'}
@@ -168,8 +169,14 @@ export default function ReportCard({ data }: ReportCardProps) {
                                         {sub.average != null ? `${sub.average}%` : 'No marks'}
                                     </Box>
                                 </TableCell>
-                                <TableCell sx={{ fontStyle: 'italic', color: 'text.secondary', fontSize: '0.95rem' }}>
-                                    &ldquo;{sub.comment || 'No comment provided.'}&rdquo;
+                                <TableCell sx={{ fontSize: '0.95rem' }}>
+                                    {sub.comment ? (
+                                        sub.comment
+                                    ) : (
+                                        <Typography component="span" variant="body2" color="text.secondary" fontStyle="italic">
+                                            {sub.descriptor ?? ''}
+                                        </Typography>
+                                    )}
                                 </TableCell>
                             </TableRow>
                         ))}
@@ -177,20 +184,37 @@ export default function ReportCard({ data }: ReportCardProps) {
                 </Table>
             </TableContainer>
 
-            <Box mt={10} display="flex" justifyContent="space-between" sx={{ position: 'relative', zIndex: 1 }}>
+            {data.generalComment && (
+                <Box sx={{ mb: 6, p: 3, borderRadius: 2, border: 1, borderColor: 'divider', position: 'relative', zIndex: 1 }}>
+                    <Typography variant="overline" color="primary" sx={{ fontWeight: 900, letterSpacing: 2 }}>
+                        Class teacher&apos;s comment
+                    </Typography>
+                    <Typography variant="body1" sx={{ mt: 1 }}>{data.generalComment}</Typography>
+                </Box>
+            )}
+
+            <Box mt={10} display="flex" justifyContent="space-between" alignItems="flex-end" gap={2} sx={{ position: 'relative', zIndex: 1 }}>
                 <Box borderTop={2} borderColor="divider" px={2} pt={2} width={220} textAlign="center">
-                    <Typography variant="body2" fontWeight="bold">Class Teacher</Typography>
+                    <Typography variant="body2" fontWeight="bold">{data.classTeacher ?? '\u00a0'}</Typography>
+                    <Typography variant="caption" color="text.secondary">Class teacher</Typography>
                 </Box>
 
-                <Box display="flex" flexDirection="column" alignItems="center" sx={{ opacity: 0.15 }}>
-                    <Verified sx={{ fontSize: 80, color: 'primary.main' }} />
-                    <Typography variant="caption" fontWeight="bold">OFFICIAL SEAL</Typography>
+                <Box
+                    sx={{ width: 140, height: 100, border: '1px dashed', borderColor: 'divider', borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                    <Typography variant="caption" color="text.disabled">School stamp</Typography>
                 </Box>
 
                 <Box borderTop={2} borderColor="divider" px={2} pt={2} width={220} textAlign="center">
-                    <Typography variant="body2" fontWeight="bold">Executive Principal</Typography>
+                    <Typography variant="body2" fontWeight="bold">{data.principal ?? '\u00a0'}</Typography>
+                    <Typography variant="caption" color="text.secondary">Principal</Typography>
                 </Box>
             </Box>
+
+            <Typography variant="caption" color="text.disabled" display="block" textAlign="center" mt={6}>
+                Marks are weighted term marks. CAPS levels: 7 (80–100%), 6 (70–79%), 5 (60–69%), 4 (50–59%), 3 (40–49%), 2 (30–39%), 1 (0–29%).
+                Produced with {BRAND.name}.
+            </Typography>
 
             <Box mt={8} display="flex" justifyContent="center" className="no-print" sx={{ position: 'relative', zIndex: 2 }}>
                 <Button
@@ -200,7 +224,7 @@ export default function ReportCard({ data }: ReportCardProps) {
                     onClick={() => window.print()}
                     sx={{ borderRadius: 3, px: 6, py: 1.5, fontWeight: 'bold' }}
                 >
-                    Generate PDF Report
+                    Print or save as PDF
                 </Button>
             </Box>
 

@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
+import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { resolveLearnerAccess } from '@/lib/parent-access';
 import { capsLevel } from '@/lib/caps';
 import { parseTermQuery, termDateRange } from '@/lib/grading';
 import { learnerResults, overallAverage } from '@/lib/learner-results';
+import { GENERAL_KEY } from '@/lib/report-comments';
 
 /** Report card for one term (?term=1..4&year=2026) or the full year (?term=year). */
 export async function GET(req: Request) {
@@ -20,13 +22,17 @@ export async function GET(req: Request) {
             prisma.learnerProfile.findUnique({
                 where: { userId: access.learnerUserId },
                 include: {
-                    class: true,
-                    user: { select: { firstName: true, lastName: true, schoolId: true } },
+                    class: {
+                        include: {
+                            teacher: { select: { user: { select: { firstName: true, lastName: true } } } },
+                        },
+                    },
+                    user: { select: { firstName: true, lastName: true, schoolId: true, idNumber: true } },
                 },
             }),
             prisma.school.findUnique({
                 where: { id: auth.schoolId as string },
-                select: { name: true },
+                select: { name: true, logoUrl: true },
             }),
         ]);
 
@@ -38,30 +44,59 @@ export async function GET(req: Request) {
             return new NextResponse('Learner is not in a class yet', { status: 404 });
         }
 
-        const period = parseTermQuery(searchParams);
+        const calendar = await loadTermCalendar(auth.schoolId as string);
+        const period = parseTermQuery(searchParams, new Date(), calendar);
         const results = await learnerResults(
             auth.schoolId as string,
             { id: learnerProfile.id, class: learnerProfile.class },
-            period
+            period,
+            calendar
         );
+
+        // Report comments: for one term, that term's; for the full year, the latest term's.
+        const savedComments = await prisma.reportComment.findMany({
+            where: {
+                schoolId: auth.schoolId as string,
+                learnerId: learnerProfile.id,
+                year: period.year,
+                ...(period.term != null ? { term: period.term } : {}),
+            },
+            orderBy: { term: 'desc' },
+            select: { subjectKey: true, comment: true },
+        });
+        const commentFor = new Map<string, string>();
+        for (const c of savedComments) if (!commentFor.has(c.subjectKey)) commentFor.set(c.subjectKey, c.comment);
 
         const subjects = results.map((sub) => {
             const caps = sub.average != null ? capsLevel(sub.average) : null;
-            const teacherComments = sub.assessments
-                .map((a) => a.comments)
-                .filter((c): c is string => !!c);
             return {
+                subjectId: sub.id,
                 subjectName: sub.name,
                 subjectCode: sub.code || '',
                 average: sub.average,
                 level: caps?.level ?? null,
                 assessmentsCounted: sub.assessments.filter((a) => a.percentage != null).length,
-                comment: teacherComments[0] ?? caps?.descriptor ?? 'No marks recorded this term',
-                descriptor: caps?.descriptor ?? null,
+                comment: commentFor.get(sub.id) ?? null,
+                descriptor: caps?.descriptor ?? (sub.assessments.length ? null : 'No marks recorded'),
             };
         });
 
-        const range = termDateRange(period.term, period.year);
+        const [principal, history] = await Promise.all([
+            prisma.user.findFirst({
+                where: { schoolId: auth.schoolId as string, role: 'PRINCIPAL', isActive: true },
+                orderBy: { createdAt: 'asc' },
+                select: { firstName: true, lastName: true },
+            }),
+            period.year < new Date().getFullYear()
+                ? prisma.learnerClassHistory.findUnique({
+                      where: { learnerId_year: { learnerId: learnerProfile.id, year: period.year } },
+                      select: { className: true, grade: true },
+                  })
+                : null,
+        ]);
+        const classTeacher = learnerProfile.class.teacher?.user;
+
+        const range = termDateRange(period.term, period.year, calendar);
         const attendance = await prisma.attendance.findMany({
             where: { learnerId: learnerProfile.id, date: { gte: range.from, lt: range.to } },
             select: { status: true },
@@ -73,10 +108,14 @@ export async function GET(req: Request) {
         return NextResponse.json({
             learner: {
                 name: `${learnerProfile.user.firstName} ${learnerProfile.user.lastName}`,
-                grade: learnerProfile.class.grade,
-                className: learnerProfile.class.name,
+                grade: history?.grade ?? learnerProfile.class.grade,
+                className: history?.className ?? learnerProfile.class.name,
                 schoolName: school?.name ?? 'School',
+                schoolLogoUrl: school?.logoUrl ?? null,
             },
+            classTeacher: !history && classTeacher ? `${classTeacher.firstName} ${classTeacher.lastName}` : null,
+            principal: principal ? `${principal.firstName} ${principal.lastName}` : null,
+            generalComment: commentFor.get(GENERAL_KEY) ?? null,
             term: period.label,
             period: { term: period.term, year: period.year },
             subjects,

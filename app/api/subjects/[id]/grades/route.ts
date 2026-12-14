@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
@@ -27,6 +28,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         });
 
         const learners = await getLearnersForSubject(auth, subjectId);
+        const calendar = await loadTermCalendar(auth.schoolId as string);
         const learnerIds = learners.map((l) => l.id);
 
         const grades = await prisma.grade.findMany({
@@ -47,7 +49,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         return NextResponse.json({
             subject,
             classes,
-            assessments: assessments.map((a) => ({ ...a, ...assessmentTerm(a) })),
+            assessments: assessments.map((a) => ({ ...a, ...assessmentTerm(a, calendar) })),
             learners,
             grades,
         });

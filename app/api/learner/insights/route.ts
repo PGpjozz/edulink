@@ -52,13 +52,7 @@ export async function GET(req: Request) {
             generatedBy: BRAND.studyAdvisorLabel,
         };
 
-        await prisma.aIInsight.create({
-            data: {
-                learnerId: access.learnerProfileId,
-                term: 'Current Term',
-                content: insight as object,
-            },
-        });
+        // Not stored: it is worked out fresh from the marks each time.
 
         return NextResponse.json(insight);
     } catch (error) {

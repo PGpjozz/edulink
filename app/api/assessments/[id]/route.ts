@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog, type AuthContext } from '@/lib/api-auth';
 import { canAccessSubject } from '@/lib/staff-context';
@@ -26,7 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
     const found = await loadForStaff(auth, id);
     if (found.error) return found.error;
-    const { term, year } = assessmentTerm(found.assessment);
+    const { term, year } = assessmentTerm(found.assessment, await loadTermCalendar(auth.schoolId as string));
     return NextResponse.json({ ...found.assessment, term, year });
 }
 
@@ -68,8 +69,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         }
 
         // Moving the date without choosing a term keeps the term in step with the date.
+        const calendar = await loadTermCalendar(auth.schoolId as string);
         if (data.date && data.term === undefined && body.term === undefined) {
-            const t = assessmentTerm({ date: data.date });
+            const t = assessmentTerm({ date: data.date }, calendar);
             data.term = t.term;
             data.year = data.year ?? t.year;
         }
@@ -85,7 +87,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             details: { changed: Object.keys(data) },
         });
 
-        const { term, year } = assessmentTerm(updated);
+        const { term, year } = assessmentTerm(updated, calendar);
         return NextResponse.json({ ...updated, term, year });
     } catch (error) {
         console.error('Error updating assessment:', error);

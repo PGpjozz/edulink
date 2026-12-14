@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canAccessSubject } from '@/lib/staff-context';
@@ -50,9 +51,10 @@ export async function GET(req: Request) {
             }
         });
 
+        const calendar = await loadTermCalendar(auth.schoolId as string);
         return NextResponse.json(
             assessments.map((a) => {
-                const { term, year } = assessmentTerm(a);
+                const { term, year } = assessmentTerm(a, calendar);
                 const out: Record<string, unknown> = { ...a, term, year };
                 if (learnerProfile) {
                     const subs = (a as typeof a & { submissions?: Array<Record<string, unknown>> }).submissions ?? [];
@@ -96,7 +98,7 @@ export async function POST(req: Request) {
             return new NextResponse('Forbidden', { status: 403 });
         }
 
-        const checked = checkAssessmentInput(body);
+        const checked = checkAssessmentInput(body, false, await loadTermCalendar(auth.schoolId as string));
         if (!checked.ok) return new NextResponse(checked.error, { status: 400 });
         const d = checked.data;
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { resolveLearnerAccess } from '@/lib/parent-access';
@@ -33,11 +34,13 @@ export async function GET(req: Request) {
             return NextResponse.json({ learner: null, subjects: [] });
         }
 
-        const period = parseTermQuery(searchParams);
+        const calendar = await loadTermCalendar(auth.schoolId as string);
+        const period = parseTermQuery(searchParams, new Date(), calendar);
         const subjects = await learnerResults(
             auth.schoolId as string,
             { id: learnerProfile.id, class: learnerProfile.class },
-            period
+            period,
+            calendar
         );
 
         return NextResponse.json({

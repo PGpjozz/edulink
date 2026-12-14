@@ -133,7 +133,7 @@ export default function LearnerQuizzes() {
                     {stats?.focusArea && (
                     <Box mb={3}>
                         <Typography variant="subtitle2" fontWeight="bold" mb={1} display="flex" alignItems="center" gap={1}>
-                            <AutoAwesome color="primary" fontSize="small" /> AI Recommendations
+                            <AutoAwesome color="primary" fontSize="small" /> Suggestions
                         </Typography>
                         <Paper sx={{ p: 2, borderRadius: 3, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}>
                             <Typography variant="caption" display="block" color="primary" fontWeight="bold" gutterBottom>

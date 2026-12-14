@@ -3,7 +3,7 @@
  * calculates averages the same way.
  */
 
-import { currentSchoolTerm } from './caps';
+import { termForDate, termRange, type TermCalendar } from './terms';
 
 export const ASSESSMENT_TYPES = ['TEST', 'EXAM', 'ASSIGNMENT', 'PRACTICAL', 'PROJECT', 'ORAL'] as const;
 export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
@@ -38,12 +38,15 @@ export function roundOrNull(value: number | null): number | null {
 }
 
 /** Term and year of an assessment: the stored values, or worked out from its date. */
-export function assessmentTerm(a: { term?: number | null; year?: number | null; date: Date | string }): {
+export function assessmentTerm(
+    a: { term?: number | null; year?: number | null; date: Date | string },
+    calendar?: TermCalendar | null
+): {
     term: number;
     year: number;
 } {
     const d = new Date(a.date);
-    const fromDate = currentSchoolTerm(Number.isNaN(d.getTime()) ? new Date() : d);
+    const fromDate = termForDate(Number.isNaN(d.getTime()) ? new Date() : d, calendar);
     return {
         term: a.term && a.term >= 1 && a.term <= 4 ? a.term : fromDate.term,
         year: a.year && a.year > 2000 ? a.year : fromDate.year,
@@ -53,20 +56,25 @@ export function assessmentTerm(a: { term?: number | null; year?: number | null; 
 export function inTerm(
     a: { term?: number | null; year?: number | null; date: Date | string },
     term: number | null,
-    year: number
+    year: number,
+    calendar?: TermCalendar | null
 ): boolean {
-    const t = assessmentTerm(a);
+    const t = assessmentTerm(a, calendar);
     if (t.year !== year) return false;
     return term == null || t.term === term;
 }
 
 /** Reads ?term=1..4|year&year=2026 from a URL. Default: current term. */
-export function parseTermQuery(searchParams: URLSearchParams, now = new Date()): {
+export function parseTermQuery(
+    searchParams: URLSearchParams,
+    now = new Date(),
+    calendar?: TermCalendar | null
+): {
     term: number | null;
     year: number;
     label: string;
 } {
-    const current = currentSchoolTerm(now);
+    const current = termForDate(now, calendar);
     const rawYear = Number(searchParams.get('year'));
     const year = Number.isInteger(rawYear) && rawYear > 2000 && rawYear < 2200 ? rawYear : current.year;
     const rawTerm = searchParams.get('term');
@@ -107,7 +115,8 @@ export type AssessmentInput = {
  */
 export function checkAssessmentInput(
     body: Record<string, unknown>,
-    partial = false
+    partial = false,
+    calendar?: TermCalendar | null
 ): { ok: true; data: Partial<AssessmentInput> } | { ok: false; error: string } {
     const data: Partial<AssessmentInput> = {};
     const has = (k: string) => body[k] !== undefined && body[k] !== null && body[k] !== '';
@@ -150,7 +159,7 @@ export function checkAssessmentInput(
         if (!Number.isInteger(n) || n < 1 || n > 4) return { ok: false, error: 'Term must be 1, 2, 3 or 4' };
         data.term = n;
     } else if (!partial && data.date) {
-        data.term = currentSchoolTerm(data.date).term;
+        data.term = termForDate(data.date, calendar).term;
     }
 
     if (has('year')) {
@@ -167,9 +176,7 @@ export function checkAssessmentInput(
     return { ok: true, data };
 }
 
-/** Date range of a term (matches currentSchoolTerm: Jan-Mar, Apr-Jun, Jul-Sep, Oct-Dec). */
-export function termDateRange(term: number | null, year: number): { from: Date; to: Date } {
-    if (term == null) return { from: new Date(year, 0, 1), to: new Date(year + 1, 0, 1) };
-    const startMonth = (term - 1) * 3;
-    return { from: new Date(year, startMonth, 1), to: new Date(year, startMonth + 3, 1) };
+/** Date range of a term: the school's term dates, or calendar quarters. */
+export function termDateRange(term: number | null, year: number, calendar?: TermCalendar | null): { from: Date; to: Date } {
+    return termRange(term, year, calendar);
 }

@@ -56,6 +56,8 @@ model School {
   gradesOffered  String[]      // e.g. ["8", "9", "10", "11", "12"]
   /// Bell schedule for the timetable: { days: string[], periods: { label, start, end, kind: "LESSON" | "BREAK" }[] }
   timetableConfig Json?
+  /// School term dates by year: { "2026": [{ term: 1, start: "2026-01-14", end: "2026-03-27" }, ...] }
+  termCalendar   Json?
 
   // Relations
   users          User[]
@@ -890,3 +892,40 @@ model InviteToken {
 
 
 
+
+
+/// A report-card comment for one learner and term: a subject teacher's comment
+/// (subjectKey = subject id) or the class teacher's general comment (subjectKey = "GENERAL").
+model ReportComment {
+  id         String   @id @default(uuid())
+  schoolId   String
+  learnerId  String
+  subjectKey String
+  term       Int
+  year       Int
+  comment    String
+  authorId   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([learnerId, subjectKey, term, year])
+  @@index([schoolId, year, term])
+  @@map("report_comments")
+}
+
+/// Which class a learner was in for a school year, kept when learners are promoted.
+model LearnerClassHistory {
+  id         String   @id @default(uuid())
+  schoolId   String
+  learnerId  String
+  classId    String?
+  className  String
+  grade      String
+  year       Int
+  outcome    String   // PROMOTED, REPEATED, LEFT
+  createdAt  DateTime @default(now())
+
+  @@unique([learnerId, year])
+  @@index([schoolId, year])
+  @@map("learner_class_history")
+}

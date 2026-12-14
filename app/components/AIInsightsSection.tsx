@@ -53,7 +53,7 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
                 <Box display="flex" alignItems="center" gap={1}>
                     <AutoAwesome color="primary" />
-                    <Typography variant="h5" fontWeight="bold">AI Academic Advisor</Typography>
+                    <Typography variant="h5" fontWeight="bold">Study advice</Typography>
                 </Box>
                 <Button
                     variant="contained"
@@ -66,7 +66,7 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
                         background: 'linear-gradient(45deg, #1976d2, #9c27b0)'
                     }}
                 >
-                    {insight ? 'Regenerate Analysis' : 'Analyze My Performance'}
+                    {insight ? 'Refresh' : 'Show my study advice'}
                 </Button>
             </Box>
 
@@ -87,7 +87,7 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
                                     </Box>
 
                                     <Typography variant="h6" color="primary" gutterBottom fontWeight="bold">
-                                        Executive Summary
+                                        Summary
                                     </Typography>
                                     <Typography variant="body1" paragraph sx={{ lineHeight: 1.8 }}>
                                         {insight.summary}
@@ -128,16 +128,14 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
                             <Grid size={{ xs: 12, md: 4 }}>
                                 <Card sx={{ borderRadius: 3 }}>
                                     <CardContent>
-                                        <Typography variant="h6" gutterBottom fontWeight="bold">AI Metadata</Typography>
-                                        <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-                                            Engine: {insight.generatedBy}
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" display="block">
-                                            Last Analysis: {new Date().toLocaleString()}
-                                        </Typography>
-                                        <Divider sx={{ my: 2 }} />
+                                        <Typography variant="h6" gutterBottom fontWeight="bold">How this works</Typography>
                                         <Typography variant="body2" color="text.secondary">
-                                            This analysis is generated based on assessment scores, attendance patterns, and grade trends.
+                                            This advice is worked out from released assessment marks, weighted the same way as the
+                                            report card. Subjects at 75% or more count as strengths; below 50% as areas to work on.
+                                            It is a simple guide, not a teacher&apos;s assessment.
+                                        </Typography>
+                                        <Typography variant="caption" color="text.secondary" display="block" mt={2}>
+                                            Worked out: {new Date().toLocaleString()}
                                         </Typography>
                                     </CardContent>
                                 </Card>
@@ -148,10 +146,10 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
                     <Box textAlign="center" py={8} component={motion.div} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                         <AutoAwesome sx={{ fontSize: 60, color: 'text.disabled', mb: 2 }} />
                         <Typography variant="h6" color="text.secondary">
-                            Your AI Academic Advisor is ready to analyze your data.
+                            See which subjects are going well and which need more work.
                         </Typography>
                         <Typography variant="body2" color="text.disabled">
-                            Click the button above to generate your termly performance insight.
+                            Click the button above to see study advice based on your marks.
                         </Typography>
                     </Box>
                 )}

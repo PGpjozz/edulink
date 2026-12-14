@@ -85,10 +85,10 @@ export default function PrincipalAnalytics() {
                 </IconButton>
             </Box>
 
-            {/* AI Strategic Insights */}
+            {/* Insights */}
             <Box mb={4}>
                 <Typography variant="h6" fontWeight="bold" mb={2} display="flex" alignItems="center" gap={1}>
-                    <AutoAwesome color="primary" /> AI Strategic Insights
+                    <AutoAwesome color="primary" /> Insights
                 </Typography>
                 <Grid container spacing={2}>
                     {data?.aiInsights?.map((insight: any, idx: number) => (

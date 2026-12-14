@@ -133,7 +133,7 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
                 <Tab label="Performance" icon={<EmojiEvents />} iconPosition="start" />
                 <Tab label="Weekly Schedule" icon={<MenuBook />} iconPosition="start" />
                 <Tab label="Behavior Log" icon={<HistoryEdu />} iconPosition="start" />
-                <Tab label="AI Advisor" icon={<AutoAwesome />} iconPosition="start" />
+                <Tab label="Study advice" icon={<AutoAwesome />} iconPosition="start" />
             </Tabs>
             <Box display="flex" gap={1} alignItems="center" flexWrap="wrap" sx={{ mt: { xs: 1, md: 0 } }}>
                 {periodPicker}

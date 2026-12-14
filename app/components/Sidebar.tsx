@@ -59,7 +59,7 @@ const TEACHING_NAV = [
     { label: 'Behavior', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior' },
     { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/teacher/quizzes' },
     { label: 'Meetings', icon: <Event />, path: '/dashboard/teacher/meetings' },
-    { label: 'AI Assistant', icon: <AutoAwesome />, path: '/dashboard/teacher/ai-assistant' },
+    { label: 'Report comments', icon: <AutoAwesome />, path: '/dashboard/teacher/report-comments' },
 ];
 
 const ADMIN_NAV = [
@@ -70,6 +70,7 @@ const ADMIN_NAV = [
     { label: 'Subjects', icon: <Book />, path: '/dashboard/principal/subjects' },
     { label: 'Departments', icon: <School />, path: '/dashboard/principal/departments' },
     { label: 'Admissions', icon: <AppRegistration />, path: '/dashboard/principal/admissions' },
+    { label: 'Report comments', icon: <AutoAwesome />, path: '/dashboard/principal/report-comments' },
     { label: 'Library & Assets', icon: <Inventory />, path: '/dashboard/principal/assets' },
     { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription' },
     { label: 'Audit Logs', icon: <HistoryIcon />, path: '/dashboard/principal/audit-logs' },
