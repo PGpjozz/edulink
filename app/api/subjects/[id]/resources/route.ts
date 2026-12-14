@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkFileLink } from '@/lib/uploads';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
@@ -54,15 +55,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (body instanceof NextResponse) return body;
         const { title, fileUrl, fileType, fileSize } = body;
 
-        if (!title || !fileUrl) {
+        if (!title?.trim() || !fileUrl) {
             return new NextResponse('Missing required fields', { status: 400 });
         }
+        const link = checkFileLink(fileUrl, auth.schoolId as string);
+        if (!link.ok) return new NextResponse(link.error, { status: 400 });
 
         const resource = await prisma.resource.create({
             data: {
                 subjectId: id,
-                title,
-                fileUrl,
+                title: title.trim().slice(0, 200),
+                fileUrl: link.url,
                 fileType: fileType || 'OTHER',
                 fileSize
             }

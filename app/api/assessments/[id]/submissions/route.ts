@@ -5,6 +5,7 @@ import { canManageSchool } from '@/lib/permissions';
 import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
 import { learnerTakesSubject } from '@/lib/learner-subjects';
 import { checkScore } from '@/lib/grading';
+import { checkFileLink } from '@/lib/uploads';
 
 /** Assessment types learners hand work in for. */
 const HAND_IN_TYPES = ['ASSIGNMENT', 'PROJECT', 'PRACTICAL'];
@@ -82,20 +83,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
         const body = await readJson<{ fileUrl?: unknown }>(req);
         if (body instanceof NextResponse) return body;
-        const fileUrl = typeof body.fileUrl === 'string' ? body.fileUrl.trim() : '';
-
-        if (!fileUrl) {
-            return new NextResponse('Add a link to your work', { status: 400 });
-        }
-        let parsed: URL;
-        try {
-            parsed = new URL(fileUrl);
-        } catch {
-            return new NextResponse('The link must be a full web address (https://...)', { status: 400 });
-        }
-        if (!['https:', 'http:'].includes(parsed.protocol) || fileUrl.length > 2000) {
-            return new NextResponse('The link must be a full web address (https://...)', { status: 400 });
-        }
+        const link = checkFileLink(body.fileUrl, auth.schoolId as string);
+        if (!link.ok) return new NextResponse(link.error, { status: 400 });
+        const fileUrl = link.url;
 
         const profile = await prisma.learnerProfile.findUnique({ where: { userId: auth.userId }, select: { id: true } });
         if (!profile) return new NextResponse('Learner profile not found', { status: 404 });

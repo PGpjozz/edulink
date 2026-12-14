@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson } from '@/lib/api-auth';
+import { checkFileLink } from '@/lib/uploads';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -26,17 +27,28 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const body = await readJson<{ note?: string; fileUrl?: string }>(req);
     if (body instanceof NextResponse) return body;
 
+    let fileUrl: string | null = null;
+    if (body.fileUrl?.trim()) {
+        const link = checkFileLink(body.fileUrl, auth.schoolId!);
+        if (!link.ok) return NextResponse.json({ error: link.error }, { status: 400 });
+        fileUrl = link.url;
+    }
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 5000) : undefined;
+    if (!fileUrl && !note) {
+        return NextResponse.json({ error: 'Add a note, a file or a link' }, { status: 400 });
+    }
+
     const submission = await prisma.homeworkSubmission.upsert({
         where: { homeworkId_learnerId: { homeworkId, learnerId: learner.id } },
         create: {
             homeworkId,
             learnerId: learner.id,
-            note: body.note ?? null,
-            fileUrl: body.fileUrl ?? null,
+            note: note ?? null,
+            fileUrl,
         },
         update: {
-            note: body.note ?? undefined,
-            fileUrl: body.fileUrl ?? undefined,
+            note: note ?? undefined,
+            fileUrl: fileUrl ?? undefined,
             submittedAt: new Date(),
         },
     });

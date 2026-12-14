@@ -1,0 +1,85 @@
+import { NextResponse } from 'next/server';
+import { randomUUID } from 'crypto';
+import { put } from '@vercel/blob';
+import { requireAuth, writeAuditLog } from '@/lib/api-auth';
+import { canManageSchool } from '@/lib/permissions';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { blobPath, checkUpload, fileUrlFor, UPLOAD_KINDS, uploadsConfigured, type UploadKind } from '@/lib/uploads';
+
+export const runtime = 'nodejs';
+
+/** Who may upload which kind of file. */
+const KIND_ROLES: Record<UploadKind, (role: string) => boolean> = {
+    handin: (r) => r === 'LEARNER',
+    homework: (r) => r === 'LEARNER',
+    resource: (r) => ['TEACHER', 'HOD'].includes(r) || canManageSchool(r),
+    logo: (r) => canManageSchool(r),
+};
+
+/** GET: tells the page whether uploads are switched on. */
+export async function GET() {
+    const auth = await requireAuth({ requireSchoolId: true });
+    if (auth instanceof NextResponse) return auth;
+    return NextResponse.json({ enabled: uploadsConfigured() });
+}
+
+/** POST multipart form: file, kind. Returns { url, name, size }. */
+export async function POST(req: Request) {
+    const auth = await requireAuth({ requireSchoolId: true });
+    if (auth instanceof NextResponse) return auth;
+
+    if (!uploadsConfigured()) {
+        return new NextResponse('File uploads are not switched on yet. Share a link instead.', { status: 503 });
+    }
+
+    const limit = checkRateLimit(`upload:${auth.userId}`, 30, 15 * 60 * 1000);
+    if (!limit.allowed) {
+        return new NextResponse('Too many uploads. Try again in a few minutes.', { status: 429 });
+    }
+
+    let form: FormData;
+    try {
+        form = await req.formData();
+    } catch {
+        return new NextResponse('The file is too big or the upload was cut off. Files must be under 4 MB.', { status: 400 });
+    }
+
+    const kind = String(form.get('kind') ?? '') as UploadKind;
+    if (!(UPLOAD_KINDS as readonly string[]).includes(kind)) {
+        return new NextResponse('Unknown upload type', { status: 400 });
+    }
+    if (!KIND_ROLES[kind](auth.role)) {
+        return new NextResponse('Forbidden', { status: 403 });
+    }
+
+    const file = form.get('file');
+    if (!(file instanceof File)) {
+        return new NextResponse('Choose a file to upload', { status: 400 });
+    }
+
+    const check = checkUpload(file);
+    if (!check.ok) return new NextResponse(check.error, { status: 400 });
+
+    try {
+        const pathname = blobPath(auth.schoolId as string, kind, file.name, randomUUID());
+        const blob = await put(pathname, file, {
+            access: 'private',
+            contentType: check.contentType,
+            addRandomSuffix: false,
+        });
+
+        await writeAuditLog({
+            schoolId: auth.schoolId,
+            userId: auth.userId,
+            action: 'UPLOAD_FILE',
+            entity: 'FILE',
+            entityId: blob.pathname,
+            details: { kind, size: file.size, name: file.name },
+        });
+
+        return NextResponse.json({ url: fileUrlFor(blob.pathname), name: file.name, size: file.size });
+    } catch (error) {
+        console.error('Upload failed:', error);
+        return new NextResponse('The upload failed. Try again.', { status: 502 });
+    }
+}

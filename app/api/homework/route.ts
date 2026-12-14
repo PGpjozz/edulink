@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkFileLink } from '@/lib/uploads';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageHomework } from '@/lib/permissions';
@@ -113,6 +114,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Title and due date required' }, { status: 400 });
     }
 
+    let fileUrl: string | null = null;
+    if (body.fileUrl?.trim()) {
+        const link = checkFileLink(body.fileUrl, auth.schoolId!);
+        if (!link.ok) return NextResponse.json({ error: link.error }, { status: 400 });
+        fileUrl = link.url;
+    }
+
     const item = await prisma.homework.create({
         data: {
             schoolId: auth.schoolId!,
@@ -122,7 +130,7 @@ export async function POST(req: Request) {
             dueDate: new Date(body.dueDate),
             subjectId: body.subjectId ?? null,
             classId: body.classId ?? null,
-            fileUrl: body.fileUrl ?? null,
+            fileUrl,
         },
     });
 

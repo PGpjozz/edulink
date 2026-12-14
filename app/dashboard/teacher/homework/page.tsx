@@ -8,6 +8,7 @@ import {
     Link as MuiLink,
 } from '@mui/material';
 import { Assignment } from '@mui/icons-material';
+import FileOrLinkInput from '@/app/components/FileOrLinkInput';
 import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
@@ -49,6 +50,7 @@ export default function TeacherHomeworkPage() {
     const [dueDate, setDueDate] = useState('');
     const [classId, setClassId] = useState('');
     const [subjectId, setSubjectId] = useState('');
+    const [attachment, setAttachment] = useState('');
     const [error, setError] = useState('');
     const [saveMsg, setSaveMsg] = useState('');
 
@@ -113,6 +115,7 @@ export default function TeacherHomeworkPage() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                fileUrl: attachment.trim() || undefined,
                 title, description, dueDate,
                 classId: classId || undefined,
                 subjectId: subjectId || undefined,
@@ -126,6 +129,7 @@ export default function TeacherHomeworkPage() {
         setOpen(false);
         setTitle('');
         setDescription('');
+        setAttachment('');
         setDueDate('');
         load();
     };
@@ -263,6 +267,7 @@ export default function TeacherHomeworkPage() {
                     <Stack spacing={2} sx={{ mt: 1 }}>
                         <TextField label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
                         <TextField label="Instructions" multiline minRows={3} value={description} onChange={(e) => setDescription(e.target.value)} fullWidth />
+                        <FileOrLinkInput kind="resource" value={attachment} onChange={setAttachment} label="Worksheet or attachment link (optional)" />
                         <TextField label="Due date" type="datetime-local" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} fullWidth InputLabelProps={{ shrink: true }} />
                         <FormControl fullWidth>
                             <InputLabel>Class (optional)</InputLabel>

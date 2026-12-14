@@ -23,6 +23,8 @@ import {
     Alert
 } from '@mui/material';
 
+import FileOrLinkInput from './FileOrLinkInput';
+
 const HAND_IN_TYPES = ['ASSIGNMENT', 'PROJECT', 'PRACTICAL'];
 import {
     CloudUpload,
@@ -256,13 +258,11 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                             value={newTitle}
                             onChange={(e) => setNewTitle(e.target.value)}
                         />
-                        <TextField
-                            label="Link to the file"
-                            placeholder="https://..."
-                            fullWidth
+                        <FileOrLinkInput
+                            kind="resource"
                             value={newFileUrl}
-                            onChange={(e) => setNewFileUrl(e.target.value)}
-                            helperText="Paste a Google Drive or OneDrive link. File upload from this device is not available yet."
+                            onChange={setNewFileUrl}
+                            onFileName={(name) => !newTitle && setNewTitle(name.replace(/\.[^.]+$/, ''))}
                         />
                     </Box>
                 </DialogContent>
@@ -271,7 +271,7 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                     <Button
                         variant="contained"
                         onClick={handleUploadResource}
-                        disabled={uploading || !newTitle}
+                        disabled={uploading || !newTitle.trim() || !newFileUrl.trim()}
                     >
                         {uploading ? 'Uploading...' : 'Upload'}
                     </Button>
@@ -284,13 +284,11 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                 <DialogContent>
                     <Box mt={2} display="flex" flexDirection="column" gap={2}>
                         {submitError && <Alert severity="error">{submitError}</Alert>}
-                        <TextField
-                            label="Link to your work"
-                            fullWidth
+                        <FileOrLinkInput
+                            kind="handin"
                             value={submissionFile}
-                            onChange={(e) => setSubmissionFile(e.target.value)}
-                            placeholder="https://..."
-                            helperText="Paste a share link (Google Drive, OneDrive). For written homework, use the Homework page instead."
+                            onChange={setSubmissionFile}
+                            label="Link to your work"
                         />
                     </Box>
                 </DialogContent>

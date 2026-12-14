@@ -1,0 +1,122 @@
+/**
+ * File uploads (hand-ins, homework, class resources) stored privately in
+ * Vercel Blob. Files are served back through /api/files, which checks that the
+ * person asking belongs to the same school, so learner work is never public.
+ */
+
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // Vercel functions accept bodies up to ~4.5 MB
+
+/** Allowed file types: documents, spreadsheets, slides, images, text and zip. No HTML or SVG (they can run scripts). */
+export const ALLOWED_UPLOADS: Record<string, string> = {
+    pdf: 'application/pdf',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    odt: 'application/vnd.oasis.opendocument.text',
+    ods: 'application/vnd.oasis.opendocument.spreadsheet',
+    odp: 'application/vnd.oasis.opendocument.presentation',
+    txt: 'text/plain',
+    csv: 'text/csv',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    heic: 'image/heic',
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    mp4: 'video/mp4',
+    zip: 'application/zip',
+};
+
+/** Types a browser may show inline; everything else downloads. */
+export const INLINE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain']);
+
+export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo'] as const;
+export type UploadKind = (typeof UPLOAD_KINDS)[number];
+
+export const ACCEPT_ATTR = Object.keys(ALLOWED_UPLOADS)
+    .map((e) => `.${e}`)
+    .join(',');
+
+export function fileExtension(name: string): string {
+    const m = /\.([a-z0-9]+)$/i.exec(name.trim());
+    return m ? m[1].toLowerCase() : '';
+}
+
+export function safeFileName(name: string): string {
+    const ext = fileExtension(name);
+    const base = name
+        .replace(/\.[^.]*$/, '')
+        .normalize('NFKD')
+        .replace(/[^\w\- ]+/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .slice(0, 60);
+    return `${base || 'file'}${ext ? `.${ext}` : ''}`;
+}
+
+export function checkUpload(file: { name: string; size: number }): { ok: true; contentType: string } | { ok: false; error: string } {
+    if (!file.name) return { ok: false, error: 'The file has no name' };
+    if (file.size <= 0) return { ok: false, error: 'The file is empty' };
+    if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: 'The file is bigger than 4 MB. Make it smaller or share a link instead.' };
+    const ext = fileExtension(file.name);
+    const contentType = ALLOWED_UPLOADS[ext];
+    if (!contentType) return { ok: false, error: `Files of type .${ext || '?'} cannot be uploaded` };
+    return { ok: true, contentType };
+}
+
+/** Path inside the store: schools/<schoolId>/<kind>/<random>/<name>. */
+export function blobPath(schoolId: string, kind: UploadKind, fileName: string, random: string): string {
+    return `schools/${schoolId}/${kind}/${random}/${safeFileName(fileName)}`;
+}
+
+/** The school a stored file belongs to, from its path (null if the path is not one of ours). */
+export function schoolOfPath(pathname: string): string | null {
+    const m = /^schools\/([^/]+)\/(handin|homework|resource|logo)\/[A-Za-z0-9-]+\/[^/]+$/.exec(pathname);
+    return m ? m[1] : null;
+}
+
+/** App URL that serves a stored file. */
+export function fileUrlFor(pathname: string): string {
+    return `/api/files?path=${encodeURIComponent(pathname)}`;
+}
+
+/** True for links made by fileUrlFor (an uploaded file rather than an outside link). */
+export function isUploadedFileUrl(url: string): boolean {
+    return url.startsWith('/api/files?path=');
+}
+
+export function uploadsConfigured(): boolean {
+    return !!process.env.BLOB_READ_WRITE_TOKEN;
+}
+
+/**
+ * A link a user may attach: a normal web address (http/https) or a file
+ * uploaded to this school. Anything else (javascript:, data:, other schools'
+ * files) is refused.
+ */
+export function checkFileLink(raw: unknown, schoolId: string): { ok: true; url: string } | { ok: false; error: string } {
+    const url = typeof raw === 'string' ? raw.trim() : '';
+    if (!url) return { ok: false, error: 'Add a file or a link' };
+    if (url.length > 2000) return { ok: false, error: 'The link is too long' };
+    if (isUploadedFileUrl(url)) {
+        let path = '';
+        try {
+            path = decodeURIComponent(url.slice('/api/files?path='.length));
+        } catch {
+            return { ok: false, error: 'Invalid file link' };
+        }
+        return schoolOfPath(path) === schoolId ? { ok: true, url } : { ok: false, error: 'That file belongs to another school' };
+    }
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return { ok: true, url };
+    } catch {
+        // fall through
+    }
+    return { ok: false, error: 'The link must be a full web address (https://...)' };
+}

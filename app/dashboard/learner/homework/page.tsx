@@ -6,6 +6,7 @@ import {
     DialogTitle, DialogContent, DialogActions, TextField, Alert,
 } from '@mui/material';
 import { Assignment } from '@mui/icons-material';
+import FileOrLinkInput from '@/app/components/FileOrLinkInput';
 import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
@@ -18,7 +19,8 @@ type HomeworkItem = {
     dueDate: string;
     subject?: { name: string };
     teacher?: { firstName: string; lastName: string };
-    submissions?: { id: string; note?: string; submittedAt: string }[];
+    fileUrl?: string | null;
+    submissions?: { id: string; note?: string; fileUrl?: string | null; submittedAt: string }[];
 };
 
 export default function LearnerHomeworkPage() {
@@ -38,7 +40,7 @@ export default function LearnerHomeworkPage() {
     const openSubmit = (h: HomeworkItem) => {
         setSelected(h);
         setNote(h.submissions?.[0]?.note ?? '');
-        setFileUrl('');
+        setFileUrl(h.submissions?.[0]?.fileUrl ?? '');
         setError('');
     };
 
@@ -76,6 +78,11 @@ export default function LearnerHomeworkPage() {
                             <ContentPanel key={h.id} title={h.title} subtitle={h.description}>
                                 <Box display="flex" gap={1} flexWrap="wrap" alignItems="center">
                                     {h.subject && <Chip size="small" label={h.subject.name} />}
+                                    {h.fileUrl && (
+                                        <Button size="small" href={h.fileUrl} target="_blank" rel="noopener noreferrer">
+                                            Open attachment
+                                        </Button>
+                                    )}
                                     <Chip size="small" label={`Due ${new Date(h.dueDate).toLocaleDateString()}`} />
                                     {submitted && <Chip size="small" color="success" label="Submitted" />}
                                     <Button size="small" variant={submitted ? 'outlined' : 'contained'} onClick={() => openSubmit(h)}>
@@ -107,15 +114,14 @@ export default function LearnerHomeworkPage() {
                         onChange={(e) => setNote(e.target.value)}
                         sx={{ mt: 1 }}
                     />
-                    <TextField
-                        label="Attachment link (optional)"
-                        placeholder="Google Drive, OneDrive, etc."
-                        fullWidth
-                        value={fileUrl}
-                        onChange={(e) => setFileUrl(e.target.value)}
-                        sx={{ mt: 2 }}
-                        helperText="Paste a share link if your work is in a file"
-                    />
+                    <Box sx={{ mt: 2 }}>
+                        <FileOrLinkInput
+                            kind="homework"
+                            value={fileUrl}
+                            onChange={setFileUrl}
+                            label="Attachment link (optional)"
+                        />
+                    </Box>
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setSelected(null)}>Cancel</Button>

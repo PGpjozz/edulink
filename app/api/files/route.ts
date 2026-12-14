@@ -1,0 +1,42 @@
+import { NextResponse } from 'next/server';
+import { get } from '@vercel/blob';
+import { requireAuth } from '@/lib/api-auth';
+import { fileExtension, INLINE_TYPES, schoolOfPath, uploadsConfigured } from '@/lib/uploads';
+
+export const runtime = 'nodejs';
+
+/** Serves an uploaded file to signed-in users of the same school. */
+export async function GET(req: Request) {
+    const auth = await requireAuth({ requireSchoolId: true });
+    if (auth instanceof NextResponse) return auth;
+
+    if (!uploadsConfigured()) return new NextResponse('File storage is not configured', { status: 503 });
+
+    const path = new URL(req.url).searchParams.get('path') ?? '';
+    const school = schoolOfPath(path);
+    if (!school) return new NextResponse('Not found', { status: 404 });
+    if (school !== auth.schoolId) return new NextResponse('Forbidden', { status: 403 });
+
+    try {
+        const result = await get(path, { access: 'private' });
+        if (!result || result.statusCode !== 200) return new NextResponse('Not found', { status: 404 });
+
+        const type = result.blob.contentType || 'application/octet-stream';
+        const name = path.split('/').pop() ?? `file.${fileExtension(path)}`;
+        const disposition = INLINE_TYPES.has(type) ? 'inline' : 'attachment';
+
+        return new NextResponse(result.stream, {
+            headers: {
+                'Content-Type': type,
+                'Content-Length': String(result.blob.size),
+                'Content-Disposition': `${disposition}; filename="${name.replace(/"/g, '')}"`,
+                'X-Content-Type-Options': 'nosniff',
+                'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+                'Cache-Control': 'private, max-age=300',
+            },
+        });
+    } catch (error) {
+        console.error('File download failed:', error);
+        return new NextResponse('Not found', { status: 404 });
+    }
+}
