@@ -36,11 +36,16 @@ export async function GET(req: Request) {
 
         const calendar = await loadTermCalendar(auth.schoolId as string);
         const period = parseTermQuery(searchParams, new Date(), calendar);
+        const closed = await prisma.learnerClassHistory.findUnique({
+            where: { learnerId_year: { learnerId: learnerProfile.id, year: period.year } },
+            select: { id: true },
+        });
         const subjects = await learnerResults(
             auth.schoolId as string,
             { id: learnerProfile.id, class: learnerProfile.class },
             period,
-            calendar
+            calendar,
+            { closedYear: !!closed }
         );
 
         return NextResponse.json({

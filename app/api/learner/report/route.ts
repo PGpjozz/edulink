@@ -40,17 +40,29 @@ export async function GET(req: Request) {
             return new NextResponse('Forbidden', { status: 403 });
         }
 
-        if (!learnerProfile.class) {
+        const calendar = await loadTermCalendar(auth.schoolId as string);
+        const period = parseTermQuery(searchParams, new Date(), calendar);
+        const history = await prisma.learnerClassHistory.findUnique({
+            where: { learnerId_year: { learnerId: learnerProfile.id, year: period.year } },
+            select: { classId: true, className: true, grade: true },
+        });
+
+        // A learner who has left has no class, but their recorded years still have reports.
+        const reportClass = learnerProfile.class
+            ? { id: learnerProfile.class.id, grade: learnerProfile.class.grade, name: learnerProfile.class.name }
+            : history
+              ? { id: history.classId ?? '', grade: history.grade, name: history.className }
+              : null;
+        if (!reportClass) {
             return new NextResponse('Learner is not in a class yet', { status: 404 });
         }
 
-        const calendar = await loadTermCalendar(auth.schoolId as string);
-        const period = parseTermQuery(searchParams, new Date(), calendar);
         const results = await learnerResults(
             auth.schoolId as string,
-            { id: learnerProfile.id, class: learnerProfile.class },
+            { id: learnerProfile.id, class: reportClass },
             period,
-            calendar
+            calendar,
+            { closedYear: !!history }
         );
 
         // Report comments: for one term, that term's; for the full year, the latest term's.
@@ -81,20 +93,12 @@ export async function GET(req: Request) {
             };
         });
 
-        const [principal, history] = await Promise.all([
-            prisma.user.findFirst({
-                where: { schoolId: auth.schoolId as string, role: 'PRINCIPAL', isActive: true },
-                orderBy: { createdAt: 'asc' },
-                select: { firstName: true, lastName: true },
-            }),
-            period.year < new Date().getFullYear()
-                ? prisma.learnerClassHistory.findUnique({
-                      where: { learnerId_year: { learnerId: learnerProfile.id, year: period.year } },
-                      select: { className: true, grade: true },
-                  })
-                : null,
-        ]);
-        const classTeacher = learnerProfile.class.teacher?.user;
+        const principal = await prisma.user.findFirst({
+            where: { schoolId: auth.schoolId as string, role: 'PRINCIPAL', isActive: true },
+            orderBy: { createdAt: 'asc' },
+            select: { firstName: true, lastName: true },
+        });
+        const classTeacher = learnerProfile.class?.teacher?.user;
 
         const range = termDateRange(period.term, period.year, calendar);
         const attendance = await prisma.attendance.findMany({
@@ -108,8 +112,8 @@ export async function GET(req: Request) {
         return NextResponse.json({
             learner: {
                 name: `${learnerProfile.user.firstName} ${learnerProfile.user.lastName}`,
-                grade: history?.grade ?? learnerProfile.class.grade,
-                className: history?.className ?? learnerProfile.class.name,
+                grade: history?.grade ?? reportClass.grade,
+                className: history?.className ?? reportClass.name,
                 schoolName: school?.name ?? 'School',
                 schoolLogoUrl: school?.logoUrl ?? null,
             },

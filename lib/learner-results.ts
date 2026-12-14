@@ -35,7 +35,8 @@ export async function learnerResults(
     schoolId: string,
     learner: { id: string; class: { id: string; grade: string } },
     period: { term: number | null; year: number },
-    calendar?: TermCalendar | null
+    calendar?: TermCalendar | null,
+    options?: { closedYear?: boolean }
 ): Promise<SubjectResult[]> {
     const [classSubjectIds, markedIn] = await Promise.all([
         subjectIdsForLearnerClass(schoolId, learner.class),
@@ -78,7 +79,7 @@ export async function learnerResults(
     });
 
     // For a past year the learner's current class says nothing, so only subjects with marks count.
-    const isPastYear = period.year < new Date().getFullYear();
+    const isPastYear = period.year < new Date().getFullYear() || !!options?.closedYear;
     const takesNow = new Set(isPastYear ? [] : classSubjectIds);
     return subjects.flatMap((sub) => {
         const assessments: AssessmentResult[] = sub.assessments
