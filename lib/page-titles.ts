@@ -28,6 +28,7 @@ const PAGE_TITLES: Record<string, string> = {
     '/dashboard/principal': 'Overview',
     '/dashboard/principal/classes': 'Classes',
     '/dashboard/principal/learners': 'Learners',
+    '/dashboard/performance': 'Performance',
     '/dashboard/principal/users': 'People & accounts',
     '/dashboard/principal/subjects': 'Subjects',
     '/dashboard/principal/departments': 'Departments',

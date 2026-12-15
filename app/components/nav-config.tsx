@@ -47,12 +47,14 @@ export type NavSection = {
 const L = {
     messages: { label: 'Messages', icon: <Message />, path: '/dashboard/messages', badge: 'messages', keywords: 'chat inbox' },
     announcements: { label: 'Announcements', icon: <Notifications />, path: '/dashboard/announcements', keywords: 'notice news' },
+    performance: { label: 'Performance', icon: <BarChartIcon />, path: '/dashboard/performance', keywords: 'analytics results marks trends compare history pass rate' },
     homeworkStaff: { label: 'Homework', icon: <Assignment />, path: '/dashboard/teacher/homework', keywords: 'assignments tasks' },
 } satisfies Record<string, NavLink>;
 
 const TEACHING: NavLink[] = [
     { label: 'My subjects', icon: <Book />, path: '/dashboard/teacher', keywords: 'classroom assessments' },
     { label: 'Gradebook', icon: <MenuBookIcon />, path: '/dashboard/teacher/gradebook', keywords: 'marks grades' },
+    L.performance,
     L.homeworkStaff,
     { label: 'Report comments', icon: <RateReview />, path: '/dashboard/teacher/report-comments', keywords: 'reports' },
     { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior', keywords: 'merits demerits behavior' },
@@ -65,7 +67,8 @@ function adminSections(): NavSection[] {
         {
             items: [
                 { label: 'Overview', icon: <Dashboard />, path: '/dashboard/principal', keywords: 'home setup' },
-                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics results' },
+                L.performance,
+                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics finance behaviour' },
             ],
         },
         {
@@ -162,6 +165,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                     title: 'Department',
                     items: [
                         { label: 'Department', icon: <Dashboard />, path: '/dashboard/hod' },
+                        L.performance,
                         { label: 'Department analytics', icon: <BarChartIcon />, path: '/dashboard/hod/analytics' },
                     ],
                 },
