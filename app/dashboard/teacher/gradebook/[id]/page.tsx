@@ -30,6 +30,7 @@ import ContentPanel from '@/app/components/ui/ContentPanel';
 import { toPercent, weightedAverage } from '@/lib/grading';
 import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 import { normaliseMark, useMarkGrid, useUnsavedWarning } from '@/app/components/useMarkGrid';
+import { useExcelDownload } from '@/app/components/useExcelDownload';
 
 type Assessment = {
     id: string;
@@ -61,7 +62,6 @@ const currentTerm = () => {
     return m <= 3 ? 1 : m <= 6 ? 2 : m <= 9 ? 3 : 4;
 };
 
-const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 
 export default function MasterGradebook() {
     const params = useParams();
@@ -224,34 +224,39 @@ export default function MasterGradebook() {
         }
     };
 
-    const exportCSV = () => {
+    const excel = useExcelDownload();
+    const exportExcel = () => {
         if (!data) return;
-        const header = [
-            'Surname',
-            'First name',
-            'ID number',
-            'Class',
-            ...assessments.map((a) => `${a.title} (/${a.totalMarks}, weight ${a.weight})`),
-            termFilter === 'all' ? 'Year mark %' : `Term ${termFilter} mark %`,
-        ];
-        const rows = learners.map((l) => [
-            l.user.lastName,
-            l.user.firstName,
-            l.user.idNumber ?? '',
-            l.class?.name ?? '',
-            ...assessments.map((a) => scores[cellKey(l.id, a.id)] ?? ''),
-            termMark(l.id) ?? '',
-        ]);
-        const csv = [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\n');
-
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        const period = termFilter === 'all' ? `${year}` : `T${termFilter}_${year}`;
-        a.download = `${(data.subject?.name ?? 'Gradebook').replace(/[^\w-]+/g, '_')}_${period}.csv`;
-        a.click();
-        window.URL.revokeObjectURL(url);
+        const period = termFilter === 'all' ? `${year}` : `Term ${termFilter} ${year}`;
+        const subject = data.subject?.name ?? 'Gradebook';
+        const markOf = (v: string | number | undefined) => {
+            if (v === undefined || v === '') return '';
+            const n = Number(String(v).replace(',', '.'));
+            return Number.isFinite(n) ? n : String(v);
+        };
+        excel({
+            fileName: `${subject} ${period} marks`,
+            sheets: [{
+                name: subject,
+                title: `${subject}: marks for ${period}`,
+                columns: [
+                    { header: 'Surname', type: 'text' },
+                    { header: 'First name', type: 'text' },
+                    { header: 'ID number', type: 'text' },
+                    { header: 'Class', type: 'text' },
+                    ...assessments.map((a) => ({ header: `${a.title}\n(out of ${a.totalMarks}, weight ${a.weight})`, type: 'number' as const })),
+                    { header: termFilter === 'all' ? 'Year mark %' : `Term ${termFilter} mark %`, type: 'percent' as const },
+                ],
+                rows: learners.map((l) => [
+                    l.user.lastName,
+                    l.user.firstName,
+                    l.user.idNumber ?? '',
+                    l.class?.name ?? '',
+                    ...assessments.map((a) => markOf(scores[cellKey(l.id, a.id)])),
+                    termMark(l.id) ?? '',
+                ]),
+            }],
+        });
     };
 
     if (loading) return <Box display="flex" justifyContent="center" py={10}><CircularProgress /></Box>;
@@ -272,7 +277,7 @@ export default function MasterGradebook() {
                     actions={
                         <Box display="flex" gap={1}>
                             <Button startIcon={<Refresh />} onClick={() => fetchData()} disabled={saving}>Refresh</Button>
-                            <Button variant="outlined" startIcon={<FileDownload />} onClick={exportCSV}>Export CSV</Button>
+                            <Button variant="outlined" startIcon={<FileDownload />} onClick={exportExcel}>Download Excel</Button>
                             <Button variant="contained" startIcon={<Save />} onClick={saveGrades} disabled={saving}>
                                 {saving ? 'Saving...' : dirtyCount ? `Save ${dirtyCount} change(s)` : 'Save marks'}
                             </Button>

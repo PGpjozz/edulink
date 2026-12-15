@@ -50,7 +50,11 @@ export function parseCsv(text: string): string[][] {
 
 /** Reads a CSV with a header row into objects keyed by normalised header (lower case, underscores). */
 export function parseCsvObjects(text: string): { headers: string[]; rows: Record<string, string>[] } {
-    const all = parseCsv(text);
+    return rowsToObjects(parseCsv(text));
+}
+
+/** Turns rows with a header row (from a CSV or an Excel sheet) into objects keyed by normalised header. */
+export function rowsToObjects(all: string[][]): { headers: string[]; rows: Record<string, string>[] } {
     if (all.length === 0) return { headers: [], rows: [] };
     const headers = all[0].map((h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
     const rows = all.slice(1).map((r) => {

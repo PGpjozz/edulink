@@ -13,6 +13,7 @@ type HomeworkItem = {
     title: string;
     dueDate: string;
     _count?: { submissions: number };
+    ungraded?: number;
 };
 
 type ClassItem = { id: string; name: string };
@@ -36,7 +37,7 @@ export default function TeacherTodayPanel() {
                     const due = new Date(h.dueDate).getTime();
                     return due >= now && due <= now + weekMs;
                 }));
-                setNeedsGrading(homework.filter((h) => (h._count?.submissions ?? 0) > 0));
+                setNeedsGrading(homework.filter((h) => (h.ungraded ?? h._count?.submissions ?? 0) > 0));
                 setClasses(Array.isArray(cls) ? cls : []);
             })
             .finally(() => setLoading(false));

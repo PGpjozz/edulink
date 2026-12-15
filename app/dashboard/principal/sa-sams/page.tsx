@@ -27,6 +27,7 @@ import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 import { toCsv } from '@/lib/csv';
+import { useExcelDownload } from '@/app/components/useExcelDownload';
 
 import HelpPanel from '@/app/components/ui/HelpPanel';
 type Schedule = {
@@ -85,6 +86,24 @@ export default function MarkSchedulesPage() {
             .finally(() => setLoading(false));
     }, [classId, subjectId, term, year]);
 
+    const excel = useExcelDownload();
+    const downloadExcelFile = () => {
+        if (!data) return;
+        excel({
+            fileName: data.fileName,
+            sheets: [{
+                name: classes.find((c) => c.id === classId)?.name ?? 'Marks',
+                title: data.title,
+                columns: data.columns.map((c) => ({
+                    header: c,
+                    type: /id\s*(number|no)|surname|name/i.test(c) ? ('text' as const) : ('auto' as const),
+                })),
+                rows: data.rows,
+            }],
+        });
+    };
+
+    /** Plain CSV, for systems that only take CSV. */
     const downloadCsv = () => {
         if (!data) return;
         const blob = new Blob(['\uFEFF' + toCsv([data.columns, ...data.rows])], { type: 'text/csv;charset=utf-8' });
@@ -105,8 +124,11 @@ export default function MarkSchedulesPage() {
                     actions={
                         <Box display="flex" gap={1} className="no-print">
                             <Button startIcon={<Print />} onClick={() => window.print()} disabled={!data}>Print</Button>
-                            <Button variant="contained" startIcon={<Download />} onClick={downloadCsv} disabled={!data}>
-                                Download CSV
+                            <Button startIcon={<Download />} onClick={downloadCsv} disabled={!data}>
+                                CSV
+                            </Button>
+                            <Button variant="contained" startIcon={<Download />} onClick={downloadExcelFile} disabled={!data}>
+                                Download Excel
                             </Button>
                         </Box>
                     }
@@ -116,7 +138,7 @@ export default function MarkSchedulesPage() {
                     <HelpPanel id="sa-sams">
                         <ol>
                             <li>Pick a class and term. Leave Subject empty for the class schedule (every subject&apos;s term mark), or pick a subject to see each task.</li>
-                            <li>Check the marks, then Download CSV or Print.</li>
+                            <li>Check the marks, then Download Excel or Print. CSV is there for systems that only take CSV files.</li>
                             <li>In SA-SAMS, capture the marks per learner using the ID numbers in the schedule.</li>
                         </ol>
                         Term marks are weighted averages of the term&apos;s tasks, using the weights set on each assessment.

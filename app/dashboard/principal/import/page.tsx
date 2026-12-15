@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
     Alert,
     Box,
@@ -22,11 +22,12 @@ import {
     ToggleButtonGroup,
     Typography,
 } from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
 import { CloudUpload, Download, PlaylistAddCheck } from '@mui/icons-material';
 import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
-import { parseCsvObjects, toCsv } from '@/lib/csv';
+import { parseCsvObjects, rowsToObjects } from '@/lib/csv';
+import { downloadExcel, readExcelRows, type ExcelColumn } from '@/lib/excel';
 
 import HelpPanel from '@/app/components/ui/HelpPanel';
 type Kind = 'learners' | 'staff';
@@ -53,14 +54,11 @@ const EXAMPLE: Record<Kind, string[][]> = {
 };
 const CHUNK = 25;
 
-function download(name: string, text: string) {
-    const blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
+/** Column headings people read ("Parent email"); the import reads them back as parent_email. */
+const TEXT_COLUMNS = new Set(['id_number', 'parent_phone', 'phone']);
+function templateColumn(key: string): ExcelColumn {
+    const label = key.replace(/_/g, ' ').replace(/^id\b|\bid\b/g, 'ID');
+    return { header: label.charAt(0).toUpperCase() + label.slice(1), type: TEXT_COLUMNS.has(key) ? 'text' : 'auto' };
 }
 
 export default function ImportPage() {
@@ -75,6 +73,43 @@ export default function ImportPage() {
     const [failed, setFailed] = useState<RowResult[]>([]);
     const [error, setError] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
+    const brand = useTheme().palette.primary.main;
+    const today = new Date().toISOString().slice(0, 10);
+
+    const downloadTemplate = () =>
+        downloadExcel({
+            fileName: `${kind}-import-template`,
+            color: brand,
+            sheets: [{ name: kind === 'learners' ? 'Learners' : 'Staff', columns: COLUMNS[kind].map(templateColumn), rows: EXAMPLE[kind] }],
+        });
+
+    const downloadCredentials = () =>
+        created &&
+        downloadExcel({
+            fileName: `sign-in-details-${today}`,
+            color: brand,
+            sheets: [{
+                name: 'Sign-in details',
+                title: 'New sign-in details',
+                subtitle: `Made ${today}. Keep this private: share each person's details with them only.`,
+                columns: ['Row', 'Role', 'Name', { header: 'Sign in with', type: 'text' }, { header: 'First-time password', type: 'text' }, 'Note'],
+                rows: created.map((c) => [c.row, c.role, c.name, c.signIn, c.password ?? '(existing account)', c.note ?? '']),
+            }],
+        });
+
+    const downloadRowsToFix = () =>
+        downloadExcel({
+            fileName: `rows-to-fix-${today}`,
+            color: brand,
+            sheets: [{
+                name: 'Rows to fix',
+                columns: [{ header: 'Row' }, { header: 'Problem' }, ...COLUMNS[kind].map(templateColumn)],
+                rows: failed.map((f) => {
+                    const d = rows[f.row - 2] ?? {};
+                    return [f.row, f.errors.join('; '), ...COLUMNS[kind].map((c) => d[c] ?? '')];
+                }),
+            }],
+        });
 
     const step = created ? 2 : check ? 1 : 0;
     const okCount = check?.results.filter((r) => r.ok).length ?? 0;
@@ -94,12 +129,18 @@ export default function ImportPage() {
         if (!file) return;
         reset();
         setFileName(file.name);
-        if (!/\.csv$/i.test(file.name)) {
-            setError('Save the spreadsheet as CSV first (in Excel: File → Save As → CSV UTF-8).');
+        let parsed: ReturnType<typeof rowsToObjects>;
+        try {
+            if (/\.xlsx$/i.test(file.name)) parsed = rowsToObjects(await readExcelRows(file));
+            else if (/\.csv$/i.test(file.name)) parsed = parseCsvObjects(await file.text());
+            else {
+                setError('Upload an Excel file (.xlsx) or a CSV file. Older .xls files: open in Excel and save as .xlsx.');
+                return;
+            }
+        } catch {
+            setError('Could not read that file. Open it in Excel, save it again as .xlsx, and upload it.');
             return;
         }
-        const text = await file.text();
-        const parsed = parseCsvObjects(text);
         const missing = REQUIRED[kind].filter((c) => !parsed.headers.includes(c));
         setMissingColumns(missing);
         if (missing.length) return;
@@ -161,13 +202,6 @@ export default function ImportPage() {
         }
     };
 
-    const credentialsCsv = useMemo(() => {
-        if (!created) return '';
-        return toCsv([
-            ['Row', 'Role', 'Name', 'Sign in with', 'First-time password', 'Note'],
-            ...created.map((c) => [c.row, c.role, c.name, c.signIn, c.password ?? '(existing account)', c.note ?? '']),
-        ]);
-    }, [created]);
 
     return (
         <PageTransition>
@@ -179,12 +213,12 @@ export default function ImportPage() {
 
                 <HelpPanel id="import">
                     <ol>
-                        <li>Download the template for learners or staff and fill it in (Excel or Google Sheets), then save it as CSV.</li>
+                        <li>Download the Excel template for learners or staff and fill it in (Excel or Google Sheets).</li>
                         <li>Upload it. Every row is checked first: nothing is saved until you confirm.</li>
                         <li>Fix rows shown in red in your spreadsheet and upload again, or import only the good rows.</li>
                         <li>Download the list of new sign-in details and share them privately with each person.</li>
                     </ol>
-                    Tip: format the ID number column as Text in Excel, or long ID numbers turn into 8.01E+12.
+                    The template&apos;s ID number and phone columns are already set to text, so Excel keeps the full number. CSV files work too.
                 </HelpPanel>
 
                 <Stepper activeStep={step} sx={{ mb: 3 }}>
@@ -210,23 +244,23 @@ export default function ImportPage() {
                                 : 'Role is TEACHER, HOD or SCHOOL_ADMIN (TEACHER if empty).'}
                         </Typography>
                         {kind === 'learners' && (
-                            <Alert severity="warning" sx={{ mb: 2 }}>
-                                In Excel, format the <b>id_number</b> column as <b>Text</b> before typing or pasting IDs, or Excel changes them
-                                (e.g. 9.3E+12) and drops leading zeros.
+                            <Alert severity="info" sx={{ mb: 2 }}>
+                                Use the template: its ID number column is set to text, so Excel keeps all 13 digits and leading zeros.
+                                When pasting IDs from another file, use Paste Values.
                             </Alert>
                         )}
                         <Button
                             startIcon={<Download />}
-                            onClick={() => download(`${kind}-template.csv`, toCsv([COLUMNS[kind], ...EXAMPLE[kind]]))}
+                            onClick={downloadTemplate}
                             sx={{ mb: 3 }}
                         >
                             Download template
                         </Button>
 
-                        <Typography fontWeight={600} gutterBottom>2. Save it as CSV and upload it</Typography>
-                        <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+                        <Typography fontWeight={600} gutterBottom>2. Upload the filled-in file</Typography>
+                        <input ref={inputRef} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => onFile(e.target.files?.[0])} />
                         <Button variant="contained" startIcon={<CloudUpload />} onClick={() => inputRef.current?.click()} disabled={busy}>
-                            Choose CSV file
+                            Choose Excel or CSV file
                         </Button>
                         {fileName && <Typography variant="body2" sx={{ mt: 1 }}>{fileName}</Typography>}
                         {busy && <LinearProgress sx={{ mt: 2 }} />}
@@ -305,23 +339,12 @@ export default function ImportPage() {
                             password when they first sign in. Learners sign in with their ID number.
                         </Alert>
                         <Box display="flex" gap={1} mb={2}>
-                            <Button variant="contained" startIcon={<Download />} onClick={() => download('sign-in-details.csv', credentialsCsv)}>
+                            <Button variant="contained" startIcon={<Download />} onClick={downloadCredentials}>
                                 Download sign-in details
                             </Button>
                             {failed.length > 0 && (
                                 <Button
-                                    onClick={() =>
-                                        download(
-                                            'rows-to-fix.csv',
-                                            toCsv([
-                                                ['row', 'problem', ...COLUMNS[kind]],
-                                                ...failed.map((f) => {
-                                                    const d = rows[f.row - 2] ?? {};
-                                                    return [f.row, f.errors.join('; '), ...COLUMNS[kind].map((c) => d[c] ?? '')];
-                                                }),
-                                            ])
-                                        )
-                                    }
+                                    onClick={downloadRowsToFix}
                                 >
                                     Download rows to fix
                                 </Button>
