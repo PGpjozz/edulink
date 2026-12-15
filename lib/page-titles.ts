@@ -42,6 +42,7 @@ const PAGE_TITLES: Record<string, string> = {
     '/dashboard/school-owner/invites': 'Invites',
     '/dashboard/provider': 'Overview',
     '/dashboard/provider/onboard': 'Onboard school',
+    '/dashboard/provider/enquiries': 'Website enquiries',
     '/dashboard/provider/schools': 'Schools',
     '/dashboard/provider/billing': 'Billing',
     '/dashboard/provider/audit': 'Audit',

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import ThemeRegistry from './theme/ThemeRegistry';
 import { BRAND } from '@/lib/branding';
+import { siteUrl } from '@/lib/site-url';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: `${BRAND.name} — ${BRAND.tagline}`,
   description: BRAND.description,
   appleWebApp: {
@@ -21,7 +23,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   themeColor: '#f59e0b',
 };
 

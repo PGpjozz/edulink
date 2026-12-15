@@ -25,6 +25,7 @@ import {
     EventRepeat,
     TableChart,
     AccountTree,
+    MarkEmailUnread,
 } from '@mui/icons-material';
 import { type DashboardRole, roleForNav } from '@/lib/dashboard-roles';
 
@@ -131,6 +132,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                     items: [
                         { label: 'Overview', icon: <Dashboard />, path: '/dashboard/provider' },
                         { label: 'Onboard', icon: <AppRegistration />, path: '/dashboard/provider/onboard' },
+                        { label: 'Enquiries', icon: <MarkEmailUnread />, path: '/dashboard/provider/enquiries', keywords: 'leads contact website' },
                         { label: 'Schools', icon: <School />, path: '/dashboard/provider/schools' },
                         { label: 'Billing', icon: <ReceiptLong />, path: '/dashboard/provider/billing' },
                         { label: 'Audit', icon: <HistoryIcon />, path: '/dashboard/provider/audit' },

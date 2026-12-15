@@ -10,7 +10,7 @@ export const BRAND = {
     description:
         'School management platform for African schools — learners, teachers, parents, and academics in one place.',
     /** Public contact address shown on the company website. */
-    contactEmail: 'hello@brightcampus.co.za',
+    contactEmail: 'miyelaniclimate@gmail.com',
     providerPortalTitle: 'BrightCampus Provider Portal',
     studyAdvisorLabel: 'BrightCampus Study Advisor',
     dataHubLabel: 'BrightCampus Data Hub',
