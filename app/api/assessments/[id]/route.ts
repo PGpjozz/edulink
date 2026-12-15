@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { closedYearMessage } from '@/lib/closed-year';
 import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog, type AuthContext } from '@/lib/api-auth';
@@ -40,6 +41,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     try {
         const found = await loadForStaff(auth, id);
         if (found.error) return found.error;
+        const closed = await closedYearMessage(auth, found.assessment);
+        if (closed) return new NextResponse(closed, { status: 403 });
 
         const body = await readJson<Record<string, unknown>>(req);
         if (body instanceof NextResponse) return body;
@@ -108,6 +111,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     try {
         const found = await loadForStaff(auth, id);
         if (found.error) return found.error;
+        const closed = await closedYearMessage(auth, found.assessment);
+        if (closed) return new NextResponse(closed, { status: 403 });
 
         const [grades, submissions] = await prisma.$transaction([
             prisma.grade.deleteMany({ where: { assessmentId: id } }),

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { closedYearMessage } from '@/lib/closed-year';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { notifyParent } from '@/lib/notifications-delivery';
@@ -141,6 +142,8 @@ export async function POST(req: Request) {
         if (!range) {
             return new NextResponse('Invalid date', { status: 400 });
         }
+        const closed = await closedYearMessage(auth, { date: range.start });
+        if (closed) return new NextResponse(closed, { status: 403 });
 
         const learnerIds = records.map((r: any) => r.learnerId).filter(Boolean);
         if (learnerIds.length !== records.length) {

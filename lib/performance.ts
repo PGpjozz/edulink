@@ -75,6 +75,29 @@ export async function performanceReport(auth: AuthContext, scope: Scope, query: 
     const period = parseTermQuery(query, new Date(), calendar);
     const currentYear = parseTermQuery(new URLSearchParams(), new Date(), calendar).year;
 
+    /**
+     * Who was in which class. This year: current learners in their class now. A past year:
+     * the class each learner was in that year (saved at year end), including those who have left.
+     */
+    async function loadLearners() {
+        if (period.year >= currentYear) {
+            return prisma.learnerProfile.findMany({
+                where: { user: { schoolId, deletedAt: null, isActive: true }, classId: { not: null } },
+                select: { id: true, classId: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
+            });
+        }
+        const history = await prisma.learnerClassHistory.findMany({
+            where: { schoolId, year: period.year, classId: { not: null } },
+            select: { learnerId: true, classId: true },
+        });
+        const classOf = new Map(history.map((h) => [h.learnerId, h.classId]));
+        const profiles = await prisma.learnerProfile.findMany({
+            where: { id: { in: [...classOf.keys()] }, user: { schoolId, deletedAt: null } },
+            select: { id: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
+        });
+        return profiles.map((p) => ({ ...p, classId: classOf.get(p.id) ?? null }));
+    }
+
     const [classes, subjects, classSubjects, learners] = await Promise.all([
         prisma.class.findMany({
             where: { schoolId },
@@ -92,10 +115,7 @@ export async function performanceReport(auth: AuthContext, scope: Scope, query: 
             where: { class: { schoolId } },
             select: { classId: true, subjectId: true, teacher: { select: { user: { select: { firstName: true, lastName: true } } } } },
         }),
-        prisma.learnerProfile.findMany({
-            where: { user: { schoolId, deletedAt: null, isActive: true }, classId: { not: null } },
-            select: { id: true, classId: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
-        }),
+        loadLearners(),
     ]);
 
     const classById = new Map(classes.map((c) => [c.id, c]));

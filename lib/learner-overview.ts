@@ -79,10 +79,14 @@ export async function learnerOverview(schoolId: string, today = new Date()): Pro
             _sum: { points: true },
         }),
         prisma.feeInvoice.findMany({
-            where: { schoolId, status: { in: ['PENDING', 'OVERDUE'] } },
-            select: { learnerId: true, amount: true, payments: { where: { status: 'COMPLETED' }, select: { amount: true } } },
+            where: { schoolId, status: { not: 'VOID' } },
+            select: { learnerId: true, amount: true },
         }),
     ]);
+    const payments = await prisma.payment.findMany({
+        where: { status: 'COMPLETED', OR: [{ schoolId }, { invoice: { schoolId } }] },
+        select: { learnerId: true, amount: true, invoice: { select: { learnerId: true } } },
+    });
 
     const parentIds = [...new Set(learners.flatMap((l) => l.parentIds))];
     const parents = parentIds.length
@@ -120,11 +124,12 @@ export async function learnerOverview(schoolId: string, today = new Date()): Pro
         (b.type === 'MERIT' ? merits : demerits).set(b.learnerId, pts);
     }
 
+    // Balance = everything billed (not cancelled) minus everything paid; payments cover the oldest invoices first.
     const owed = new Map<string, number>();
-    for (const inv of invoices) {
-        const paid = inv.payments.reduce((s, p) => s + p.amount, 0);
-        const left = Math.max(0, inv.amount - paid);
-        if (left > 0) owed.set(inv.learnerId, (owed.get(inv.learnerId) ?? 0) + left);
+    for (const inv of invoices) owed.set(inv.learnerId, (owed.get(inv.learnerId) ?? 0) + inv.amount);
+    for (const p of payments) {
+        const id = p.learnerId ?? p.invoice?.learnerId;
+        if (id) owed.set(id, (owed.get(id) ?? 0) - p.amount);
     }
 
     return learners.map((l) => {
@@ -153,7 +158,7 @@ export async function learnerOverview(schoolId: string, today = new Date()): Pro
             marksCount: m?.n ?? 0,
             merits: merits.get(l.id) ?? 0,
             demerits: demerits.get(l.id) ?? 0,
-            feesOwed: Math.round((owed.get(l.id) ?? 0) * 100) / 100,
+            feesOwed: Math.max(0, Math.round((owed.get(l.id) ?? 0) * 100) / 100),
         };
     });
 }

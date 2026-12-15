@@ -3,11 +3,11 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
-/** School fee collection is out of the product. Old links go back to the school overview. */
+/** Old link: school fees now live at /dashboard/principal/fees. */
 export default function PrincipalFinanceRedirect() {
     const router = useRouter();
     useEffect(() => {
-        router.replace('/dashboard/principal');
+        router.replace('/dashboard/principal/fees');
     }, [router]);
     return null;
 }

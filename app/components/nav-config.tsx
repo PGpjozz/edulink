@@ -101,6 +101,7 @@ function adminSections(): NavSection[] {
             title: 'School admin',
             collapsedByDefault: true,
             items: [
+                { label: 'School fees', icon: <ReceiptLong />, path: '/dashboard/principal/fees', keywords: 'fees invoices payments outstanding debtors statement' },
                 { label: 'Year end', icon: <EventRepeat />, path: '/dashboard/principal/year-end', keywords: 'promote promotion next year' },
                 { label: 'Library & assets', icon: <Inventory />, path: '/dashboard/principal/assets', keywords: 'books inventory' },
                 { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription', keywords: 'plan billing pay' },
@@ -195,6 +196,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                         { label: 'My children', icon: <Groups />, path: '/dashboard/parent', keywords: 'home today' },
                         { label: 'Homework', icon: <Assignment />, path: '/dashboard/parent/homework' },
                         { label: 'Meetings', icon: <Event />, path: '/dashboard/parent/meetings', keywords: 'parent teacher' },
+                        { label: 'School fees', icon: <ReceiptLong />, path: '/dashboard/parent/billing', keywords: 'fees pay balance statement invoice' },
                     ],
                 },
                 {

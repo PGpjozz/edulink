@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { closedYearMessage } from '@/lib/closed-year';
 import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
@@ -101,6 +102,8 @@ export async function POST(req: Request) {
         const checked = checkAssessmentInput(body, false, await loadTermCalendar(auth.schoolId as string));
         if (!checked.ok) return new NextResponse(checked.error, { status: 400 });
         const d = checked.data;
+        const closed = await closedYearMessage(auth, { date: d.date!, term: d.term, year: d.year });
+        if (closed) return new NextResponse(closed, { status: 403 });
 
         const assessment = await prisma.assessment.create({
             data: {
