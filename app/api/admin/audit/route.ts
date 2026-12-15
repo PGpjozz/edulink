@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
+import { toCsv } from '@/lib/csv';
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ roles: ['PROVIDER'] });
@@ -42,25 +43,22 @@ export async function GET(req: Request) {
         });
 
         if (format === 'csv') {
-            const header = 'Time,User,Role,School,Action,Entity,Details\n';
-            const rows = logs
-                .map((log) => {
-                    const cols = [
-                        log.createdAt.toISOString(),
-                        `${log.user?.firstName ?? ''} ${log.user?.lastName ?? ''}`.trim(),
-                        log.user?.role ?? '',
-                        log.school?.name ?? '',
-                        log.action,
-                        log.entity,
-                        JSON.stringify(log.details ?? {}),
-                    ];
-                    return cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',');
-                })
-                .join('\n');
+            const csv = toCsv([
+                ['Time', 'User', 'Role', 'School', 'Action', 'Entity', 'Details'],
+                ...logs.map((log) => [
+                    log.createdAt.toISOString().replace('T', ' ').slice(0, 19),
+                    `${log.user?.firstName ?? ''} ${log.user?.lastName ?? ''}`.trim(),
+                    log.user?.role ?? '',
+                    log.school?.name ?? '',
+                    log.action,
+                    log.entity,
+                    JSON.stringify(log.details ?? {}),
+                ]),
+            ]);
 
-            return new NextResponse(header + rows, {
+            return new NextResponse('\uFEFF' + csv, {
                 headers: {
-                    'Content-Type': 'text/csv',
+                    'Content-Type': 'text/csv; charset=utf-8',
                     'Content-Disposition': 'attachment; filename="brightcampus-audit.csv"',
                 },
             });

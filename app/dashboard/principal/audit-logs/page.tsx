@@ -29,29 +29,56 @@ import {
 import { motion } from 'framer-motion';
 
 import { formatDateTime } from '@/lib/format';
-import { toCsv } from '@/lib/csv';
+import { useExcelDownload } from '@/app/components/useExcelDownload';
+
+/** Details as readable lines ("title: Maths test") instead of raw JSON. */
+function detailsText(d: unknown): string {
+    if (d == null) return '';
+    if (typeof d !== 'object') return String(d);
+    return Object.entries(d as Record<string, unknown>)
+        .filter(([, v]) => v !== null && v !== undefined && v !== '')
+        .map(([k, v]) => `${k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+        .join('\n');
+}
 export default function AuditLogsPage() {
     const [logs, setLogs] = useState<any[]>([]);
 
-    const exportCsv = () => {
-        const rows = [
-            ['When', 'User', 'Role', 'Action', 'Record', 'Details'],
-            ...logs.map((l: any) => [
-                formatDateTime(l.createdAt),
-                `${l.user?.firstName ?? ''} ${l.user?.lastName ?? ''}`.trim(),
-                l.user?.role ?? '',
-                l.action ?? '',
-                l.entity ?? '',
-                l.details ? JSON.stringify(l.details) : '',
-            ]),
-        ];
-        const blob = new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+    const excel = useExcelDownload();
+    const [exporting, setExporting] = useState(false);
+
+    const exportExcel = async () => {
+        setExporting(true);
+        try {
+            // The most recent 1000 entries, not only the page on screen.
+            const res = await fetch('/api/audit-logs?limit=1000&offset=0');
+            const data = res.ok ? await res.json() : null;
+            const all: any[] = data?.logs ?? logs;
+            await excel({
+                fileName: `audit-log-${new Date().toISOString().slice(0, 10)}`,
+                sheets: [{
+                    name: 'Audit log',
+                    title: 'Audit log',
+                    columns: [
+                        { header: 'When', type: 'datetime' },
+                        'User',
+                        'Role',
+                        'Action',
+                        'Record',
+                        { header: 'Details', type: 'text', width: 70 },
+                    ],
+                    rows: all.map((l: any) => [
+                        new Date(l.createdAt),
+                        `${l.user?.firstName ?? ''} ${l.user?.lastName ?? ''}`.trim(),
+                        l.user?.role ? String(l.user.role).replace(/_/g, ' ').toLowerCase().replace(/^./, (c: string) => c.toUpperCase()) : '',
+                        String(l.action ?? '').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()),
+                        String(l.entity ?? '').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()),
+                        detailsText(l.details),
+                    ]),
+                }],
+            });
+        } finally {
+            setExporting(false);
+        }
     };
     const [loading, setLoading] = useState(true);
     const [total, setTotal] = useState(0);
@@ -99,8 +126,8 @@ export default function AuditLogsPage() {
                             <Refresh />
                         </IconButton>
                     </Tooltip>
-                    <Tooltip title="Download as CSV">
-                        <IconButton size="large" aria-label="Download audit log as CSV" onClick={exportCsv} disabled={!logs.length}>
+                    <Tooltip title="Download as Excel">
+                        <IconButton size="large" aria-label="Download audit log as Excel" onClick={exportExcel} disabled={!logs.length || exporting}>
                             <GetApp />
                         </IconButton>
                     </Tooltip>

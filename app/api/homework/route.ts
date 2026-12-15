@@ -3,7 +3,8 @@ import { checkFileLink } from '@/lib/uploads';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageHomework } from '@/lib/permissions';
-import { getStaffContext } from '@/lib/staff-context';
+import { teachingPairs, pairKey, staffHomeworkWhere, canEditHomework } from '@/lib/homework';
+import type { Prisma } from '@prisma/client';
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -68,22 +69,30 @@ export async function GET(req: Request) {
             return NextResponse.json(items);
         }
 
-        const ctx = await getStaffContext(auth);
-        const where: Record<string, unknown> = { schoolId: auth.schoolId! };
-        if (classId) where.classId = classId;
-        else if (!['SCHOOL_OWNER', 'PRINCIPAL', 'SCHOOL_ADMIN'].includes(auth.role) && ctx.classIds.length > 0) {
-            where.OR = [{ classId: { in: ctx.classIds } }, { teacherId: auth.userId }];
-        }
+        const where = await staffHomeworkWhere(auth);
+        const subjectId = searchParams.get('subjectId');
+        const filters: Prisma.HomeworkWhereInput[] = [where];
+        if (classId) filters.push({ classId });
+        if (subjectId) filters.push({ subjectId });
 
-        const items = await prisma.homework.findMany({
-            where,
+        const rows = await prisma.homework.findMany({
+            where: { AND: filters },
             include: {
                 subject: { select: { name: true } },
-                class: { select: { name: true, grade: true } },
-                _count: { select: { submissions: true } },
+                class: { select: { name: true, grade: true, _count: { select: { learners: true } } } },
+                teacher: { select: { firstName: true, lastName: true } },
+                submissions: { select: { grade: true } },
             },
             orderBy: { dueDate: 'asc' },
         });
+
+        const items = rows.map(({ submissions, ...h }) => ({
+            ...h,
+            _count: { submissions: submissions.length },
+            ungraded: submissions.filter((x) => x.grade == null).length,
+            classSize: h.class?._count.learners ?? null,
+            canEdit: canEditHomework(auth, h),
+        }));
 
         return NextResponse.json(items);
     } catch (e) {
@@ -106,12 +115,30 @@ export async function POST(req: Request) {
         dueDate?: string;
         subjectId?: string;
         classId?: string;
+        classIds?: string[];
         fileUrl?: string;
     }>(req);
     if (body instanceof NextResponse) return body;
 
-    if (!body.title?.trim() || !body.dueDate) {
+    const title = body.title?.trim().slice(0, 200);
+    const due = body.dueDate ? new Date(body.dueDate) : null;
+    if (!title || !due || Number.isNaN(due.getTime())) {
         return NextResponse.json({ error: 'Title and due date required' }, { status: 400 });
+    }
+    const classIds = [...new Set([...(Array.isArray(body.classIds) ? body.classIds : []), ...(body.classId ? [body.classId] : [])])]
+        .filter((x): x is string => typeof x === 'string' && x.length > 0);
+    if (!body.subjectId || classIds.length === 0) {
+        return NextResponse.json({ error: 'Choose the subject and at least one class' }, { status: 400 });
+    }
+
+    // Teachers set homework only for the classes and subjects they teach.
+    const pairs = new Set((await teachingPairs(auth)).map((p) => pairKey(p.classId, p.subjectId)));
+    const notYours = classIds.filter((c) => !pairs.has(pairKey(c, body.subjectId!)));
+    if (notYours.length) {
+        return NextResponse.json(
+            { error: 'You can only set homework for classes and subjects you teach' },
+            { status: 403 }
+        );
     }
 
     let fileUrl: string | null = null;
@@ -121,18 +148,23 @@ export async function POST(req: Request) {
         fileUrl = link.url;
     }
 
-    const item = await prisma.homework.create({
-        data: {
-            schoolId: auth.schoolId!,
-            teacherId: auth.userId,
-            title: body.title.trim(),
-            description: body.description?.trim() ?? null,
-            dueDate: new Date(body.dueDate),
-            subjectId: body.subjectId ?? null,
-            classId: body.classId ?? null,
-            fileUrl,
-        },
-    });
+    const created = await prisma.$transaction(
+        classIds.map((cid) =>
+            prisma.homework.create({
+                data: {
+                    schoolId: auth.schoolId!,
+                    teacherId: auth.userId,
+                    title,
+                    description: body.description?.trim().slice(0, 5000) || null,
+                    dueDate: due,
+                    subjectId: body.subjectId!,
+                    classId: cid,
+                    fileUrl,
+                },
+            })
+        )
+    );
+    const item = created[0];
 
     await writeAuditLog({
         schoolId: auth.schoolId,
@@ -140,8 +172,8 @@ export async function POST(req: Request) {
         action: 'CREATE_HOMEWORK',
         entity: 'HOMEWORK',
         entityId: item.id,
-        details: { title: item.title },
+        details: { title: item.title, classes: created.length, ids: created.map((c) => c.id) },
     });
 
-    return NextResponse.json(item);
+    return NextResponse.json({ created: created.length, items: created });
 }
