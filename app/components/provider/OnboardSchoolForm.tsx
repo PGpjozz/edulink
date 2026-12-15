@@ -78,7 +78,8 @@ export default function OnboardSchoolForm({ onSuccess }: { onSuccess?: () => voi
             const notes = [
                 `Principal welcome email: ${data.principal?.welcomeEmailSent ? 'sent' : 'not sent'}`,
                 data.owner ? `Owner welcome email: ${data.owner.welcomeEmailSent ? 'sent' : 'not sent'}` : null,
-                data.applyUrl ? `Apply URL: ${data.applyUrl}` : null,
+                data.signInUrl ? `Sign-in link: ${data.signInUrl}` : null,
+                data.applyUrl ? `Admissions link: ${data.applyUrl}` : null,
             ]
                 .filter(Boolean)
                 .join(' · ');

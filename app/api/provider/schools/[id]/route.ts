@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { schoolLinks } from '@/lib/school-links';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import {
@@ -11,7 +12,6 @@ import {
     TIER_PLANS,
     type BillingTier,
 } from '@/lib/provider-pricing';
-import { BRAND_DEFAULTS } from '@/lib/branding';
 
 type SchoolPatch = {
     name?: string;
@@ -21,6 +21,8 @@ type SchoolPatch = {
     subdomain?: string | null;
     isActive?: boolean;
     gradesOffered?: string[];
+    /** YYYY-MM-DD: free until the end of this day. */
+    trialEndsAt?: string | null;
 };
 
 function slugifySubdomain(value: string): string {
@@ -88,9 +90,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
             subdomain: school.subdomain,
         });
 
-        const applyUrl = school.subdomain
-            ? `https://${school.subdomain}.${BRAND_DEFAULTS.tenantRootDomain}/apply`
-            : null;
+        const { applyUrl, signInUrl } = schoolLinks(school.subdomain);
 
         return NextResponse.json({
             school: {
@@ -105,6 +105,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
                 staffCount,
                 principal,
                 applyUrl,
+                signInUrl,
                 health,
             },
         });
@@ -128,7 +129,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             return NextResponse.json({ error: 'School not found' }, { status: 404 });
         }
 
-        const data: SchoolPatch & { subdomain?: string | null } = {};
+        const data: Omit<SchoolPatch, 'trialEndsAt'> & { subdomain?: string | null; trialEndsAt?: Date; subscriptionStatus?: 'TRIALING' } = {};
 
         if (body.name !== undefined) data.name = body.name.trim();
         if (body.contactEmail !== undefined) data.contactEmail = body.contactEmail.trim();
@@ -159,6 +160,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
                 }
                 data.subdomain = subdomain;
             }
+        }
+
+        // A pilot: no invoices until the trial ends. Only for schools still on trial or not yet paying.
+        if (body.trialEndsAt) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(body.trialEndsAt);
+            const end = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 21, 59, 59)) : null; // 23:59:59 in South Africa
+            if (!end || Number.isNaN(end.getTime())) return NextResponse.json({ error: 'Invalid trial end date' }, { status: 400 });
+            if (end <= new Date()) return NextResponse.json({ error: 'The trial end date must be in the future' }, { status: 400 });
+            if (!['TRIALING', 'ACTIVE'].includes(existing.subscriptionStatus)) {
+                return NextResponse.json({ error: 'Settle or cancel unpaid invoices before extending a trial' }, { status: 400 });
+            }
+            data.trialEndsAt = end;
+            data.subscriptionStatus = 'TRIALING';
         }
 
         const updated = await prisma.school.update({
