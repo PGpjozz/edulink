@@ -42,6 +42,8 @@ export interface SubjectData {
     }[];
     teacherId?: string | null;
     teacher?: { user: { firstName: string; lastName: string } } | null;
+    departmentId?: string | null;
+    department?: { id: string; name: string } | null;
 }
 
 export type OverviewResponse = {

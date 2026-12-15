@@ -47,12 +47,14 @@ export type NavSection = {
 const L = {
     messages: { label: 'Messages', icon: <Message />, path: '/dashboard/messages', badge: 'messages', keywords: 'chat inbox' },
     announcements: { label: 'Announcements', icon: <Notifications />, path: '/dashboard/announcements', keywords: 'notice news' },
+    performance: { label: 'Performance', icon: <BarChartIcon />, path: '/dashboard/performance', keywords: 'analytics results marks trends compare history pass rate' },
     homeworkStaff: { label: 'Homework', icon: <Assignment />, path: '/dashboard/teacher/homework', keywords: 'assignments tasks' },
 } satisfies Record<string, NavLink>;
 
 const TEACHING: NavLink[] = [
     { label: 'My subjects', icon: <Book />, path: '/dashboard/teacher', keywords: 'classroom assessments' },
     { label: 'Gradebook', icon: <MenuBookIcon />, path: '/dashboard/teacher/gradebook', keywords: 'marks grades' },
+    L.performance,
     L.homeworkStaff,
     { label: 'Report comments', icon: <RateReview />, path: '/dashboard/teacher/report-comments', keywords: 'reports' },
     { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior', keywords: 'merits demerits behavior' },
@@ -65,13 +67,15 @@ function adminSections(): NavSection[] {
         {
             items: [
                 { label: 'Overview', icon: <Dashboard />, path: '/dashboard/principal', keywords: 'home setup' },
-                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics results' },
+                L.performance,
+                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics finance behaviour' },
             ],
         },
         {
             title: 'People',
             items: [
-                { label: 'Learners & staff', icon: <Person />, path: '/dashboard/principal/users', keywords: 'users teachers parents accounts passwords' },
+                { label: 'Learners', icon: <School />, path: '/dashboard/principal/learners', keywords: 'pupils students attendance marks filter sort' },
+                { label: 'People & accounts', icon: <Person />, path: '/dashboard/principal/users', keywords: 'users learners staff teachers parents accounts passwords' },
                 { label: 'Classes', icon: <Class />, path: '/dashboard/principal/classes', keywords: 'register' },
                 { label: 'Admissions', icon: <AppRegistration />, path: '/dashboard/principal/admissions', keywords: 'applications enrol' },
                 { label: 'Import', icon: <UploadFile />, path: '/dashboard/principal/import', keywords: 'spreadsheet csv excel bulk' },
@@ -97,6 +101,7 @@ function adminSections(): NavSection[] {
             title: 'School admin',
             collapsedByDefault: true,
             items: [
+                { label: 'School fees', icon: <ReceiptLong />, path: '/dashboard/principal/fees', keywords: 'fees invoices payments outstanding debtors statement' },
                 { label: 'Year end', icon: <EventRepeat />, path: '/dashboard/principal/year-end', keywords: 'promote promotion next year' },
                 { label: 'Library & assets', icon: <Inventory />, path: '/dashboard/principal/assets', keywords: 'books inventory' },
                 { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription', keywords: 'plan billing pay' },
@@ -161,6 +166,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                     title: 'Department',
                     items: [
                         { label: 'Department', icon: <Dashboard />, path: '/dashboard/hod' },
+                        L.performance,
                         { label: 'Department analytics', icon: <BarChartIcon />, path: '/dashboard/hod/analytics' },
                     ],
                 },
@@ -190,6 +196,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                         { label: 'My children', icon: <Groups />, path: '/dashboard/parent', keywords: 'home today' },
                         { label: 'Homework', icon: <Assignment />, path: '/dashboard/parent/homework' },
                         { label: 'Meetings', icon: <Event />, path: '/dashboard/parent/meetings', keywords: 'parent teacher' },
+                        { label: 'School fees', icon: <ReceiptLong />, path: '/dashboard/parent/billing', keywords: 'fees pay balance statement invoice' },
                     ],
                 },
                 {

@@ -108,6 +108,16 @@ export async function GET(req: Request) {
 
         const totalDays = attendance.length;
         const presentDays = attendance.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length;
+        const absentDays = attendance.filter((a) => a.status === 'ABSENT').length;
+        const lateDays = attendance.filter((a) => a.status === 'LATE').length;
+
+        // Years this learner has a report for: the current one and every year on record.
+        const pastYears = await prisma.learnerClassHistory.findMany({
+            where: { learnerId: learnerProfile.id },
+            select: { year: true },
+        });
+        const currentYear = parseTermQuery(new URLSearchParams(), new Date(), calendar).year;
+        const years = [...new Set([currentYear, period.year, ...pastYears.map((h) => h.year)])].sort((a, b) => b - a);
 
         return NextResponse.json({
             learner: {
@@ -122,9 +132,13 @@ export async function GET(req: Request) {
             generalComment: commentFor.get(GENERAL_KEY) ?? null,
             term: period.label,
             period: { term: period.term, year: period.year },
+            years,
             subjects,
             stats: {
                 attendanceRate: totalDays > 0 ? Math.round((presentDays / totalDays) * 100) : null,
+                daysMarked: totalDays,
+                daysAbsent: absentDays,
+                daysLate: lateDays,
                 overallAverage: overallAverage(subjects),
             },
         });

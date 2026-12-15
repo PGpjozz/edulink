@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { closedYearMessage } from '@/lib/closed-year';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
@@ -150,9 +151,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         const { id } = await params;
         const assessment = await prisma.assessment.findFirst({
             where: { id, subject: { schoolId: auth.schoolId as string } },
-            select: { id: true, subjectId: true, totalMarks: true }
+            select: { id: true, subjectId: true, totalMarks: true, date: true, term: true, year: true }
         });
         if (!assessment) return new NextResponse('Assessment not found', { status: 404 });
+        const closed = await closedYearMessage(auth, assessment);
+        if (closed) return new NextResponse(closed, { status: 403 });
 
         if (!canManageSchool(auth.role) && !(await canAccessSubject(auth, assessment.subjectId))) {
             return new NextResponse('Forbidden', { status: 403 });

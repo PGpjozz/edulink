@@ -80,6 +80,11 @@ model School {
   announcements  Announcement[]
   homework       Homework[]
   inviteTokens   InviteToken[]
+  feeItems       FeeItem[]
+  /// Shown to parents on statements: bank, account number, branch code.
+  bankDetails    String?
+  /// A short note on every statement, e.g. "Fees are due by the 7th of each month."
+  feeNote        String?
 
   @@map("schools")
 }
@@ -165,6 +170,11 @@ model LearnerProfile {
   aiInsights      AIInsight[]
   quizAttempts    QuizAttempt[]
   homeworkSubmissions HomeworkSubmission[]
+
+  // School fees
+  feeDiscountPercent Float     @default(0) // 100 = exempt
+  feeDiscountReason  String?
+  feeReminderAt      DateTime?
 
   @@map("learner_profiles")
 }
@@ -460,28 +470,49 @@ model FeeInvoice {
   title          String        // e.g. "Monthly Tuition - January 2026"
   amount         Float
   dueDate        DateTime
-  status         InvoiceStatus @default(PENDING)
+  status         InvoiceStatus @default(PENDING) // VOID cancels it; paid or not comes from the learner's payments
+
+  /// The fee item and period it bills, e.g. "2026-03", "2026-T1", "2026". Empty for once-off charges.
+  feeItemId      String?
+  feeItem        FeeItem?      @relation(fields: [feeItemId], references: [id], onDelete: SetNull)
+  period         String?
+  /// Discount taken off, in rand (already left out of amount).
+  discount       Float         @default(0)
+  note           String?
+  voidReason     String?
+  createdById    String?
   
   payments       Payment[]
   payfastCheckouts PayFastCheckout[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
+  @@index([schoolId, learnerId])
+  @@index([feeItemId, period])
   @@map("fee_invoices")
 }
 
 model Payment {
   id             String        @id @default(uuid())
-  invoiceId      String
-  invoice        FeeInvoice    @relation(fields: [invoiceId], references: [id])
+  /// Older payments were made against one invoice. Payments recorded now belong to the learner.
+  invoiceId      String?
+  invoice        FeeInvoice?   @relation(fields: [invoiceId], references: [id])
+  schoolId       String?
+  learnerId      String?
   
   amount         Float
-  method         String        // CARD, TRANSFER, CASH
+  method         String        // CASH, EFT, CARD, DEBIT_ORDER, OTHER (older: CARD, TRANSFER)
   reference      String?
-  status         PaymentStatus @default(COMPLETED)
+  status         PaymentStatus @default(COMPLETED) // REFUNDED: reversed by staff
+  paidAt         DateTime?
+  receiptNo      String?
+  note           String?
+  recordedById   String?
+  reversedReason String?
   
   createdAt      DateTime      @default(now())
 
+  @@index([schoolId, learnerId])
   @@map("payments")
 }
 
@@ -952,4 +983,27 @@ model Enquiry {
 
   @@index([createdAt])
   @@map("enquiries")
+}
+
+/// One fee a grade pays in a year, e.g. Grade 8 tuition R1 200 a month.
+model FeeItem {
+  id         String       @id @default(uuid())
+  schoolId   String
+  school     School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year       Int
+  grade      String
+  name       String
+  amount     Float
+  /// MONTHLY, TERM, YEAR or ONCE
+  frequency  String
+  /// For monthly fees: the months billed (1-12). Empty: every month.
+  months     Int[]        @default([])
+  dueDay     Int          @default(7)
+  active     Boolean      @default(true)
+  invoices   FeeInvoice[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([schoolId, year])
+  @@map("fee_items")
 }

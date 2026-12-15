@@ -58,6 +58,9 @@ export default function PrincipalSubjectsPage() {
     const [editGrade, setEditGrade] = useState('11');
     const [editCompulsory, setEditCompulsory] = useState(true);
     const [editClassIds, setEditClassIds] = useState<string[]>([]);
+    const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+    const [departmentId, setDepartmentId] = useState('');
+    const [editDepartmentId, setEditDepartmentId] = useState('');
 
     const fetchSubjects = () => {
         setLoading(true);
@@ -74,6 +77,10 @@ export default function PrincipalSubjectsPage() {
             .then((r) => r.json())
             .then((data) => setClasses(Array.isArray(data) ? data.map((c) => ({ id: c.id, name: c.name, grade: String(c.grade) })) : []))
             .catch(() => setClasses([]));
+        fetch('/api/departments')
+            .then((r) => r.json())
+            .then((data) => setDepartments(Array.isArray(data) ? data.map((d: { id: string; name: string }) => ({ id: d.id, name: d.name })) : []))
+            .catch(() => setDepartments([]));
         fetch('/api/users/teaching-staff').then((r) => r.json()).then((data) => {
             if (Array.isArray(data)) {
                 setTeacherOptions(data.map((t: { teacherProfileId: string; label?: string; firstName: string; lastName: string }) => ({
@@ -98,6 +105,7 @@ export default function PrincipalSubjectsPage() {
         setEditGrade(row.grade);
         setEditCompulsory(row.offering !== 'OPTIONAL');
         setEditClassIds(row.classSubjects?.map((cs) => cs.classId) ?? []);
+        setEditDepartmentId(row.departmentId ?? '');
         setError('');
     };
 
@@ -105,6 +113,12 @@ export default function PrincipalSubjectsPage() {
         { field: 'name', headerName: 'Subject', flex: 1 },
         { field: 'code', headerName: 'Code', width: 110 },
         { field: 'grade', headerName: 'Grade', width: 90 },
+        {
+            field: 'department',
+            headerName: 'Department',
+            width: 160,
+            valueGetter: (_v, row: SubjectData) => row?.department?.name ?? 'None',
+        },
         {
             field: 'classes',
             headerName: 'Who takes it',
@@ -165,6 +179,7 @@ export default function PrincipalSubjectsPage() {
                     grade,
                     offering: compulsory ? 'COMPULSORY' : 'OPTIONAL',
                     classIds: compulsory ? undefined : selectedClassIds,
+                    departmentId: departmentId || null,
                 }),
             });
             if (!res.ok) throw new Error(errorText(await res.text()) || 'Could not add the subject');
@@ -199,6 +214,7 @@ export default function PrincipalSubjectsPage() {
                     grade: editGrade,
                     offering: editCompulsory ? 'COMPULSORY' : 'OPTIONAL',
                     classIds: editCompulsory ? undefined : classIds,
+                    departmentId: editDepartmentId || null,
                 }),
             });
             if (!res.ok) throw new Error(errorText(await res.text()) || 'Could not update the subject');
@@ -237,7 +253,7 @@ export default function PrincipalSubjectsPage() {
         <Box>
             <Typography variant="h6" gutterBottom>Subjects</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Compulsory subjects go to every class in the grade. Otherwise pick the classes in that grade that take it. Use Teachers to choose who teaches it: one teacher for every class, or one per class.
+                Compulsory subjects go to every class in the grade. Otherwise pick the classes in that grade that take it. Use Teachers to choose who teaches it: one teacher for every class, or one per class. Put a subject in a department so its Head of Department can follow it.
             </Typography>
             {error && !editing && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <Box display="flex" gap={2} mb={2} flexWrap="wrap" alignItems="center">
@@ -249,6 +265,15 @@ export default function PrincipalSubjectsPage() {
                         {GRADES.map((g) => <MenuItem key={g} value={g}>Grade {g}</MenuItem>)}
                     </Select>
                 </FormControl>
+                {departments.length > 0 && (
+                    <FormControl size="small" sx={{ minWidth: 180 }}>
+                        <InputLabel>Department</InputLabel>
+                        <Select value={departmentId} label="Department" onChange={(e) => setDepartmentId(e.target.value)}>
+                            <MenuItem value=""><em>None</em></MenuItem>
+                            {departments.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
+                        </Select>
+                    </FormControl>
+                )}
                 <FormControlLabel
                     control={<Checkbox checked={compulsory} onChange={(e) => setCompulsory(e.target.checked)} />}
                     label="Compulsory for every class"
@@ -290,6 +315,16 @@ export default function PrincipalSubjectsPage() {
                             {GRADES.map((g) => <MenuItem key={g} value={g}>Grade {g}</MenuItem>)}
                         </Select>
                     </FormControl>
+                    <FormControl fullWidth margin="dense">
+                        <InputLabel>Department</InputLabel>
+                        <Select value={editDepartmentId} label="Department" onChange={(e) => setEditDepartmentId(e.target.value)}>
+                            <MenuItem value=""><em>None</em></MenuItem>
+                            {departments.map((d) => <MenuItem key={d.id} value={d.id}>{d.name}</MenuItem>)}
+                        </Select>
+                    </FormControl>
+                    {departments.length === 0 && (
+                        <Typography variant="caption" color="text.secondary">Add departments on the Departments page to group subjects.</Typography>
+                    )}
                     <FormControlLabel
                         control={<Checkbox checked={editCompulsory} onChange={(e) => setEditCompulsory(e.target.checked)} />}
                         label="Compulsory for every class in this grade"

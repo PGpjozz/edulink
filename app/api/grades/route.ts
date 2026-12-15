@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { closedYearMessage } from '@/lib/closed-year';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canAccessSubject } from '@/lib/staff-context';
@@ -125,6 +126,9 @@ export async function POST(req: Request) {
         if (!canManageSchool(auth.role) && !(await canAccessSubject(auth, assessment.subjectId))) {
             return new NextResponse('Forbidden', { status: 403 });
         }
+
+        const closed = await closedYearMessage(auth, assessment);
+        if (closed) return new NextResponse(closed, { status: 403 });
 
         // Only learners who take this subject (and, for a subject teacher, are in their classes).
         const allowed = new Set(await learnersForAssessment(auth, assessment));

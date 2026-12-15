@@ -5,6 +5,12 @@ import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { getStaffContext, subjectScopeWhere } from '@/lib/staff-context';
 import { assignSubjectToClasses, attachCompulsorySubject } from '@/lib/class-subjects';
 
+async function departmentIsValid(schoolId: string, departmentId: string | null | undefined) {
+    if (!departmentId) return true;
+    const dept = await prisma.department.findFirst({ where: { id: departmentId, schoolId }, select: { id: true } });
+    return !!dept;
+}
+
 export async function GET() {
     const auth = await requireAuth({ requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -75,6 +81,9 @@ export async function PATCH(req: Request) {
                 select: { id: true }
             });
             if (!teacher) return new NextResponse('Invalid teacherProfileId', { status: 400 });
+        }
+        if (!(await departmentIsValid(auth.schoolId as string, departmentId))) {
+            return new NextResponse('Invalid department', { status: 400 });
         }
 
         const offeringValue = offering === 'OPTIONAL' || offering === 'COMPULSORY' ? offering : undefined;
@@ -164,6 +173,9 @@ export async function POST(req: Request) {
                 select: { id: true }
             });
             if (!teacher) return new NextResponse('Invalid teacherId', { status: 400 });
+        }
+        if (!(await departmentIsValid(auth.schoolId as string, departmentId))) {
+            return new NextResponse('Invalid department', { status: 400 });
         }
 
         const subject = await prisma.subject.create({
