@@ -39,7 +39,7 @@ export async function POST(req: Request) {
 
         if (hodUserId) {
             const hod = await prisma.user.findFirst({
-                where: { id: hodUserId, schoolId: auth.schoolId!, role: { in: ['HOD', 'TEACHER', 'PRINCIPAL'] } },
+                where: { id: hodUserId, schoolId: auth.schoolId!, role: { in: ['HOD', 'TEACHER', 'PRINCIPAL', 'SCHOOL_ADMIN'] } },
             });
             if (!hod) return new NextResponse('Invalid HOD user', { status: 400 });
         }
@@ -54,10 +54,8 @@ export async function POST(req: Request) {
         });
 
         if (hodUserId) {
-            await prisma.user.update({
-                where: { id: hodUserId },
-                data: { role: 'HOD' },
-            });
+            // A teacher becomes an HOD; a principal or admin keeps their own role and access.
+            await prisma.user.updateMany({ where: { id: hodUserId, role: 'TEACHER' }, data: { role: 'HOD' } });
             await prisma.teacherProfile.upsert({
                 where: { userId: hodUserId },
                 create: { userId: hodUserId, departmentId: department.id },
@@ -86,15 +84,53 @@ export async function PATCH(req: Request) {
     if (auth instanceof NextResponse) return auth;
 
     try {
-        const body = await readJson<{ departmentId?: string; name?: string; code?: string; hodUserId?: string | null }>(req);
+        const body = await readJson<{ departmentId?: string; name?: string; code?: string; hodUserId?: string | null; subjectIds?: string[] }>(req);
         if (body instanceof NextResponse) return body;
-        const { departmentId, name, code, hodUserId } = body;
+        const { departmentId, name, code, hodUserId, subjectIds } = body;
         if (!departmentId) return new NextResponse('Missing departmentId', { status: 400 });
+        const schoolId = auth.schoolId!;
 
         const existing = await prisma.department.findFirst({
-            where: { id: departmentId, schoolId: auth.schoolId! },
+            where: { id: departmentId, schoolId },
         });
         if (!existing) return new NextResponse('Not found', { status: 404 });
+
+        if (hodUserId) {
+            const hod = await prisma.user.findFirst({
+                where: { id: hodUserId, schoolId, role: { in: ['HOD', 'TEACHER', 'PRINCIPAL', 'SCHOOL_ADMIN'] } },
+                select: { id: true },
+            });
+            if (!hod) return new NextResponse('Invalid HOD user', { status: 400 });
+        }
+
+        if (subjectIds !== undefined) {
+            if (!Array.isArray(subjectIds) || subjectIds.some((id) => typeof id !== 'string')) {
+                return new NextResponse('subjectIds must be a list', { status: 400 });
+            }
+            const ids = [...new Set(subjectIds)];
+            const found = await prisma.subject.count({ where: { id: { in: ids }, schoolId } });
+            if (found !== ids.length) return new NextResponse('Some subjects were not found', { status: 400 });
+
+            // The list is the department's whole set of subjects: add the ones named, take out the rest.
+            await prisma.$transaction([
+                prisma.subject.updateMany({
+                    where: { schoolId, departmentId, id: { notIn: ids } },
+                    data: { departmentId: null },
+                }),
+                prisma.subject.updateMany({
+                    where: { schoolId, id: { in: ids } },
+                    data: { departmentId },
+                }),
+            ]);
+            await writeAuditLog({
+                schoolId,
+                userId: auth.userId,
+                action: 'UPDATE_DEPARTMENT_SUBJECTS',
+                entity: 'DEPARTMENT',
+                entityId: departmentId,
+                details: { name: existing.name, subjects: ids.length },
+            });
+        }
 
         const updated = await prisma.department.update({
             where: { id: departmentId },
@@ -109,7 +145,7 @@ export async function PATCH(req: Request) {
         });
 
         if (hodUserId) {
-            await prisma.user.update({ where: { id: hodUserId }, data: { role: 'HOD' } });
+            await prisma.user.updateMany({ where: { id: hodUserId, role: 'TEACHER' }, data: { role: 'HOD' } });
             await prisma.teacherProfile.upsert({
                 where: { userId: hodUserId },
                 create: { userId: hodUserId, departmentId: departmentId },

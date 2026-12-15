@@ -71,7 +71,8 @@ function adminSections(): NavSection[] {
         {
             title: 'People',
             items: [
-                { label: 'Learners & staff', icon: <Person />, path: '/dashboard/principal/users', keywords: 'users teachers parents accounts passwords' },
+                { label: 'Learners', icon: <School />, path: '/dashboard/principal/learners', keywords: 'pupils students attendance marks filter sort' },
+                { label: 'People & accounts', icon: <Person />, path: '/dashboard/principal/users', keywords: 'users learners staff teachers parents accounts passwords' },
                 { label: 'Classes', icon: <Class />, path: '/dashboard/principal/classes', keywords: 'register' },
                 { label: 'Admissions', icon: <AppRegistration />, path: '/dashboard/principal/admissions', keywords: 'applications enrol' },
                 { label: 'Import', icon: <UploadFile />, path: '/dashboard/principal/import', keywords: 'spreadsheet csv excel bulk' },

@@ -30,9 +30,13 @@ const ROUTES: Record<string, BreadcrumbItem[] | CrumbResolver> = {
         { label: 'School Management', href: '/dashboard/principal' },
         { label: 'Classes' },
     ],
+    '/dashboard/principal/learners': [
+        { label: 'School Management', href: '/dashboard/principal' },
+        { label: 'Learners' },
+    ],
     '/dashboard/principal/users': [
         { label: 'School Management', href: '/dashboard/principal' },
-        { label: 'Staff' },
+        { label: 'People & accounts' },
     ],
     '/dashboard/principal/subjects': [
         { label: 'School Management', href: '/dashboard/principal' },

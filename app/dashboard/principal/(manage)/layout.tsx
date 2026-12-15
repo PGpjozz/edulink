@@ -9,6 +9,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 
 const TABS = [
     { label: 'Overview', href: '/dashboard/principal' },
+    { label: 'Learners', href: '/dashboard/principal/learners' },
     { label: 'Classes & Grades', href: '/dashboard/principal/classes' },
     { label: 'Teachers & Staff', href: '/dashboard/principal/users' },
     { label: 'Subjects', href: '/dashboard/principal/subjects' },
@@ -44,7 +45,7 @@ function PrincipalManageLayoutInner({ children }: { children: React.ReactNode })
             <Container maxWidth="xl">
                 <PageHeader
                     title="School Management"
-                    subtitle="Overview, classes, staff, subjects, timetable and departments."
+                    subtitle="Overview, learners, classes, staff, subjects, timetable and departments."
                 />
                 <Paper
                     sx={{

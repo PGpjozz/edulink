@@ -10,277 +10,229 @@ import {
     TableContainer,
     TableHead,
     TableRow,
-    Divider,
-    Button,
-    Grid,
+    TableFooter,
     Stack,
     useTheme,
     alpha,
 } from '@mui/material';
-import { Print, CalendarMonth } from '@mui/icons-material';
+import { ArrowDropDown, ArrowDropUp } from '@mui/icons-material';
 import { BRAND } from '@/lib/branding';
 import { formatDate } from '@/lib/format';
+import { combineReport, capsLevelFor, LEVEL_WORDS, type ReportColumn } from '@/lib/report-combine';
 
-interface ReportCardProps {
-    data: any;
-}
+export type { ReportPeriodData, ReportColumn, ReportSubjectRow } from '@/lib/report-combine';
+export { combineReport, capsLevelFor } from '@/lib/report-combine';
 
-export default function ReportCard({ data }: ReportCardProps) {
+const pct = (n: number | null) => (n == null ? '—' : `${n}%`);
+
+export default function ReportCard({ columns }: { columns: ReportColumn[] }) {
     const theme = useTheme();
+    if (!columns.length) return null;
 
-    if (!data) return null;
+    const first = columns[0].data;
+    const report = combineReport(columns);
+    const periodTitle = columns.map((c) => c.label).join(' · ');
 
-    const scoreBg = (avg: number | null) =>
-        avg == null
-            ? theme.palette.action.hover
-            : avg >= 50 ? alpha(theme.palette.success.main, 0.12) : alpha(theme.palette.error.main, 0.12);
-    const scoreColor = (avg: number | null) =>
-        avg == null
-            ? theme.palette.text.secondary
-            : avg >= 50 ? theme.palette.success.dark : theme.palette.error.dark;
+    const markColor = (m: number | null) =>
+        m == null ? theme.palette.text.disabled : m >= 50 ? theme.palette.success.dark : m >= 40 ? theme.palette.warning.dark : theme.palette.error.dark;
+    const markBg = (m: number | null) =>
+        m == null ? 'transparent' : alpha(m >= 50 ? theme.palette.success.main : m >= 40 ? theme.palette.warning.main : theme.palette.error.main, 0.1);
+    const head = { fontWeight: 800, fontSize: '0.72rem', letterSpacing: 0.5, textTransform: 'uppercase' as const, color: theme.palette.primary.contrastText, bgcolor: 'primary.main', py: 1.25, borderBottom: 'none' };
+
+    const tiles: { label: string; value: string; note?: string; color?: string }[] = [
+        { label: 'Average', value: pct(report.latestAverage), note: columns[columns.length - 1].label, color: markColor(report.latestAverage) },
+        {
+            label: 'Attendance',
+            value: pct(report.latestAttendance),
+            note: columns[columns.length - 1].data.stats.daysMarked
+                ? `${columns[columns.length - 1].data.stats.daysAbsent ?? 0} days absent`
+                : 'Not recorded',
+        },
+        { label: 'Best subject', value: report.best ? report.best.name : '—', note: report.best ? pct(report.best.latest) : undefined },
+        {
+            label: 'Below 50%',
+            value: String(report.below50.length),
+            note: report.below50.length ? report.below50.map((r) => r.name).slice(0, 3).join(', ') + (report.below50.length > 3 ? '…' : '') : 'None',
+            color: report.below50.length ? theme.palette.error.dark : theme.palette.success.dark,
+        },
+    ];
 
     return (
         <Paper
             id="report-card"
-            sx={{
-                p: { xs: 3, md: 8 },
-                borderRadius: 4,
-                boxShadow: theme.shadows[4],
-                maxWidth: 1000,
-                mx: 'auto',
-                bgcolor: 'background.paper',
-                position: 'relative',
-                overflow: 'hidden',
-                border: 1,
-                borderColor: 'divider',
-            }}
+            variant="outlined"
+            sx={{ p: { xs: 2.5, md: 6 }, borderRadius: 3, maxWidth: 1050, mx: 'auto', bgcolor: 'background.paper' }}
         >
-            <Box
-                sx={{
-                    position: 'absolute',
-                    top: 0,
-                    right: 0,
-                    width: 300,
-                    height: 300,
-                    background: `radial-gradient(circle, ${alpha(theme.palette.primary.main, 0.06)} 0%, transparent 70%)`,
-                    zIndex: 0,
-                }}
-            />
-
-            <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={6} sx={{ position: 'relative', zIndex: 1 }}>
-                <Box>
-                    <Box display="flex" alignItems="center" gap={2} mb={1}>
-                        {data.learner.schoolLogoUrl && (
-                            <Box
-                                component="img"
-                                src={data.learner.schoolLogoUrl}
-                                alt={`${data.learner.schoolName} logo`}
-                                sx={{ height: 72, width: 72, objectFit: 'contain' }}
-                            />
-                        )}
-                        <Box>
-                            <Typography variant="h4" fontWeight="900" color="text.primary">
-                                {data.learner.schoolName}
-                            </Typography>
-                            <Typography variant="h6" color="primary" fontWeight="bold">
-                                Learner Report
-                            </Typography>
-                        </Box>
+            {/* Header */}
+            <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={2} flexWrap="wrap" pb={2} sx={{ borderBottom: 3, borderColor: 'primary.main' }}>
+                <Box display="flex" alignItems="center" gap={2}>
+                    {first.learner.schoolLogoUrl && (
+                        <Box component="img" src={first.learner.schoolLogoUrl} alt="" sx={{ height: 64, width: 64, objectFit: 'contain' }} />
+                    )}
+                    <Box>
+                        <Typography variant="h5" fontWeight={900} lineHeight={1.2}>{first.learner.schoolName}</Typography>
+                        <Typography variant="subtitle1" color="primary" fontWeight={700}>Learner report · {first.period.year}</Typography>
                     </Box>
                 </Box>
                 <Box textAlign="right">
-                    <Typography variant="h6" fontWeight="bold">{data.term ?? 'Current term'}</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
-                        <CalendarMonth fontSize="small" /> Issued: {formatDate(new Date())}
-                    </Typography>
+                    <Typography variant="body2" fontWeight={700}>{periodTitle}</Typography>
+                    <Typography variant="caption" color="text.secondary">Issued {formatDate(new Date())}</Typography>
                 </Box>
             </Box>
 
-            <Divider sx={{ mb: 6, opacity: 0.6 }} />
-
-            <Grid container spacing={4} sx={{ mb: 8, position: 'relative', zIndex: 1 }}>
-                <Grid size={{ xs: 12, md: 7 }}>
-                    <Typography variant="overline" color="primary" sx={{ fontWeight: '900', letterSpacing: 2 }}>
-                        LEARNER IDENTITY
-                    </Typography>
-                    <Typography variant="h4" fontWeight="800" sx={{ mt: 1 }}>
-                        {data.learner.name}
-                    </Typography>
-                    <Typography variant="h6" color="text.secondary">
-                        Grade {data.learner.grade} &bull; {data.learner.className}
-                    </Typography>
-                </Grid>
-                <Grid size={{ xs: 12, md: 5 }}>
-                    <Box sx={{ bgcolor: 'action.hover', p: 3, borderRadius: 3, border: 1, borderColor: 'divider' }}>
-                        <Stack spacing={1}>
-                            <Box display="flex" justifyContent="space-between">
-                                <Typography variant="body2" color="text.secondary">Attendance Rate</Typography>
-                                <Typography variant="h6" fontWeight="bold">
-                                    {data.stats.attendanceRate == null ? 'Not recorded' : `${data.stats.attendanceRate}%`}
-                                </Typography>
-                            </Box>
-                            <Box display="flex" justifyContent="space-between">
-                                <Typography variant="body2" color="text.secondary">Academic Average</Typography>
-                                <Typography variant="h6" fontWeight="bold" color="primary">
-                                    {data.stats.overallAverage == null ? 'No marks yet' : `${data.stats.overallAverage}%`}
-                                </Typography>
-                            </Box>
-                        </Stack>
-                    </Box>
-                </Grid>
-            </Grid>
-
-            {/* Phones: one card per subject. Printing always uses the table. */}
-            <Stack spacing={1.5} sx={{ mb: 6, display: { xs: 'flex', sm: 'none' }, '@media print': { display: 'none' }, position: 'relative', zIndex: 1 }}>
-                {data.subjects.map((sub: any) => (
-                    <Box key={sub.subjectId ?? sub.subjectName} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
-                        <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
-                            <Box minWidth={0}>
-                                <Typography fontWeight={700}>{sub.subjectName}</Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    {sub.level != null ? `CAPS level ${sub.level}` : 'No level yet'}
-                                </Typography>
-                            </Box>
-                            <Box
-                                sx={{
-                                    px: 1.5,
-                                    py: 0.5,
-                                    borderRadius: 2,
-                                    bgcolor: scoreBg(sub.average),
-                                    color: scoreColor(sub.average),
-                                    fontWeight: 800,
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                {sub.average != null ? `${sub.average}%` : 'No marks'}
-                            </Box>
-                        </Box>
-                        {(sub.comment || sub.descriptor) && (
-                            <Typography variant="body2" color={sub.comment ? 'text.primary' : 'text.secondary'} fontStyle={sub.comment ? 'normal' : 'italic'} mt={1}>
-                                {sub.comment || sub.descriptor}
-                            </Typography>
-                        )}
+            {/* Learner details */}
+            <Box display="grid" gridTemplateColumns={{ xs: '1fr 1fr', md: 'repeat(4, 1fr)' }} gap={2} py={2.5}>
+                {[
+                    ['Learner', first.learner.name],
+                    ['Grade and class', `Grade ${first.learner.grade} · ${first.learner.className}`],
+                    ['Class teacher', first.classTeacher ?? '—'],
+                    ['Principal', first.principal ?? '—'],
+                ].map(([k, v]) => (
+                    <Box key={k}>
+                        <Typography variant="caption" color="text.secondary" display="block">{k}</Typography>
+                        <Typography variant="body1" fontWeight={700}>{v}</Typography>
                     </Box>
                 ))}
-            </Stack>
+            </Box>
 
-            <TableContainer
-                component={Box}
-                sx={{ mb: 8, position: 'relative', zIndex: 1, display: { xs: 'none', sm: 'block' }, '@media print': { display: 'block' } }}
-            >
-                <Table>
+            {/* Summary */}
+            <Box display="grid" gridTemplateColumns={{ xs: '1fr 1fr', md: 'repeat(4, 1fr)' }} gap={1.5} mb={3}>
+                {tiles.map((t) => (
+                    <Box key={t.label} sx={{ p: 1.75, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: alpha(theme.palette.primary.main, 0.03), breakInside: 'avoid' }}>
+                        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>{t.label}</Typography>
+                        <Typography variant="h6" fontWeight={800} sx={{ color: t.color, lineHeight: 1.3, wordBreak: 'break-word' }}>{t.value}</Typography>
+                        {t.note && <Typography variant="caption" color="text.secondary">{t.note}</Typography>}
+                    </Box>
+                ))}
+            </Box>
+
+            {/* Results */}
+            <TableContainer sx={{ border: 1, borderColor: 'divider', borderRadius: 2, mb: 3, overflowX: 'auto' }}>
+                <Table size="small" sx={{ '& td, & th': { borderColor: 'divider' } }}>
                     <TableHead>
                         <TableRow>
-                            <TableCell sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                Subject
-                            </TableCell>
-                            <TableCell align="center" sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                CAPS level
-                            </TableCell>
-                            <TableCell align="center" sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                Mark (%)
-                            </TableCell>
-                            <TableCell sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                Teacher&apos;s comment
+                            <TableCell sx={head}>Subject</TableCell>
+                            {columns.map((c) => (
+                                <TableCell key={c.key} align="center" sx={{ ...head, whiteSpace: 'nowrap' }}>
+                                    {c.data.period.term != null ? `Term ${c.data.period.term}` : 'Year'}
+                                </TableCell>
+                            ))}
+                            {report.showChange && <TableCell align="center" sx={head}>Change</TableCell>}
+                            <TableCell align="center" sx={head}>Level</TableCell>
+                            <TableCell sx={{ ...head, minWidth: 220 }}>
+                                Comment{columns.length > 1 && report.commentTerm ? ` (${report.commentTerm.split(',')[0]})` : ''}
                             </TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {data.subjects.map((sub: any) => (
-                            <TableRow key={sub.subjectId ?? sub.subjectName} sx={{ '&:last-child td': { border: 0 } }}>
-                                <TableCell sx={{ fontWeight: '700', py: 3 }}>{sub.subjectName}</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 700 }}>
-                                    {sub.level != null ? `Level ${sub.level}` : '—'}
+                        {report.rows.length === 0 && (
+                            <TableRow>
+                                <TableCell colSpan={columns.length + 4} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                                    No subjects on this report yet.
                                 </TableCell>
-                                <TableCell align="center">
-                                    <Box
-                                        sx={{
-                                            display: 'inline-block',
-                                            px: 2,
-                                            py: 0.5,
-                                            borderRadius: 2,
-                                            bgcolor: scoreBg(sub.average),
-                                            color: scoreColor(sub.average),
-                                            fontWeight: '800',
-                                        }}
-                                    >
-                                        {sub.average != null ? `${sub.average}%` : 'No marks'}
-                                    </Box>
-                                </TableCell>
-                                <TableCell sx={{ fontSize: '0.95rem' }}>
-                                    {sub.comment ? (
-                                        sub.comment
-                                    ) : (
-                                        <Typography component="span" variant="body2" color="text.secondary" fontStyle="italic">
-                                            {sub.descriptor ?? ''}
-                                        </Typography>
+                            </TableRow>
+                        )}
+                        {report.rows.map((r, i) => (
+                            <TableRow key={r.key} sx={{ bgcolor: i % 2 ? alpha(theme.palette.primary.main, 0.025) : 'transparent', breakInside: 'avoid' }}>
+                                <TableCell sx={{ fontWeight: 700 }}>{r.name}</TableCell>
+                                {r.marks.map((m, j) => (
+                                    <TableCell key={j} align="center" sx={{ whiteSpace: 'nowrap' }}>
+                                        <Box component="span" sx={{ px: 1, py: 0.25, borderRadius: 1, fontWeight: 800, color: markColor(m), bgcolor: markBg(m) }}>
+                                            {pct(m)}
+                                        </Box>
+                                    </TableCell>
+                                ))}
+                                {report.showChange && (
+                                    <TableCell align="center" sx={{ whiteSpace: 'nowrap', fontWeight: 700, color: r.change == null || r.change === 0 ? 'text.secondary' : r.change > 0 ? 'success.dark' : 'error.dark' }}>
+                                        {r.change == null ? '—' : (
+                                            <Box component="span" display="inline-flex" alignItems="center">
+                                                {r.change > 0 ? <ArrowDropUp fontSize="small" /> : r.change < 0 ? <ArrowDropDown fontSize="small" /> : null}
+                                                {r.change > 0 ? '+' : ''}{r.change}
+                                            </Box>
+                                        )}
+                                    </TableCell>
+                                )}
+                                <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                                    {r.level == null ? '—' : (
+                                        <>
+                                            <Typography component="span" fontWeight={800}>{r.level}</Typography>
+                                            <Typography component="span" variant="caption" color="text.secondary" display="block">{LEVEL_WORDS[r.level]}</Typography>
+                                        </>
                                     )}
+                                </TableCell>
+                                <TableCell sx={{ fontSize: '0.85rem' }}>
+                                    {r.comment ?? <Typography component="span" variant="body2" color="text.disabled">—</Typography>}
                                 </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
+                    <TableFooter>
+                        <TableRow sx={{ bgcolor: alpha(theme.palette.primary.main, 0.08), '& td': { fontWeight: 800, color: 'text.primary', fontSize: '0.875rem' } }}>
+                            <TableCell>Average</TableCell>
+                            {columns.map((c) => <TableCell key={c.key} align="center">{pct(c.data.stats.overallAverage)}</TableCell>)}
+                            {report.showChange && <TableCell />}
+                            <TableCell align="center">{capsLevelFor(report.latestAverage) ?? '—'}</TableCell>
+                            <TableCell />
+                        </TableRow>
+                        <TableRow sx={{ '& td': { color: 'text.primary', fontSize: '0.8rem' } }}>
+                            <TableCell sx={{ fontWeight: 700 }}>Attendance</TableCell>
+                            {columns.map((c) => (
+                                <TableCell key={c.key} align="center" sx={{ whiteSpace: 'nowrap' }}>
+                                    {c.data.stats.attendanceRate == null ? '—' : (
+                                        <>
+                                            <b>{c.data.stats.attendanceRate}%</b>
+                                            {c.data.stats.daysMarked ? (
+                                                <Typography component="span" variant="caption" color="text.secondary" display="block">
+                                                    {c.data.stats.daysAbsent ?? 0} absent · {c.data.stats.daysLate ?? 0} late
+                                                </Typography>
+                                            ) : null}
+                                        </>
+                                    )}
+                                </TableCell>
+                            ))}
+                            <TableCell colSpan={report.showChange ? 3 : 2} />
+                        </TableRow>
+                    </TableFooter>
                 </Table>
             </TableContainer>
 
-            {data.generalComment && (
-                <Box sx={{ mb: 6, p: 3, borderRadius: 2, border: 1, borderColor: 'divider', position: 'relative', zIndex: 1 }}>
-                    <Typography variant="overline" color="primary" sx={{ fontWeight: 900, letterSpacing: 2 }}>
-                        Class teacher&apos;s comment
+            {report.generalComment && (
+                <Box sx={{ mb: 3, p: 2, borderRadius: 2, borderLeft: 4, borderColor: 'primary.main', bgcolor: alpha(theme.palette.primary.main, 0.04), breakInside: 'avoid' }}>
+                    <Typography variant="caption" color="primary" fontWeight={800} sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                        Class teacher&apos;s comment{columns.length > 1 && report.commentTerm ? ` · ${report.commentTerm}` : ''}
                     </Typography>
-                    <Typography variant="body1" sx={{ mt: 1 }}>{data.generalComment}</Typography>
+                    <Typography variant="body1" sx={{ mt: 0.5 }}>{report.generalComment}</Typography>
                 </Box>
             )}
 
-            <Box mt={10} display="flex" justifyContent="space-between" alignItems="flex-end" gap={2} sx={{ position: 'relative', zIndex: 1 }}>
-                <Box borderTop={2} borderColor="divider" px={2} pt={2} width={220} textAlign="center">
-                    <Typography variant="body2" fontWeight="bold">{data.classTeacher ?? '\u00a0'}</Typography>
-                    <Typography variant="caption" color="text.secondary">Class teacher</Typography>
-                </Box>
-
-                <Box
-                    sx={{ width: 140, height: 100, border: '1px dashed', borderColor: 'divider', borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                    <Typography variant="caption" color="text.disabled">School stamp</Typography>
-                </Box>
-
-                <Box borderTop={2} borderColor="divider" px={2} pt={2} width={220} textAlign="center">
-                    <Typography variant="body2" fontWeight="bold">{data.principal ?? '\u00a0'}</Typography>
-                    <Typography variant="caption" color="text.secondary">Principal</Typography>
-                </Box>
+            {/* Signatures */}
+            <Box mt={6} display="flex" justifyContent="space-between" alignItems="flex-end" gap={2} sx={{ breakInside: 'avoid' }}>
+                {[['Class teacher', first.classTeacher], ['Principal', first.principal], ['Parent', null]].map(([role, name]) => (
+                    <Box key={role} borderTop={1.5} borderColor="text.secondary" pt={1} width={200} textAlign="center">
+                        <Typography variant="body2" fontWeight={700}>{name ?? ' '}</Typography>
+                        <Typography variant="caption" color="text.secondary">{role}</Typography>
+                    </Box>
+                ))}
             </Box>
 
-            <Typography variant="caption" color="text.disabled" display="block" textAlign="center" mt={6}>
-                Marks are weighted term marks. CAPS levels: 7 (80–100%), 6 (70–79%), 5 (60–69%), 4 (50–59%), 3 (40–49%), 2 (30–39%), 1 (0–29%).
-                Produced with {BRAND.name}.
-            </Typography>
-
-            <Box mt={8} display="flex" justifyContent="center" className="no-print" sx={{ position: 'relative', zIndex: 2 }}>
-                <Button
-                    variant="contained"
-                    size="large"
-                    startIcon={<Print />}
-                    onClick={() => window.print()}
-                    sx={{ borderRadius: 3, px: 6, py: 1.5, fontWeight: 'bold' }}
-                >
-                    Print or save as PDF
-                </Button>
-            </Box>
+            <Stack spacing={0.5} mt={4} sx={{ color: 'text.secondary' }}>
+                <Typography variant="caption">
+                    CAPS levels: 7 Outstanding (80–100%) · 6 Meritorious (70–79%) · 5 Substantial (60–69%) · 4 Adequate (50–59%) · 3 Moderate (40–49%) · 2 Elementary (30–39%) · 1 Not achieved (0–29%).
+                </Typography>
+                <Typography variant="caption">
+                    Marks are weighted term marks. Change compares the first and last term shown. Produced with {BRAND.name}.
+                </Typography>
+            </Stack>
 
             <style>{`
                 @media print {
-                    @page { size: A4; margin: 20mm; }
+                    @page { size: A4; margin: 14mm; }
                     .no-print { display: none !important; }
-                    body { background: white !important; -webkit-print-color-adjust: exact; }
+                    body { background: white !important; }
                     body * { visibility: hidden; }
-                    #report-card, #report-card * { visibility: visible; }
-                    #report-card { 
-                        position: absolute; 
-                        left: 0; top: 0; 
-                        width: 100%; 
-                        box-shadow: none !important; 
-                        border: none !important;
-                        padding: 0 !important;
-                    }
+                    #report-card, #report-card * { visibility: visible; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    #report-card { position: absolute; left: 0; top: 0; width: 100%; max-width: none; border: none !important; padding: 0 !important; }
+                    #report-card .MuiTableContainer-root { overflow: visible !important; }
                 }
             `}</style>
         </Paper>
