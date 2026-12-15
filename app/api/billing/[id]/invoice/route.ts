@@ -47,14 +47,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   <p class="muted">Brighter Schools. Smarter Management.</p>
   <h2>Subscription Invoice</h2>
   <p><strong>${billing.school.name}</strong><br/>
-  Plan: ${billing.school.tier}<br/>
   Period: ${formatBillingPeriod(billing.periodStart, billing.periodEnd)}<br/>
   Status: ${billingStatusLabel(billing.status)}<br/>
   Invoice #: ${billing.id.slice(0, 8).toUpperCase()}</p>
   <table>
     <thead><tr><th>Description</th><th>Amount (ZAR)</th></tr></thead>
     <tbody>
-      <tr><td>Platform subscription</td><td>R ${billing.baseAmount.toFixed(2)}</td></tr>
+      <tr><td>${
+          billing.learnerCount != null && billing.pricePerLearner != null
+              ? `${BRAND.name}: ${billing.learnerCount} active learner${billing.learnerCount === 1 ? '' : 's'} × R ${billing.pricePerLearner.toFixed(2)}`
+              : 'Platform subscription'
+      }</td><td>R ${billing.baseAmount.toFixed(2)}</td></tr>
       ${
           billing.extraLearners > 0
               ? `<tr><td>Learner overage (${billing.extraLearners})</td><td>R ${billing.extraAmount.toFixed(2)}</td></tr>`

@@ -17,6 +17,7 @@ import {
 import {
     PLAN_FEATURE_LABELS,
     TIER_PLANS,
+    PRICE_PER_LEARNER,
     getTierDefaultFee,
     type BillingTier,
     type PlanFeature,
@@ -207,7 +208,7 @@ export default function SchoolDetailDrawer({
                                 <TextField
                                     select
                                     fullWidth
-                                    label="Tier"
+                                    label="School size"
                                     value={form.tier}
                                     onChange={(e) => {
                                         const tier = e.target.value as BillingTier;
@@ -228,10 +229,11 @@ export default function SchoolDetailDrawer({
                             <Grid size={{ xs: 12, md: 6 }}>
                                 <TextField
                                     fullWidth
-                                    label="Monthly fee (ZAR)"
+                                    label="Flat monthly fee (ZAR, optional)"
                                     type="number"
                                     value={form.monthlyFee}
                                     onChange={(e) => setForm({ ...form, monthlyFee: e.target.value })}
+                                    helperText={`0: bill R${PRICE_PER_LEARNER.toFixed(2)} per learner (R${(detail.learnerCount * PRICE_PER_LEARNER).toFixed(2)} now). Old plan amounts (2500, 5500, 12000) also mean per learner.`}
                                 />
                             </Grid>
                             <Grid size={{ xs: 12 }}>
@@ -268,7 +270,7 @@ export default function SchoolDetailDrawer({
                         </Grid>
 
                         <Typography variant="subtitle2" fontWeight={700} mt={3} mb={1}>
-                            Plan features
+                            Features (every school gets all)
                         </Typography>
                         <Box display="flex" gap={0.5} flexWrap="wrap" mb={2}>
                             {detail.tierPlan.features.map((f) => (
