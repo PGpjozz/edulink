@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { prismaErrorResponse } from '@/lib/prisma-errors';
-import { getEffectiveMonthlyFee, TIER_PLANS, type BillingTier } from '@/lib/provider-pricing';
+import { getEffectiveMonthlyFee, PRICE_PER_LEARNER, TIER_PLANS, type BillingTier } from '@/lib/provider-pricing';
 
 export async function GET() {
     const auth = await requireAuth({ roles: ['PROVIDER'] });
@@ -54,12 +54,14 @@ export async function GET() {
             }),
         ]);
 
-        const mrr = await prisma.school.findMany({
-            where: { isActive: true },
-            select: { tier: true, monthlyFee: true },
-        });
+        const [mrr, learnerCounts] = await Promise.all([
+            prisma.school.findMany({ where: { isActive: true }, select: { id: true, tier: true, monthlyFee: true } }),
+            prisma.user.groupBy({ by: ['schoolId'], where: { role: 'LEARNER', isActive: true, schoolId: { not: null } }, _count: true }),
+        ]);
+        const learnersBySchool = new Map(learnerCounts.map((r) => [r.schoolId!, r._count]));
         const estimatedMrr = mrr.reduce(
-            (sum, s) => sum + getEffectiveMonthlyFee({ tier: s.tier as BillingTier, monthlyFee: s.monthlyFee }),
+            (sum, s) =>
+                sum + getEffectiveMonthlyFee({ tier: s.tier as BillingTier, monthlyFee: s.monthlyFee }, learnersBySchool.get(s.id) ?? 0),
             0,
         );
 
@@ -90,6 +92,7 @@ export async function GET() {
             })),
             recentSchools,
             tierPlans: TIER_PLANS,
+            pricePerLearner: PRICE_PER_LEARNER,
         });
     } catch (error) {
         return prismaErrorResponse(error, 'provider overview');

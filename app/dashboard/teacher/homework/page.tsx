@@ -15,6 +15,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import EmptyState from '@/app/components/ui/EmptyState';
 import { useFeedback } from '@/app/components/ui/Feedback';
+import ExcelDownloadButton from '@/app/components/ExcelDownloadButton';
 import { formatDate, formatDateTime } from '@/lib/format';
 
 type HomeworkItem = {
@@ -519,6 +520,9 @@ export default function TeacherHomeworkPage() {
                             <Typography variant="caption" color="error" sx={{ mr: 'auto', pl: 1 }}>
                                 Marks must be between 0 and 100.
                             </Typography>
+                        )}
+                        {review && rows.length > 0 && (
+                            <ExcelDownloadButton query={{ type: 'homework', id: review.id }} label="Excel" />
                         )}
                         <Button onClick={closeReview}>Close</Button>
                         <Button variant="contained" disabled={changed.length === 0 || badMark || savingMarks} onClick={saveMarks}>

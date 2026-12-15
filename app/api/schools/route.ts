@@ -38,10 +38,10 @@ export async function GET() {
             ...school,
             learnerCount: learnerMap.get(school.id) ?? 0,
             latestBilling: school.billings[0] ?? null,
-            effectiveMonthlyFee: getEffectiveMonthlyFee({
-                tier: school.tier as BillingTier,
-                monthlyFee: school.monthlyFee,
-            }),
+            effectiveMonthlyFee: getEffectiveMonthlyFee(
+                { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee },
+                learnerMap.get(school.id) ?? 0,
+            ),
         }));
 
         return NextResponse.json(enriched);

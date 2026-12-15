@@ -125,23 +125,29 @@ describe('Dashboard roles', () => {
 });
 
 describe('Provider pricing', () => {
-    it('uses school monthly fee for billing base', () => {
-        const bill = calculateSchoolBill({ tier: 'SMALL', monthlyFee: 3000 }, 50);
-        assert.equal(bill.baseAmount, 3000);
+    it('bills R12.50 per active learner', () => {
+        const bill = calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0 }, 220);
+        assert.equal(bill.perLearner, true);
+        assert.equal(bill.baseAmount, 2750);
+        assert.equal(bill.totalAmount, 2750);
+        assert.equal(bill.extraAmount, 0);
+        assert.equal(getTierDefaultFee('MEDIUM'), 0);
+    });
+
+    it('fees saved by the old plans mean per learner', () => {
+        for (const fee of [0, 1000, 2500, 5500, 12000]) {
+            assert.equal(getEffectiveMonthlyFee({ tier: 'SMALL', monthlyFee: fee }, 100), 1250);
+        }
+    });
+
+    it('keeps a flat fee agreed with one school', () => {
+        const bill = calculateSchoolBill({ tier: 'LARGE', monthlyFee: 3000 }, 900);
+        assert.equal(bill.perLearner, false);
         assert.equal(bill.totalAmount, 3000);
-        assert.equal(getTierDefaultFee('MEDIUM'), 5500);
     });
 
-    it('treats legacy unset SaaS fee as tier default', () => {
-        assert.equal(getEffectiveMonthlyFee({ tier: 'SMALL', monthlyFee: 1000 }), 2500);
-        assert.equal(getEffectiveMonthlyFee({ tier: 'SMALL', monthlyFee: 0 }), 2500);
-    });
-
-    it('applies learner overage above tier limit', () => {
-        const bill = calculateSchoolBill({ tier: 'SMALL', monthlyFee: 2500 }, 220);
-        assert.equal(bill.extraLearners, 20);
-        assert.equal(bill.extraAmount, 300);
-        assert.equal(bill.totalAmount, 2800);
+    it('rounds to cents', () => {
+        assert.equal(calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0 }, 3).totalAmount, 37.5);
     });
 });
 

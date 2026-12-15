@@ -14,7 +14,7 @@ import {
     Typography,
 } from '@mui/material';
 import Link from 'next/link';
-import { PLAN_FEATURE_LABELS, TIER_PLANS, type BillingTier } from '@/lib/provider-pricing';
+import { PLAN_FEATURE_LABELS, PRICE_PER_LEARNER, TIER_PLANS } from '@/lib/provider-pricing';
 
 import { formatMoney, formatNumber } from '@/lib/format';
 type Overview = {
@@ -177,21 +177,17 @@ export default function ProviderOverviewPage() {
 
                     <Paper sx={{ p: 3, borderRadius: 3 }}>
                         <Typography variant="h6" fontWeight={700} gutterBottom>
-                            Plan tiers
+                            Pricing
                         </Typography>
-                        {(Object.keys(TIER_PLANS) as BillingTier[]).map((tier) => (
-                            <Box key={tier} mb={2}>
-                                <Typography fontWeight={700}>
-                                    {TIER_PLANS[tier].label} — {formatMoney(TIER_PLANS[tier].defaultMonthlyFee, { whole: true })}/mo
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary" display="block">
-                                    {TIER_PLANS[tier].description}
-                                </Typography>
-                                <Typography variant="caption">
-                                    {TIER_PLANS[tier].features.map((f) => PLAN_FEATURE_LABELS[f]).join(' · ')}
-                                </Typography>
-                            </Box>
-                        ))}
+                        <Typography fontWeight={700}>
+                            {formatMoney(PRICE_PER_LEARNER)} per active learner per month
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+                            Every school gets every feature. A flat fee set on one school replaces the per-learner price for that school.
+                        </Typography>
+                        <Typography variant="caption">
+                            {TIER_PLANS.SMALL.features.map((f) => PLAN_FEATURE_LABELS[f]).join(' · ')}
+                        </Typography>
                     </Paper>
                 </Grid>
             </Grid>

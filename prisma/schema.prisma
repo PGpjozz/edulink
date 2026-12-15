@@ -359,6 +359,10 @@ model Billing {
   extraLearners  Int
   extraAmount    Float
   totalAmount    Float
+  /// Active learners billed (per-learner pricing); null on older or flat-fee invoices.
+  learnerCount   Int?
+  /// Price per learner used (rand).
+  pricePerLearner Float?
   
   status         BillingStatus @default(ACTIVE)
   invoiceUrl     String?
@@ -843,6 +847,8 @@ model Homework {
   description String?
   dueDate     DateTime
   fileUrl     String?
+  /// When the "due tomorrow" reminder went out (null: not yet).
+  reminderSentAt DateTime?
   submissions HomeworkSubmission[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -928,4 +934,22 @@ model LearnerClassHistory {
   @@unique([learnerId, year])
   @@index([schoolId, year])
   @@map("learner_class_history")
+}
+
+/// A message sent from the public website's contact form.
+model Enquiry {
+  id        String   @id @default(uuid())
+  name      String
+  school    String?
+  role      String?
+  email     String
+  phone     String?
+  learners  Int?
+  message   String
+  /// NEW, CONTACTED or CLOSED
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("enquiries")
 }

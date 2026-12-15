@@ -95,10 +95,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         return NextResponse.json({
             school: {
                 ...school,
-                effectiveMonthlyFee: getEffectiveMonthlyFee({
-                    tier: school.tier as BillingTier,
-                    monthlyFee: school.monthlyFee,
-                }),
+                effectiveMonthlyFee: getEffectiveMonthlyFee(
+                    { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee },
+                    learnerCount,
+                ),
                 tierDefaultFee: getTierDefaultFee(school.tier as BillingTier),
                 tierPlan: TIER_PLANS[school.tier as BillingTier],
                 learnerCount,

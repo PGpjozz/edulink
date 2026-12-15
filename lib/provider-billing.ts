@@ -95,6 +95,8 @@ export async function createBillForSchool(
             extraLearners: bill.extraLearners,
             extraAmount: bill.extraAmount,
             totalAmount: bill.totalAmount,
+            learnerCount: bill.perLearner ? learnerCount : null,
+            pricePerLearner: bill.perLearner ? bill.pricePerLearner : null,
             status: 'PAST_DUE',
         },
     });

@@ -26,6 +26,7 @@ import { canManageUsers } from '@/lib/permissions';
 import AddLearnerModal from '@/app/dashboard/principal/AddLearnerModal';
 import { motion, AnimatePresence } from 'framer-motion';
 import PageHeader from '@/app/components/ui/PageHeader';
+import ExcelDownloadButton, { AttendanceRegisterButton } from '@/app/components/ExcelDownloadButton';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
@@ -155,9 +156,13 @@ export default function AttendancePage() {
                         { label: 'Attendance' },
                     ]}
                     actions={
-                        <IconButton onClick={() => router.back()} aria-label="Back">
-                            <ArrowBack />
-                        </IconButton>
+                        <Stack direction="row" spacing={1} alignItems="center">
+                            <ExcelDownloadButton query={{ type: 'class-list', classId: String(classId) }} label="Class list" />
+                            <AttendanceRegisterButton classId={String(classId)} label="Monthly register" variant="outlined" />
+                            <IconButton onClick={() => router.back()} aria-label="Back">
+                                <ArrowBack />
+                            </IconButton>
+                        </Stack>
                     }
                 />
 

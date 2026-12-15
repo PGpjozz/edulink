@@ -15,7 +15,7 @@ import {
     Typography,
 } from '@mui/material';
 import { Add } from '@mui/icons-material';
-import { TIER_PLANS, getTierDefaultFee, type BillingTier } from '@/lib/provider-pricing';
+import { PRICE_PER_LEARNER, TIER_PLANS, getTierDefaultFee, type BillingTier } from '@/lib/provider-pricing';
 import { BRAND_DEFAULTS } from '@/lib/branding';
 
 const defaultForm = {
@@ -122,7 +122,7 @@ export default function OnboardSchoolForm({ onSuccess }: { onSuccess?: () => voi
                         <TextField
                             select
                             fullWidth
-                            label="Plan tier"
+                            label="School size"
                             value={formData.tier}
                             onChange={(e) =>
                                 setFormData({ ...formData, tier: e.target.value as BillingTier })
@@ -138,12 +138,11 @@ export default function OnboardSchoolForm({ onSuccess }: { onSuccess?: () => voi
                     <Grid size={{ xs: 12, md: 4 }}>
                         <TextField
                             fullWidth
-                            label="Monthly fee (ZAR)"
+                            label="Flat monthly fee (ZAR, optional)"
                             type="number"
-                            required
                             value={formData.monthlyFee}
                             onChange={(e) => setFormData({ ...formData, monthlyFee: e.target.value })}
-                            helperText={`Default for tier: R${getTierDefaultFee(formData.tier)}`}
+                            helperText={`Leave 0 to bill R${PRICE_PER_LEARNER.toFixed(2)} per learner. Enter an amount only for an agreed flat fee.`}
                         />
                     </Grid>
                     <Grid size={{ xs: 12, md: 4 }}>

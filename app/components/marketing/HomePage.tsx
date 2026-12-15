@@ -1,0 +1,479 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
+    Alert,
+    AppBar,
+    Box,
+    Button,
+    Chip,
+    Container,
+    Divider,
+    Drawer,
+    Grid,
+    IconButton,
+    List,
+    ListItemButton,
+    ListItemText,
+    MenuItem,
+    Paper,
+    Stack,
+    TextField,
+    Toolbar,
+    Typography,
+} from '@mui/material';
+import { createTheme, ThemeProvider, alpha } from '@mui/material/styles';
+import { CheckCircle, Close, ExpandMore, Menu as MenuIcon } from '@mui/icons-material';
+import { getTheme } from '@/app/theme/theme';
+import { BRAND } from '@/lib/branding';
+import BrandLogo from '@/app/components/BrandLogo';
+import { AUDIENCES, FAQ, FEATURE_GROUPS, NAV, STEPS, WHY } from './content';
+
+// The public site keeps its own palette: the signed-in school theme (and dark
+// mode) would put light text on these light backgrounds.
+const BRAND_MAIN = '#9a3412';
+const NAVY = '#0f2744';
+const siteTheme = createTheme(getTheme('light', BRAND_MAIN), {
+    palette: {
+        primary: { main: BRAND_MAIN, dark: '#7c2d12', light: '#c2410c', contrastText: '#ffffff' },
+        text: { primary: '#0f172a', secondary: '#334155' },
+    },
+});
+
+const section = { py: { xs: 7, md: 10 }, scrollMarginTop: 72 };
+
+function SectionTitle({ kicker, title, desc, light }: { kicker: string; title: string; desc?: string; light?: boolean }) {
+    return (
+        <Box sx={{ mb: 5, maxWidth: 720 }}>
+            <Typography variant="overline" fontWeight={700} letterSpacing={1.2} sx={{ color: light ? '#fdba74' : 'primary.main' }}>
+                {kicker}
+            </Typography>
+            <Typography variant="h3" component="h2" sx={{ fontSize: { xs: '1.9rem', md: '2.5rem' }, fontWeight: 800, mt: 0.5, mb: 1.5 }}>
+                {title}
+            </Typography>
+            {desc && (
+                <Typography sx={{ color: light ? 'rgba(248,250,252,0.85)' : 'text.secondary', fontSize: '1.1rem' }}>{desc}</Typography>
+            )}
+        </Box>
+    );
+}
+
+/** A small, stylised view of the product for the hero: not a screenshot, just the idea. */
+function ProductPreview() {
+    const row = (name: string, status: 'Present' | 'Late' | 'Absent') => (
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.75 }}>
+            <Typography variant="body2">{name}</Typography>
+            <Chip
+                size="small"
+                label={status}
+                color={status === 'Present' ? 'success' : status === 'Late' ? 'warning' : 'error'}
+                variant={status === 'Present' ? 'outlined' : 'filled'}
+                sx={{ height: 22, fontSize: 12 }}
+            />
+        </Stack>
+    );
+    return (
+        <Box aria-hidden sx={{ position: 'relative', minHeight: { xs: 360, md: 460 } }}>
+            <Box sx={{ position: 'absolute', inset: { xs: '0 0 60px 0', md: '0 60px 40px 0' }, borderRadius: 5, overflow: 'hidden', boxShadow: '0 30px 60px rgba(15,39,68,0.22)' }}>
+                <Image src="/marketing/hero-courtyard.jpg" alt="" fill priority sizes="(max-width: 900px) 100vw, 50vw" style={{ objectFit: 'cover' }} />
+            </Box>
+            <Paper
+                elevation={8}
+                sx={{ position: 'absolute', left: { xs: 12, md: -28 }, bottom: { xs: 0, md: 0 }, width: { xs: 230, sm: 260 }, p: 2, borderRadius: 3 }}
+            >
+                <Typography variant="caption" color="text.secondary" fontWeight={700}>GRADE 8A · REGISTER</Typography>
+                {row('Thandi M.', 'Present')}
+                {row('Sipho D.', 'Late')}
+                {row('Priya N.', 'Present')}
+                {row('Pieter v. W.', 'Absent')}
+            </Paper>
+            <Paper
+                elevation={8}
+                sx={{ position: 'absolute', right: { xs: 12, md: 0 }, top: { xs: 16, md: 48 }, width: { xs: 220, sm: 250 }, p: 2, borderRadius: 3 }}
+            >
+                <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
+                    <Typography variant="caption" fontWeight={700}>New homework: Mathematics</Typography>
+                </Stack>
+                <Typography variant="body2">Algebra worksheet 3</Typography>
+                <Typography variant="caption" color="text.secondary">Due tomorrow, 08:00</Typography>
+            </Paper>
+        </Box>
+    );
+}
+
+function ContactForm() {
+    const [form, setForm] = useState({ name: '', school: '', role: '', email: '', phone: '', learners: '', message: '', website: '' });
+    const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+    const [error, setError] = useState('');
+    const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+    const submit = async (event: React.FormEvent) => {
+        event.preventDefault();
+        setError('');
+        setState('sending');
+        try {
+            const res = await fetch('/api/enquiries', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(form),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Could not send');
+            setState('sent');
+        } catch (e) {
+            setError(`${e instanceof Error ? e.message : 'Could not send'}. You can also email ${BRAND.contactEmail}.`);
+            setState('idle');
+        }
+    };
+
+    if (state === 'sent') {
+        return (
+            <Stack spacing={2} alignItems="flex-start" sx={{ py: 4 }}>
+                <CheckCircle color="success" sx={{ fontSize: 48 }} />
+                <Typography variant="h5" fontWeight={700}>Thank you, {form.name.split(' ')[0]}.</Typography>
+                <Typography color="text.secondary">We have your message and will reply to {form.email} soon.</Typography>
+            </Stack>
+        );
+    }
+
+    return (
+        <Box component="form" onSubmit={submit}>
+            <Grid container spacing={2}>
+                {error && <Grid size={12}><Alert severity="error">{error}</Alert></Grid>}
+                <Grid size={{ xs: 12, sm: 6 }}><TextField label="Your name" required value={form.name} onChange={set('name')} fullWidth autoComplete="name" /></Grid>
+                <Grid size={{ xs: 12, sm: 6 }}>
+                    <TextField select label="You are" value={form.role} onChange={set('role')} fullWidth>
+                        {['Principal', 'Deputy principal', 'School administrator', 'Teacher', 'School owner or board', 'Parent', 'Other'].map((r) => (
+                            <MenuItem key={r} value={r}>{r}</MenuItem>
+                        ))}
+                    </TextField>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 8 }}><TextField label="School" value={form.school} onChange={set('school')} fullWidth autoComplete="organization" /></Grid>
+                <Grid size={{ xs: 12, sm: 4 }}><TextField label="Learners" type="number" value={form.learners} onChange={set('learners')} fullWidth inputProps={{ min: 1 }} /></Grid>
+                <Grid size={{ xs: 12, sm: 6 }}><TextField label="Email" type="email" required value={form.email} onChange={set('email')} fullWidth autoComplete="email" /></Grid>
+                <Grid size={{ xs: 12, sm: 6 }}><TextField label="Phone (optional)" type="tel" value={form.phone} onChange={set('phone')} fullWidth autoComplete="tel" /></Grid>
+                <Grid size={12}>
+                    <TextField label="How can we help?" required multiline minRows={4} value={form.message} onChange={set('message')} fullWidth placeholder="For example: we are a primary school with 350 learners and would like a demo." />
+                </Grid>
+                {/* Hidden from people; catches bots. */}
+                <Box sx={{ position: 'absolute', left: -10000, width: 1, height: 1, overflow: 'hidden' }} aria-hidden>
+                    <TextField label="Website" value={form.website} onChange={set('website')} tabIndex={-1} autoComplete="off" />
+                </Box>
+                <Grid size={12}>
+                    <Button type="submit" variant="contained" size="large" disabled={state === 'sending'}>
+                        {state === 'sending' ? 'Sending…' : 'Send message'}
+                    </Button>
+                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+                        We use your details only to reply to you. See our <Link href="/privacy">privacy notice</Link>.
+                    </Typography>
+                </Grid>
+            </Grid>
+        </Box>
+    );
+}
+
+function PriceCalculator({ price }: { price: number }) {
+    const [learners, setLearners] = useState('400');
+    const n = Math.max(0, Math.floor(Number(learners) || 0));
+    const total = n * price;
+    const fmt = (v: number) => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(v);
+    return (
+        <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, bgcolor: alpha(BRAND_MAIN, 0.04) }}>
+            <Typography fontWeight={700} gutterBottom>What would my school pay?</Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
+                <TextField label="Number of learners" type="number" value={learners} onChange={(e) => setLearners(e.target.value)} inputProps={{ min: 0 }} sx={{ maxWidth: 200 }} />
+                <Box>
+                    <Typography variant="h4" fontWeight={800} color="primary.dark">{fmt(total)}</Typography>
+                    <Typography variant="body2" color="text.secondary">per month ({fmt(total * 12)} a year)</Typography>
+                </Box>
+            </Stack>
+        </Paper>
+    );
+}
+
+export default function HomePage({ pricePerLearner }: { pricePerLearner: number }) {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const price = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(pricePerLearner);
+
+    return (
+        <ThemeProvider theme={siteTheme}>
+            <Box minHeight="100vh" bgcolor="background.default" color="text.primary">
+                <a href="#main" className="skip-link" style={{ position: 'absolute', left: -10000 }} onFocus={(e) => (e.currentTarget.style.left = '8px')} onBlur={(e) => (e.currentTarget.style.left = '-10000px')}>
+                    Skip to content
+                </a>
+                <AppBar position="sticky" elevation={0} sx={{ bgcolor: 'rgba(255,255,255,0.94)', color: '#0f172a', borderBottom: '1px solid', borderColor: 'divider', backdropFilter: 'blur(10px)' }}>
+                    <Container maxWidth="lg">
+                        <Toolbar disableGutters sx={{ gap: 1, minHeight: { xs: 64, md: 72 } }}>
+                            <Box component={Link} href="/" aria-label={`${BRAND.name} home`} sx={{ display: 'flex', mr: 'auto' }}>
+                                <BrandLogo height={52} />
+                            </Box>
+                            <Stack direction="row" spacing={0.5} component="nav" aria-label="Main" sx={{ display: { xs: 'none', md: 'flex' } }}>
+                                {NAV.map((item) => (
+                                    <Button key={item.href} href={item.href} color="inherit" size="small">{item.label}</Button>
+                                ))}
+                            </Stack>
+                            <Button component={Link} href="/auth/signin" color="inherit" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>Sign in</Button>
+                            <Button href="#contact" variant="contained">Book a demo</Button>
+                            <IconButton aria-label="Open menu" onClick={() => setMenuOpen(true)} sx={{ display: { md: 'none' } }}>
+                                <MenuIcon />
+                            </IconButton>
+                        </Toolbar>
+                    </Container>
+                </AppBar>
+
+                <Drawer anchor="right" open={menuOpen} onClose={() => setMenuOpen(false)}>
+                    <Box sx={{ width: 280, p: 2 }} role="navigation" aria-label="Menu">
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                            <BrandLogo height={32} />
+                            <IconButton aria-label="Close menu" onClick={() => setMenuOpen(false)}><Close /></IconButton>
+                        </Stack>
+                        <List>
+                            {NAV.map((item) => (
+                                <ListItemButton key={item.href} component="a" href={item.href} onClick={() => setMenuOpen(false)}>
+                                    <ListItemText primary={item.label} />
+                                </ListItemButton>
+                            ))}
+                            <Divider sx={{ my: 1 }} />
+                            <ListItemButton component={Link} href="/auth/signin"><ListItemText primary="Sign in" /></ListItemButton>
+                        </List>
+                    </Box>
+                </Drawer>
+
+                <Box component="main" id="main">
+                    {/* Hero */}
+                    <Box sx={{ background: 'linear-gradient(150deg, #fff7ed 0%, #ffffff 45%, #e8eef6 100%)', py: { xs: 6, md: 10 } }}>
+                        <Container maxWidth="lg">
+                            <Grid container spacing={{ xs: 5, md: 6 }} alignItems="center">
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <Chip label="School management for South African schools" sx={{ bgcolor: alpha(BRAND_MAIN, 0.1), color: 'primary.dark', fontWeight: 700, mb: 2.5 }} />
+                                    <Typography variant="h1" sx={{ fontSize: { xs: '2.4rem', md: '3.6rem' }, fontWeight: 800, lineHeight: 1.08, letterSpacing: '-0.02em', mb: 2.5 }}>
+                                        The whole school day, in one simple app.
+                                    </Typography>
+                                    <Typography sx={{ fontSize: { xs: '1.1rem', md: '1.25rem' }, color: 'text.secondary', maxWidth: 560, mb: 4 }}>
+                                        Registers, homework, marks, reports and parent updates for principals, teachers and parents. It works on any phone, carries your school&apos;s own look, and costs {price} per learner a month.
+                                    </Typography>
+                                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} mb={4}>
+                                        <Button href="#contact" variant="contained" size="large" sx={{ px: 4 }}>Book a demo</Button>
+                                        <Button href="#pricing" variant="outlined" size="large" sx={{ px: 4 }}>See pricing</Button>
+                                    </Stack>
+                                    <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
+                                        {['Every feature included', 'No app download needed', 'SA-SAMS mark schedules'].map((t) => (
+                                            <Stack key={t} direction="row" spacing={0.75} alignItems="center">
+                                                <CheckCircle sx={{ fontSize: 18, color: 'success.main' }} />
+                                                <Typography variant="body2" fontWeight={600}>{t}</Typography>
+                                            </Stack>
+                                        ))}
+                                    </Stack>
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <ProductPreview />
+                                </Grid>
+                            </Grid>
+                        </Container>
+                    </Box>
+
+                    {/* Features */}
+                    <Box id="features" sx={section}>
+                        <Container maxWidth="lg">
+                            <SectionTitle kicker="Features" title="From the morning register to the year-end report" desc="Everything a school uses between the first bell and the parent at home, in one place instead of five." />
+                            <Stack spacing={5}>
+                                {FEATURE_GROUPS.map((g) => (
+                                    <Box key={g.title}>
+                                        <Typography variant="h6" component="h3" fontWeight={800} sx={{ mb: 2 }}>{g.title}</Typography>
+                                        <Grid container spacing={2.5}>
+                                            {g.items.map((f) => (
+                                                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={f.title}>
+                                                    <Paper variant="outlined" sx={{ p: 3, height: '100%', borderRadius: 3, transition: 'border-color .2s, box-shadow .2s', '&:hover': { borderColor: 'primary.light', boxShadow: '0 8px 24px rgba(15,39,68,0.08)' } }}>
+                                                        <Box sx={{ width: 44, height: 44, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(BRAND_MAIN, 0.1), color: 'primary.main', mb: 2 }}>
+                                                            {f.icon}
+                                                        </Box>
+                                                        <Typography fontWeight={700} gutterBottom component="h4">{f.title}</Typography>
+                                                        <Typography variant="body2" color="text.secondary">{f.desc}</Typography>
+                                                    </Paper>
+                                                </Grid>
+                                            ))}
+                                        </Grid>
+                                    </Box>
+                                ))}
+                            </Stack>
+                        </Container>
+                    </Box>
+
+                    {/* For whom */}
+                    <Box sx={{ ...section, bgcolor: NAVY, color: '#f8fafc' }}>
+                        <Container maxWidth="lg">
+                            <SectionTitle light kicker="For everyone at school" title="Each person sees what they need" desc="Principals see the whole school. Teachers see their own classes. Parents see their own children." />
+                            <Grid container spacing={2.5}>
+                                {AUDIENCES.map((a) => (
+                                    <Grid size={{ xs: 12, md: 4 }} key={a.title}>
+                                        <Box sx={{ height: '100%', borderRadius: 3, overflow: 'hidden', bgcolor: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
+                                            <Box sx={{ position: 'relative', height: 210 }}>
+                                                <Image src={a.image} alt={a.alt} fill sizes="(max-width: 900px) 100vw, 33vw" style={{ objectFit: 'cover' }} />
+                                            </Box>
+                                            <Box sx={{ p: 3 }}>
+                                                <Typography variant="h6" component="h3" fontWeight={700} gutterBottom>{a.title}</Typography>
+                                                <Typography variant="body2" sx={{ color: 'rgba(248,250,252,0.85)' }}>{a.desc}</Typography>
+                                            </Box>
+                                        </Box>
+                                    </Grid>
+                                ))}
+                            </Grid>
+                        </Container>
+                    </Box>
+
+                    {/* Why */}
+                    <Box id="why" sx={section}>
+                        <Container maxWidth="lg">
+                            <SectionTitle kicker="Why BrightCampus" title="Built for the way South African schools work" />
+                            <Grid container spacing={2.5}>
+                                {WHY.map((w) => (
+                                    <Grid size={{ xs: 12, sm: 6 }} key={w.title}>
+                                        <Stack direction="row" spacing={2}>
+                                            <CheckCircle sx={{ color: 'primary.main', mt: 0.3 }} />
+                                            <Box>
+                                                <Typography fontWeight={700} gutterBottom component="h3">{w.title}</Typography>
+                                                <Typography color="text.secondary">{w.desc}</Typography>
+                                            </Box>
+                                        </Stack>
+                                    </Grid>
+                                ))}
+                            </Grid>
+
+                            <Divider sx={{ my: { xs: 6, md: 8 } }} />
+
+                            <Typography variant="h5" component="h3" fontWeight={800} gutterBottom>How a school starts</Typography>
+                            <Typography color="text.secondary" sx={{ mb: 3, maxWidth: 640 }}>A school starts with one grade, not the whole campus on the first day.</Typography>
+                            <Grid container spacing={2.5}>
+                                {STEPS.map((s) => (
+                                    <Grid size={{ xs: 12, md: 4 }} key={s.n}>
+                                        <Paper variant="outlined" sx={{ p: 3, height: '100%', borderRadius: 3 }}>
+                                            <Box sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, mb: 2 }}>{s.n}</Box>
+                                            <Typography fontWeight={700} gutterBottom component="h4">{s.title}</Typography>
+                                            <Typography variant="body2" color="text.secondary">{s.desc}</Typography>
+                                        </Paper>
+                                    </Grid>
+                                ))}
+                            </Grid>
+                        </Container>
+                    </Box>
+
+                    {/* Pricing */}
+                    <Box id="pricing" sx={{ ...section, bgcolor: 'grey.50' }}>
+                        <Container maxWidth="lg">
+                            <SectionTitle kicker="Pricing" title="One simple price" desc="No plans to compare, no features held back. You pay for the learners at your school, and that is it." />
+                            <Grid container spacing={3} alignItems="stretch">
+                                <Grid size={{ xs: 12, md: 5 }}>
+                                    <Paper sx={{ p: { xs: 3, md: 4 }, height: '100%', borderRadius: 4, border: '2px solid', borderColor: 'primary.main' }}>
+                                        <Typography variant="overline" fontWeight={700} color="primary.main">Every school</Typography>
+                                        <Stack direction="row" alignItems="baseline" spacing={1} sx={{ my: 1 }}>
+                                            <Typography sx={{ fontSize: { xs: '3rem', md: '3.6rem' }, fontWeight: 800, lineHeight: 1 }}>{price}</Typography>
+                                        </Stack>
+                                        <Typography color="text.secondary" mb={3}>per active learner, per month</Typography>
+                                        <Stack spacing={1.25} mb={3}>
+                                            {[
+                                                'Every feature, for every school',
+                                                'Unlimited staff and parent accounts',
+                                                'Pay only for active learners',
+                                                'Help to set up your classes and learners',
+                                                'Your school’s logo, colours and web address',
+                                            ].map((t) => (
+                                                <Stack key={t} direction="row" spacing={1} alignItems="flex-start">
+                                                    <CheckCircle sx={{ fontSize: 20, color: 'success.main', mt: 0.2 }} />
+                                                    <Typography>{t}</Typography>
+                                                </Stack>
+                                            ))}
+                                        </Stack>
+                                        <Button href="#contact" variant="contained" size="large" fullWidth>Book a demo</Button>
+                                    </Paper>
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 7 }}>
+                                    <Stack spacing={3} height="100%">
+                                        <PriceCalculator price={pricePerLearner} />
+                                        <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, flexGrow: 1 }}>
+                                            <Typography fontWeight={700} gutterBottom>Everything included</Typography>
+                                            <Grid container spacing={1}>
+                                                {FEATURE_GROUPS.flatMap((g) => g.items).map((f) => (
+                                                    <Grid size={{ xs: 12, sm: 6 }} key={f.title}>
+                                                        <Stack direction="row" spacing={1} alignItems="center">
+                                                            <CheckCircle sx={{ fontSize: 16, color: 'primary.main' }} />
+                                                            <Typography variant="body2">{f.title}</Typography>
+                                                        </Stack>
+                                                    </Grid>
+                                                ))}
+                                            </Grid>
+                                        </Paper>
+                                    </Stack>
+                                </Grid>
+                            </Grid>
+                        </Container>
+                    </Box>
+
+                    {/* FAQ */}
+                    <Box id="faq" sx={section}>
+                        <Container maxWidth="md">
+                            <SectionTitle kicker="Questions" title="Frequently asked questions" />
+                            {FAQ.map((f, i) => (
+                                <Accordion key={f.q} disableGutters elevation={0} defaultExpanded={i === 0} sx={{ border: '1px solid', borderColor: 'divider', '&:not(:last-of-type)': { borderBottom: 0 }, '&::before': { display: 'none' } }}>
+                                    <AccordionSummary expandIcon={<ExpandMore />}>
+                                        <Typography fontWeight={700} component="h3">{f.q}</Typography>
+                                    </AccordionSummary>
+                                    <AccordionDetails>
+                                        <Typography color="text.secondary">{f.a}</Typography>
+                                    </AccordionDetails>
+                                </Accordion>
+                            ))}
+                        </Container>
+                    </Box>
+
+                    {/* Contact */}
+                    <Box id="contact" sx={{ ...section, bgcolor: NAVY, color: '#f8fafc' }}>
+                        <Container maxWidth="lg">
+                            <Grid container spacing={{ xs: 4, md: 6 }}>
+                                <Grid size={{ xs: 12, md: 5 }}>
+                                    <SectionTitle light kicker="Contact" title="See it working at your school" desc="Tell us about your school. We reply by email and can walk you through a live class." />
+                                    <Typography fontWeight={700}>Email</Typography>
+                                    <Typography component="a" href={`mailto:${BRAND.contactEmail}`} sx={{ color: '#fdba74', display: 'inline-block', mb: 3, wordBreak: 'break-all' }}>
+                                        {BRAND.contactEmail}
+                                    </Typography>
+                                    <Typography variant="body2" sx={{ color: 'rgba(248,250,252,0.75)' }}>{BRAND.vision}</Typography>
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 7 }}>
+                                    <Paper sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 4, position: 'relative' }}>
+                                        <ContactForm />
+                                    </Paper>
+                                </Grid>
+                            </Grid>
+                        </Container>
+                    </Box>
+                </Box>
+
+                <Box component="footer" sx={{ py: 5, borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Container maxWidth="lg">
+                        <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between" alignItems={{ md: 'center' }}>
+                            <Box>
+                                <BrandLogo height={36} />
+                                <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: 360 }}>{BRAND.tagline}</Typography>
+                            </Box>
+                            <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5} component="nav" aria-label="Footer">
+                                {NAV.map((item) => (
+                                    <Button key={item.href} href={item.href} color="inherit" size="small">{item.label}</Button>
+                                ))}
+                                <Button component={Link} href="/privacy" color="inherit" size="small">Privacy</Button>
+                                <Button component={Link} href="/auth/signin" color="inherit" size="small">Sign in</Button>
+                            </Stack>
+                        </Stack>
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 3 }}>
+                            © {new Date().getFullYear()} {BRAND.name}. Prices in South African rand.
+                        </Typography>
+                    </Container>
+                </Box>
+            </Box>
+        </ThemeProvider>
+    );
+}

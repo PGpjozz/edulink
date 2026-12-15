@@ -4,6 +4,7 @@ import { requireAuth, readJson } from '@/lib/api-auth';
 import { checkFileLink } from '@/lib/uploads';
 import { isStaffRole } from '@/lib/permissions';
 import { canViewHomework } from '@/lib/homework';
+import { notifyHomeworkMarked } from '@/lib/homework-notify';
 
 /** POST (learner): hand in or update their own work. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -113,6 +114,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         return NextResponse.json({ error: 'Some learners are not in this class' }, { status: 400 });
     }
 
+    // Learners whose mark is new or different get told.
+    const before = new Map(
+        (await prisma.homeworkSubmission.findMany({ where: { homeworkId, learnerId: { in: ids } }, select: { learnerId: true, grade: true } }))
+            .map((s) => [s.learnerId, s.grade])
+    );
+    const markChanged = parsed
+        .filter((p) => p.grade != null && p.grade !== before.get(p.learnerId))
+        .map((p) => p.learnerId);
+
     const saved = await prisma.$transaction(
         parsed.map((p) =>
             prisma.homeworkSubmission.upsert({
@@ -128,6 +138,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             })
         )
     );
+
+    try {
+        await notifyHomeworkMarked(homeworkId, markChanged);
+    } catch (e) {
+        console.error('homework notify', e);
+    }
 
     return NextResponse.json(Array.isArray(body.marks) ? { saved: saved.length } : saved[0]);
 }

@@ -5,6 +5,7 @@ import { authOptions } from '@/lib/auth';
 import { isPaymentSimulationAllowed } from '@/lib/env';
 import {
     getEffectiveMonthlyFee,
+    calculateSchoolBill,
     TIER_PLANS,
     PLAN_FEATURE_LABELS,
     type BillingTier,
@@ -41,10 +42,8 @@ export async function GET() {
         const learnerCount = await getLearnerCount(school.id);
         const tier = school.tier as BillingTier;
         const plan = TIER_PLANS[tier];
-        const effectiveMonthlyFee = getEffectiveMonthlyFee({
-            tier,
-            monthlyFee: school.monthlyFee,
-        });
+        const bill = calculateSchoolBill({ tier, monthlyFee: school.monthlyFee }, learnerCount);
+        const effectiveMonthlyFee = getEffectiveMonthlyFee({ tier, monthlyFee: school.monthlyFee }, learnerCount);
         const estimate = estimateNextInvoice({ tier, monthlyFee: school.monthlyFee }, learnerCount);
         const openBill = school.billings.find((b) => b.status === 'PAST_DUE') ?? null;
         const latestPaid = school.billings.find((b) => b.status === 'ACTIVE') ?? null;
@@ -72,24 +71,14 @@ export async function GET() {
             },
             pricing: {
                 effectiveMonthlyFee,
-                tierDefaultFee: plan.defaultMonthlyFee,
-                learnerLimit: plan.learnerLimit === Infinity ? null : plan.learnerLimit,
-                overagePerLearner: plan.overagePerLearner,
-                planLabel: plan.label,
-                planDescription: plan.description,
+                perLearner: bill.perLearner,
+                pricePerLearner: bill.pricePerLearner,
                 features: plan.features.map((f) => ({
                     key: f,
                     label: PLAN_FEATURE_LABELS[f],
                 })),
             },
-            usage: {
-                learnerCount,
-                usagePercent:
-                    plan.learnerLimit === Infinity
-                        ? 0
-                        : Math.min(100, (learnerCount / plan.learnerLimit) * 100),
-                atLimit: plan.learnerLimit !== Infinity && learnerCount >= plan.learnerLimit,
-            },
+            usage: { learnerCount },
             estimate: {
                 baseAmount: estimate.baseAmount,
                 extraLearners: estimate.extraLearners,
@@ -106,15 +95,6 @@ export async function GET() {
                 periodLabel: formatBillingPeriod(b.periodStart, b.periodEnd),
                 invoiceUrl: `/api/billing/${b.id}/invoice`,
             })),
-            upgradeTiers: (Object.keys(TIER_PLANS) as BillingTier[])
-                .filter((t) => t !== tier)
-                .map((t) => ({
-                    tier: t,
-                    label: TIER_PLANS[t].label,
-                    defaultMonthlyFee: TIER_PLANS[t].defaultMonthlyFee,
-                    learnerLimit: TIER_PLANS[t].learnerLimit === Infinity ? null : TIER_PLANS[t].learnerLimit,
-                    features: TIER_PLANS[t].features.map((f) => PLAN_FEATURE_LABELS[f]),
-                })),
         });
     } catch (error) {
         console.error('subscription GET', error);

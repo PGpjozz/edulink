@@ -24,6 +24,8 @@ import AddUserModal from '../../AddUserModal';
 import LearnerMultiSelect, { useSchoolLearners } from '../../_components/LearnerMultiSelect';
 import { useUrlQuickFilter } from '@/app/components/useUrlQuickFilter';
 import type { ClassOption, UserData } from '../../_components/types';
+import ExcelDownloadButton from '@/app/components/ExcelDownloadButton';
+
 
 function errorText(msg: string) {
     try {
@@ -178,7 +180,10 @@ export default function PrincipalUsersPage() {
                     <Typography variant="h6">School Users</Typography>
                     <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, link parents to their children, or deactivate an account.</Typography>
                 </Box>
-                <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsUserModalOpen(true)}>Add user</Button>
+                <Box display="flex" gap={1} alignItems="flex-start" flexWrap="wrap" justifyContent="flex-end">
+                    <ExcelDownloadButton query={{ type: 'people' }} label="Download everyone" />
+                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsUserModalOpen(true)}>Add user</Button>
+                </Box>
             </Box>
             <Box sx={{ height: 480, width: '100%' }}>
                 <DataGrid rows={users} columns={userColumns} loading={loading} disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No people yet. Use Import to add learners, parents and staff from a spreadsheet.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />

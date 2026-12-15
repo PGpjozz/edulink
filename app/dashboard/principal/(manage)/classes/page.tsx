@@ -9,6 +9,8 @@ import { useSession } from 'next-auth/react';
 import AddClassModal from '../../AddClassModal';
 import { canManageClasses } from '@/lib/permissions';
 import type { ClassData } from '../../_components/types';
+import ExcelDownloadButton from '@/app/components/ExcelDownloadButton';
+
 
 export default function PrincipalClassesPage() {
     const router = useRouter();
@@ -63,9 +65,12 @@ export default function PrincipalClassesPage() {
                     <Typography variant="h6">Classes</Typography>
                     <Typography variant="body2" color="text.secondary">Open a class to view and change its learners, subjects, and form teacher.</Typography>
                 </Box>
-                {mayManageClasses && (
-                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsClassModalOpen(true)}>Add class</Button>
-                )}
+                <Box display="flex" gap={1} alignItems="flex-start" flexWrap="wrap" justifyContent="flex-end">
+                    {mayManageClasses && <ExcelDownloadButton query={{ type: 'class-lists' }} label="Download class lists" disabled={!classes.length} />}
+                    {mayManageClasses && (
+                        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsClassModalOpen(true)}>Add class</Button>
+                    )}
+                </Box>
             </Box>
             <Box sx={{ height: 480, width: '100%' }}>
                 <DataGrid
