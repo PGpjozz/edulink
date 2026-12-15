@@ -31,6 +31,7 @@ import ContentPanel from '@/app/components/ui/ContentPanel';
 import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
 import EmptyState from '@/app/components/ui/EmptyState';
 
+import { formatDateTime } from '@/lib/format';
 interface Notification {
     id: string;
     title: string;
@@ -154,7 +155,7 @@ export default function ParentNotifications() {
                                         <Box>
                                             {!n.isRead && (
                                                 <Tooltip title="Mark as Read">
-                                                    <IconButton onClick={() => markAsRead(n.id)}>
+                                                    <IconButton onClick={() => markAsRead(n.id)} aria-label="Mark as read">
                                                         <CheckCircle color="primary" />
                                                     </IconButton>
                                                 </Tooltip>
@@ -197,7 +198,7 @@ export default function ParentNotifications() {
                                                 </Typography>
                                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                                     <AccessTime sx={{ fontSize: 12 }} />
-                                                    {new Date(n.createdAt).toLocaleString()}
+                                                    {formatDateTime(n.createdAt)}
                                                 </Typography>
                                             </Box>
                                         }

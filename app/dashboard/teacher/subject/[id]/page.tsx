@@ -34,6 +34,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 
+import { formatDate } from '@/lib/format';
 interface AssessmentData extends AssessmentFormValue {
     term: number;
     year: number;
@@ -138,7 +139,7 @@ export default function SubjectDetail() {
             field: 'date',
             headerName: 'Date',
             width: 110,
-            valueFormatter: (value) => new Date(value as string).toLocaleDateString(),
+            valueFormatter: (value) => formatDate(value as string),
         },
         { field: 'term', headerName: 'Term', width: 70 },
         { field: 'totalMarks', headerName: 'Out of', width: 80 },
@@ -175,19 +176,19 @@ export default function SubjectDetail() {
                         Mark
                     </Button>
                     <Tooltip title="Edit">
-                        <IconButton size="small" onClick={() => { setEditing(p.row); setIsModalOpen(true); }}>
+                        <IconButton size="small" aria-label="Edit assessment" onClick={() => { setEditing(p.row); setIsModalOpen(true); }}>
                             <EditIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>
                     <Tooltip title={p.row.released ? 'Hide marks from learners and parents' : 'Release marks to learners and parents'}>
                         <span>
-                            <IconButton size="small" disabled={busy} onClick={() => toggleRelease(p.row)}>
+                            <IconButton size="small" disabled={busy} aria-label={p.row.released ? 'Hide marks from learners' : 'Release marks to learners'} onClick={() => toggleRelease(p.row)}>
                                 {p.row.released ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
                             </IconButton>
                         </span>
                     </Tooltip>
                     <Tooltip title="Delete">
-                        <IconButton size="small" color="error" onClick={() => setDeleting(p.row)}>
+                        <IconButton size="small" color="error" aria-label="Delete assessment" onClick={() => setDeleting(p.row)}>
                             <DeleteIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>

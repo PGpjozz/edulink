@@ -15,7 +15,13 @@ import {
     Divider,
     IconButton,
     CircularProgress,
-    Alert
+    Alert,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogContentText,
+    DialogTitle,
+    TextField,
 } from '@mui/material';
 import {
     CheckCircle,
@@ -25,11 +31,18 @@ import {
     AssignmentInd
 } from '@mui/icons-material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
+import { useFeedback } from '@/app/components/ui/Feedback';
+import { formatDate } from '@/lib/format';
+import EmptyState from '@/app/components/ui/EmptyState';
 
 export default function AdmissionsManager() {
     const [applications, setApplications] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [actioning, setActioning] = useState<string | null>(null);
+    const [askId, setAskId] = useState<{ id: string; name: string } | null>(null);
+    const [idInput, setIdInput] = useState('');
+    const [subdomain, setSubdomain] = useState<string | null>(null);
+    const { toast, confirm } = useFeedback();
 
     const fetchApplications = async () => {
         setLoading(true);
@@ -46,20 +59,13 @@ export default function AdmissionsManager() {
 
     useEffect(() => {
         fetchApplications();
+        fetch('/api/school/branding')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => setSubdomain(d?.subdomain ?? null))
+            .catch(() => {});
     }, []);
 
-    const handleAction = async (id: string, status: string) => {
-        let idNumber: string | undefined;
-        if (status === 'APPROVED') {
-            const app = applications.find((a) => a.id === id);
-            idNumber = app?.idNumber ?? undefined;
-            if (!idNumber) {
-                const entered = window.prompt('Enter learner SA ID number (13 digits) to approve:');
-                if (!entered?.trim()) return;
-                idNumber = entered.trim();
-            }
-        }
-
+    const send = async (id: string, status: string, idNumber?: string) => {
         setActioning(id);
         try {
             const res = await fetch('/api/school/applications', {
@@ -68,22 +74,45 @@ export default function AdmissionsManager() {
                 body: JSON.stringify({ id, status, idNumber }),
             });
             if (!res.ok) {
-                const text = await res.text();
-                alert(text || 'Action failed');
+                toast((await res.text()) || 'That did not work. Please try again.', { severity: 'error' });
             } else {
+                toast(status === 'APPROVED' ? 'Application approved. The learner account was created.' : 'Application rejected.');
                 fetchApplications();
             }
-        } catch (err) {
-            console.error(err);
+        } catch {
+            toast('Could not reach the server. Check your connection and try again.', { severity: 'error' });
         } finally {
             setActioning(null);
         }
     };
 
+    const handleAction = async (id: string, status: string) => {
+        const app = applications.find((a) => a.id === id);
+        const name = app ? `${app.firstName} ${app.lastName}` : 'this learner';
+        if (status === 'REJECTED') {
+            const ok = await confirm({
+                title: `Reject ${name}?`,
+                message: 'The application is marked as rejected. This cannot be undone.',
+                confirmLabel: 'Reject',
+                danger: true,
+            });
+            if (ok) await send(id, status);
+            return;
+        }
+        if (!app?.idNumber) {
+            setIdInput('');
+            setAskId({ id, name });
+            return;
+        }
+        await send(id, status, app.idNumber);
+    };
+
+    const idValid = /^\d{13}$/.test(idInput.trim());
+
     const columns: GridColDef[] = [
-        { field: 'createdAt', headerName: 'Date Applied', width: 120, valueFormatter: (value) => new Date(value).toLocaleDateString() },
-        { field: 'firstName', headerName: 'First Name', width: 130 },
-        { field: 'lastName', headerName: 'Last Name', width: 130 },
+        { field: 'createdAt', headerName: 'Applied', width: 120, valueFormatter: (value) => formatDate(value) },
+        { field: 'firstName', headerName: 'First name', width: 130 },
+        { field: 'lastName', headerName: 'Surname', width: 130 },
         { field: 'email', headerName: 'Email', width: 200 },
         { field: 'grade', headerName: 'Grade', width: 100 },
         { field: 'idNumber', headerName: 'SA ID', width: 130 },
@@ -131,24 +160,27 @@ export default function AdmissionsManager() {
     return (
         <Container maxWidth="xl" sx={{ mt: 4 }}>
             <Box mb={4}>
-                <Typography variant="h4" fontWeight="bold">Admissions Pipeline</Typography>
-                <Typography color="text.secondary">Review and approve incoming student applications.</Typography>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    sx={{ mt: 1 }}
-                    href="/apply?school=westview"
-                    target="_blank"
-                >
-                    Open public application form
-                </Button>
+                <Typography variant="h4" fontWeight="bold">Admissions</Typography>
+                <Typography color="text.secondary">Review and approve applications from new learners.</Typography>
+                {subdomain && (
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        sx={{ mt: 1 }}
+                        href={`/apply?school=${encodeURIComponent(subdomain)}`}
+                        target="_blank"
+                        rel="noopener"
+                    >
+                        Open your public application form
+                    </Button>
+                )}
             </Box>
 
             <Grid container spacing={3} mb={4}>
                 <Grid size={{ xs: 12, md: 3 }}>
                     <Card>
                         <CardContent>
-                            <Typography variant="subtitle2" color="text.secondary">Total New Applications</Typography>
+                            <Typography variant="subtitle2" color="text.secondary">New applications</Typography>
                             <Typography variant="h4" fontWeight="bold">
                                 {applications.filter(a => a.status === 'PENDING').length}
                             </Typography>
@@ -158,7 +190,7 @@ export default function AdmissionsManager() {
                 <Grid size={{ xs: 12, md: 3 }}>
                     <Card>
                         <CardContent>
-                            <Typography variant="subtitle2" color="text.secondary">Review Rate</Typography>
+                            <Typography variant="subtitle2" color="text.secondary">Reviewed</Typography>
                             <Typography variant="h4" fontWeight="bold">
                                 {applications.length > 0
                                     ? Math.round((applications.filter(a => a.status !== 'PENDING').length / applications.length) * 100)
@@ -169,16 +201,57 @@ export default function AdmissionsManager() {
                 </Grid>
             </Grid>
 
-            <Paper sx={{ p: 2 }}>
-                <Box sx={{ height: 600, width: '100%' }}>
-                    <DataGrid
-                        rows={applications}
-                        columns={columns}
-                        loading={loading}
-                        disableRowSelectionOnClick
+            {!loading && applications.length === 0 ? (
+                <EmptyState
+                    title="No applications yet"
+                    description={subdomain ? 'Share your public application form with families. New applications appear here.' : 'New applications from your public form appear here.'}
+                />
+            ) : (
+                <Paper sx={{ p: 2 }}>
+                    <Box sx={{ height: 600, width: '100%' }}>
+                        <DataGrid
+                            rows={applications}
+                            columns={columns}
+                            loading={loading}
+                            disableRowSelectionOnClick
+                        />
+                    </Box>
+                </Paper>
+            )}
+
+            <Dialog open={!!askId} onClose={() => setAskId(null)} maxWidth="xs" fullWidth>
+                <DialogTitle>Approve {askId?.name}</DialogTitle>
+                <DialogContent>
+                    <DialogContentText mb={2}>
+                        The application has no ID number. Enter the learner&apos;s 13-digit SA ID number: they use it to sign in.
+                    </DialogContentText>
+                    <TextField
+                        autoFocus
+                        fullWidth
+                        label="SA ID number"
+                        value={idInput}
+                        onChange={(e) => setIdInput(e.target.value.replace(/\D/g, '').slice(0, 13))}
+                        inputProps={{ inputMode: 'numeric' }}
+                        error={idInput.length > 0 && !idValid}
+                        helperText={idInput.length > 0 && !idValid ? `${idInput.length} of 13 digits` : ' '}
                     />
-                </Box>
-            </Paper>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setAskId(null)}>Cancel</Button>
+                    <Button
+                        variant="contained"
+                        color="success"
+                        disabled={!idValid}
+                        onClick={() => {
+                            const target = askId;
+                            setAskId(null);
+                            if (target) send(target.id, 'APPROVED', idInput.trim());
+                        }}
+                    >
+                        Approve
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </Container>
     );
 }

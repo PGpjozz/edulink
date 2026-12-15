@@ -10,7 +10,7 @@ const ROUTES: Record<string, BreadcrumbItem[] | CrumbResolver> = {
     ],
     '/dashboard/teacher/behavior': [
         { label: 'My Classroom', href: '/dashboard/teacher' },
-        { label: 'Behavior' },
+        { label: 'Behaviour' },
     ],
     '/dashboard/teacher/class': (p) => [
         { label: 'My Classroom', href: '/dashboard/teacher' },

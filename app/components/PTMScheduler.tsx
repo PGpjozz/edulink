@@ -30,6 +30,7 @@ import {
     Block
 } from '@mui/icons-material';
 
+import { formatLongDay, formatTime } from '@/lib/format';
 interface PTMSchedulerProps {
     role: string;
 }
@@ -125,7 +126,7 @@ export default function PTMScheduler({ role }: PTMSchedulerProps) {
                                             {session.teacher.firstName} {session.teacher.lastName}
                                         </Typography>
                                         <Typography color="text.secondary">
-                                            {new Date(session.date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+                                            {formatLongDay(session.date)}
                                         </Typography>
                                     </Box>
                                     <Chip
@@ -140,8 +141,8 @@ export default function PTMScheduler({ role }: PTMSchedulerProps) {
                                 <Box display="flex" alignItems="center" gap={1} color="text.secondary" mb={2}>
                                     <Schedule fontSize="small" />
                                     <Typography variant="body2">
-                                        {new Date(session.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} -
-                                        {new Date(session.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        {formatTime(session.startTime)} -
+                                        {formatTime(session.endTime)}
                                     </Typography>
                                 </Box>
 
@@ -163,7 +164,7 @@ export default function PTMScheduler({ role }: PTMSchedulerProps) {
                                                 <ListItem key={booking.id} divider sx={{ px: 0 }}>
                                                     <ListItemText
                                                         primary={`${booking.parent.firstName} ${booking.parent.lastName}`}
-                                                        secondary={`${new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                                                        secondary={`${formatTime(booking.startTime)}`}
                                                     />
                                                 </ListItem>
                                             ))}
@@ -192,7 +193,7 @@ export default function PTMScheduler({ role }: PTMSchedulerProps) {
                                     size="small"
                                     sx={{ py: 1 }}
                                 >
-                                    {slot.start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    {formatTime(slot.start)}
                                 </Button>
                             </Grid>
                         ))}

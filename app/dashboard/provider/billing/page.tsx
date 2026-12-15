@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 
+import { formatDate, formatMoney } from '@/lib/format';
 type DunningRow = {
     billingId: string;
     schoolName: string;
@@ -103,7 +104,7 @@ export default function ProviderBillingPage() {
             field: 'createdAt',
             headerName: 'Date',
             width: 120,
-            valueFormatter: (v) => new Date(v).toLocaleDateString(),
+            valueFormatter: (v) => formatDate(v),
         },
         {
             field: 'school',
@@ -115,7 +116,7 @@ export default function ProviderBillingPage() {
             field: 'totalAmount',
             headerName: 'Amount',
             width: 120,
-            valueFormatter: (v) => `R ${Number(v).toFixed(2)}`,
+            valueFormatter: (v) => formatMoney(v),
         },
         { field: 'extraLearners', headerName: 'Overage', width: 90 },
         {
@@ -138,7 +139,7 @@ export default function ProviderBillingPage() {
             field: 'totalAmount',
             headerName: 'Amount',
             width: 120,
-            valueFormatter: (v) => `R ${Number(v).toFixed(2)}`,
+            valueFormatter: (v) => formatMoney(v),
         },
         { field: 'daysOverdue', headerName: 'Days overdue', width: 120 },
         { field: 'contactEmail', headerName: 'Contact', flex: 1 },
@@ -181,7 +182,7 @@ export default function ProviderBillingPage() {
                             Overdue amount
                         </Typography>
                         <Typography variant="h5" fontWeight={800}>
-                            R {(dunning?.totalAmount ?? 0).toLocaleString()}
+                            {formatMoney(dunning?.totalAmount ?? 0, { whole: true })}
                         </Typography>
                     </Paper>
                 </Grid>

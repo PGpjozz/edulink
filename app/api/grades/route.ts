@@ -1,14 +1,27 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
-import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
+import { canAccessSubject } from '@/lib/staff-context';
+import type { AuthContext } from '@/lib/api-auth';
+import { subjectLearnersForYear } from '@/lib/cohort';
+import { loadTermCalendar } from '@/lib/terms-server';
 import { canManageSchool } from '@/lib/permissions';
-import { checkScore } from '@/lib/grading';
+import { assessmentTerm, checkScore } from '@/lib/grading';
 import { notifyMarksAvailable } from '@/lib/marks-notify';
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 type IncomingGrade = { learnerId?: unknown; score?: unknown; comments?: unknown };
+
+/** Learners who took the assessment's subject in the assessment's year. */
+async function learnersForAssessment(
+    auth: AuthContext,
+    a: { subjectId: string; date: Date; term: number | null; year: number | null }
+): Promise<string[]> {
+    const calendar = await loadTermCalendar(auth.schoolId as string);
+    const { year } = assessmentTerm(a, calendar);
+    return (await subjectLearnersForYear(auth, a.subjectId, year)).map((l) => l.id);
+}
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ roles: ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER', 'LEARNER', 'PARENT'], requireSchoolId: true });
@@ -24,7 +37,7 @@ export async function GET(req: Request) {
     try {
         const assessment = await prisma.assessment.findFirst({
             where: { id: assessmentId, subject: { schoolId: auth.schoolId as string } },
-            select: { id: true, subjectId: true, released: true }
+            select: { id: true, subjectId: true, released: true, date: true, term: true, year: true }
         });
 
         if (!assessment) {
@@ -56,7 +69,7 @@ export async function GET(req: Request) {
             learnerFilter = parentProfile.learnerIds;
         } else if (auth.role === 'TEACHER') {
             // A subject teacher sees marks for their own learners only.
-            learnerFilter = (await getLearnersForSubject(auth, assessment.subjectId)).map((l) => l.id);
+            learnerFilter = await learnersForAssessment(auth, assessment);
         }
 
         const grades = await prisma.grade.findMany({
@@ -102,7 +115,7 @@ export async function POST(req: Request) {
 
         const assessment = await prisma.assessment.findFirst({
             where: { id: assessmentId, subject: { schoolId: auth.schoolId as string } },
-            select: { id: true, subjectId: true, totalMarks: true, released: true }
+            select: { id: true, subjectId: true, totalMarks: true, released: true, date: true, term: true, year: true }
         });
 
         if (!assessment) {
@@ -114,7 +127,7 @@ export async function POST(req: Request) {
         }
 
         // Only learners who take this subject (and, for a subject teacher, are in their classes).
-        const allowed = new Set((await getLearnersForSubject(auth, assessment.subjectId)).map((l) => l.id));
+        const allowed = new Set(await learnersForAssessment(auth, assessment));
 
         const problems: { learnerId: string; error: string }[] = [];
         const toSave: { learnerId: string; score: number; comments: string | null }[] = [];

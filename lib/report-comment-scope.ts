@@ -1,7 +1,8 @@
 import { prisma } from './prisma';
 import type { AuthContext } from './api-auth';
 import { canManageSchool } from './permissions';
-import { canAccessSubject, getLearnersForSubject, getStaffContext } from './staff-context';
+import { canAccessSubject, getStaffContext } from './staff-context';
+import { classLearnersForYear, subjectLearnersForYear } from './cohort';
 import { subjectIdsForLearnerClass } from './learner-subjects';
 import { GENERAL_KEY } from './report-comments';
 
@@ -17,11 +18,12 @@ export type CommentScope = {
 /**
  * Who a teacher writes report comments for: the learners of a subject they
  * teach, or (class teachers and management) the learners of a class.
- * Returns null when not allowed.
+ * The learner list is the one for the given year (after year end, the
+ * recorded class lists). Returns null when not allowed.
  */
 export async function resolveCommentScope(
     auth: AuthContext,
-    params: { subjectId?: string | null; classId?: string | null }
+    params: { subjectId?: string | null; classId?: string | null; year: number }
 ): Promise<CommentScope | null> {
     const schoolId = auth.schoolId as string;
 
@@ -31,7 +33,7 @@ export async function resolveCommentScope(
             select: { id: true, name: true, grade: true },
         });
         if (!subject || !(await canAccessSubject(auth, subject.id))) return null;
-        const learners = await getLearnersForSubject(auth, subject.id);
+        const learners = await subjectLearnersForYear(auth, subject.id, params.year);
         return {
             kind: 'subject',
             subjectKey: subject.id,
@@ -42,7 +44,7 @@ export async function resolveCommentScope(
                 id: l.id,
                 firstName: l.user.firstName,
                 lastName: l.user.lastName,
-                className: (l as { class?: { name: string } | null }).class?.name ?? null,
+                className: l.className,
             })),
         };
     }
@@ -55,10 +57,6 @@ export async function resolveCommentScope(
                 name: true,
                 grade: true,
                 teacherProfileId: true,
-                learners: {
-                    select: { id: true, user: { select: { firstName: true, lastName: true } } },
-                    orderBy: { user: { lastName: 'asc' } },
-                },
             },
         });
         if (!klass) return null;
@@ -72,7 +70,7 @@ export async function resolveCommentScope(
             title: `Class ${klass.name} — class teacher's comment`,
             subjectName: null,
             subjectIds: await subjectIdsForLearnerClass(schoolId, { id: klass.id, grade: klass.grade }),
-            learners: klass.learners.map((l) => ({
+            learners: (await classLearnersForYear(schoolId, klass.id, params.year)).map((l) => ({
                 id: l.id,
                 firstName: l.user.firstName,
                 lastName: l.user.lastName,

@@ -80,7 +80,7 @@ export default function PrincipalAnalytics() {
                     <Typography variant="h4" fontWeight="bold">School Command Center</Typography>
                     <Typography color="text.secondary">Real-time intelligence across all departments.</Typography>
                 </Box>
-                <IconButton onClick={fetchData} color="primary" sx={{ bgcolor: 'action.hover' }}>
+                <IconButton onClick={fetchData} color="primary" sx={{ bgcolor: 'action.hover' }} aria-label="Refresh">
                     <Refresh />
                 </IconButton>
             </Box>
@@ -161,7 +161,7 @@ export default function PrincipalAnalytics() {
                 {/* Behavioral Distribution */}
                 <Grid size={{ xs: 12, md: 4 }}>
                     <Paper sx={{ p: 3, borderRadius: 4, height: '100%', boxShadow: 4 }}>
-                        <Typography variant="h6" fontWeight="bold" mb={3}>Behavioral Points</Typography>
+                        <Typography variant="h6" fontWeight="bold" mb={3}>Behaviour points</Typography>
                         <Box height={300} display="flex" justifyContent="center">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>

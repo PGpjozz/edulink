@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 
+import { formatDateTime } from '@/lib/format';
 export default function ProviderAuditPage() {
     const [logs, setLogs] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
@@ -47,7 +48,7 @@ export default function ProviderAuditPage() {
             field: 'createdAt',
             headerName: 'Time',
             width: 170,
-            valueFormatter: (v) => new Date(v).toLocaleString(),
+            valueFormatter: (v) => formatDateTime(v),
         },
         {
             field: 'user',

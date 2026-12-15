@@ -338,7 +338,7 @@ export default function QuizManager() {
                                                         }}
                                                     />
                                                     {q.options.length > 2 && (
-                                                        <IconButton size="small" color="error" onClick={() => {
+                                                        <IconButton size="small" color="error" aria-label="Remove option" onClick={() => {
                                                             const updated = [...newQuiz.questions];
                                                             updated[qIdx].options.splice(oIdx, 1);
                                                             setNewQuiz({ ...newQuiz, questions: updated });

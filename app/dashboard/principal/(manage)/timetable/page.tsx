@@ -21,6 +21,7 @@ import {
     ToggleButtonGroup,
     Typography,
 } from '@mui/material';
+import { useFeedback } from '@/app/components/ui/Feedback';
 import {
     AutoFixHigh,
     Clear,
@@ -37,9 +38,11 @@ import BellSchedule from './BellSchedule';
 import LessonsPerWeek from './LessonsPerWeek';
 import { cloneGrids, errorText, type ClassGrid, type TimetableConfig, type TimetableData, type Unplaced } from './shared';
 
+import HelpPanel from '@/app/components/ui/HelpPanel';
 type Section = 'timetable' | 'lessons' | 'bells';
 
 export default function TimetablePage() {
+    const { confirm } = useFeedback();
     const searchParams = useSearchParams();
     const [section, setSection] = useState<Section>('timetable');
     const [data, setData] = useState<TimetableData | null>(null);
@@ -134,7 +137,12 @@ export default function TimetablePage() {
         if (!data) return;
         const ids = scope === 'class' && classId ? [classId] : data.classes.map((c) => c.id);
         const what = scope === 'class' ? classNames[classId!] : 'every class';
-        if (!window.confirm(`Build a new timetable for ${what}? Locked lessons stay where they are; everything else is replaced. Nothing is saved until you click Save.`)) return;
+        const ok = await confirm({
+            title: `Build a new timetable for ${what}?`,
+            message: 'Locked lessons stay where they are; everything else is replaced. Nothing is saved until you click Save.',
+            confirmLabel: 'Build timetable',
+        });
+        if (!ok) return;
         setBusy('generate');
         setError('');
         try {
@@ -182,7 +190,16 @@ export default function TimetablePage() {
     };
 
     const saveSettings = async (body: { config?: TimetableConfig; periodsPerWeek?: Record<string, number | null> }) => {
-        if (dirty && body.config && !window.confirm('You have unsaved timetable changes. Saving the bell schedule reloads the timetable and drops them. Continue?')) {
+        if (
+            dirty &&
+            body.config &&
+            !(await confirm({
+                title: 'Drop unsaved timetable changes?',
+                message: 'Saving the bell schedule reloads the timetable, so your unsaved lesson changes are lost.',
+                confirmLabel: 'Save bell schedule',
+                danger: true,
+            }))
+        ) {
             throw new Error('Cancelled');
         }
         const res = await fetch('/api/timetable', {
@@ -242,6 +259,15 @@ export default function TimetablePage() {
 
     return (
         <Box>
+            <HelpPanel id="timetable">
+                <ol>
+                    <li>Bell schedule: set your school days, periods and breaks.</li>
+                    <li>Lessons per week: say how many lessons each class has of each subject.</li>
+                    <li>Timetable: click Generate. Lock lessons you want to keep, then generate again to fill the rest.</li>
+                    <li>Click a lesson to change it or swap it with another. Clashes show in red. Click Save when it looks right.</li>
+                </ol>
+                Teachers, learners and parents see the saved timetable straight away.
+            </HelpPanel>
             <ToggleButtonGroup exclusive size="small" value={section} onChange={(_e, v: Section | null) => v && setSection(v)} sx={{ mb: 3 }}>
                 <ToggleButton value="timetable">Timetable</ToggleButton>
                 <ToggleButton value="lessons">Lessons per week</ToggleButton>

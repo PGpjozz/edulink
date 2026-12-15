@@ -22,6 +22,7 @@ import { Add as AddIcon } from '@mui/icons-material';
 import { DataGrid, GridColDef, GridToolbar } from '@mui/x-data-grid';
 import AddUserModal from '../../AddUserModal';
 import LearnerMultiSelect, { useSchoolLearners } from '../../_components/LearnerMultiSelect';
+import { useUrlQuickFilter } from '@/app/components/useUrlQuickFilter';
 import type { ClassOption, UserData } from '../../_components/types';
 
 function errorText(msg: string) {
@@ -35,6 +36,7 @@ function errorText(msg: string) {
 }
 
 export default function PrincipalUsersPage() {
+    const quickFilter = useUrlQuickFilter();
     const [users, setUsers] = useState<UserData[]>([]);
     const [classes, setClasses] = useState<ClassOption[]>([]);
     const [loading, setLoading] = useState(false);
@@ -179,7 +181,7 @@ export default function PrincipalUsersPage() {
                 <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsUserModalOpen(true)}>Add user</Button>
             </Box>
             <Box sx={{ height: 480, width: '100%' }}>
-                <DataGrid rows={users} columns={userColumns} loading={loading} disableRowSelectionOnClick slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
+                <DataGrid rows={users} columns={userColumns} loading={loading} disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No people yet. Use Import to add learners, parents and staff from a spreadsheet.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
             </Box>
             <Dialog open={!!linking} onClose={() => setLinking(null)} maxWidth="sm" fullWidth>
                 <DialogTitle>Children of {linking?.firstName} {linking?.lastName}</DialogTitle>

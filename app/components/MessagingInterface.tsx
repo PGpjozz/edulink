@@ -224,7 +224,7 @@ export default function MessagingInterface() {
                     <Typography variant="h6" fontWeight="bold" sx={{ display: { xs: 'none', sm: 'block' } }}>
                         Chats{totalUnread > 0 ? ` (${totalUnread})` : ''}
                     </Typography>
-                    <IconButton color="primary" onClick={() => setOpenDialog(true)} disabled={recipients.length === 0}>
+                    <IconButton color="primary" onClick={() => setOpenDialog(true)} disabled={recipients.length === 0} aria-label="New message">
                         <Add />
                     </IconButton>
                 </Box>
@@ -354,6 +354,7 @@ export default function MessagingInterface() {
                                     }}
                                 />
                                 <IconButton
+                                    aria-label="Send"
                                     color="primary"
                                     disabled={!newMessage.trim() || sending}
                                     onClick={handleSendMessage}

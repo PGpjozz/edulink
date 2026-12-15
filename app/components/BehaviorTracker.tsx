@@ -24,6 +24,7 @@ import {
     SentimentVeryDissatisfied
 } from '@mui/icons-material';
 
+import { formatDate } from '@/lib/format';
 interface BehaviorTrackerProps {
     learnerId?: string;
 }
@@ -53,7 +54,7 @@ export default function BehaviorTracker({ learnerId }: BehaviorTrackerProps) {
         <Box>
             <Grid container spacing={2} mb={3}>
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <Card sx={{ bgcolor: 'success.light', color: 'white' }}>
+                    <Card sx={{ bgcolor: 'success.dark', color: 'common.white' }}>
                         <CardContent sx={{ textAlign: 'center' }}>
                             <Typography variant="subtitle2">Total Merits</Typography>
                             <Typography variant="h4" fontWeight="bold">+{totalMerits}</Typography>
@@ -61,7 +62,7 @@ export default function BehaviorTracker({ learnerId }: BehaviorTrackerProps) {
                     </Card>
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <Card sx={{ bgcolor: 'error.light', color: 'white' }}>
+                    <Card sx={{ bgcolor: 'error.dark', color: 'common.white' }}>
                         <CardContent sx={{ textAlign: 'center' }}>
                             <Typography variant="subtitle2">Total Demerits</Typography>
                             <Typography variant="h4" fontWeight="bold">-{totalDemerits}</Typography>
@@ -69,7 +70,7 @@ export default function BehaviorTracker({ learnerId }: BehaviorTrackerProps) {
                     </Card>
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <Card sx={{ bgcolor: netPoints >= 0 ? 'primary.main' : 'warning.main', color: 'white' }}>
+                    <Card sx={{ bgcolor: netPoints >= 0 ? 'primary.main' : 'warning.dark', color: netPoints >= 0 ? 'primary.contrastText' : 'common.white' }}>
                         <CardContent sx={{ textAlign: 'center' }}>
                             <Typography variant="subtitle2">Net Behavior Standing</Typography>
                             <Typography variant="h4" fontWeight="bold">{netPoints}</Typography>
@@ -89,7 +90,7 @@ export default function BehaviorTracker({ learnerId }: BehaviorTrackerProps) {
                             </ListItemIcon>
                             <ListItemText
                                 primary={record.reason}
-                                secondary={`By ${record.teacher.firstName} ${record.teacher.lastName} • ${record.category} • ${new Date(record.createdAt).toLocaleDateString()}`}
+                                secondary={`By ${record.teacher.firstName} ${record.teacher.lastName} • ${record.category} • ${formatDate(record.createdAt)}`}
                             />
                             <Chip
                                 label={`${record.type === 'MERIT' ? '+' : '-'}${Math.abs(record.points)}`}

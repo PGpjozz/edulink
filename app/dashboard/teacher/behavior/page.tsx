@@ -31,6 +31,7 @@ import ContentPanel from '@/app/components/ui/ContentPanel';
 import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
 import EmptyState from '@/app/components/ui/EmptyState';
 
+import { formatDate } from '@/lib/format';
 export default function BehaviorLedger() {
     type BehaviorRecord = {
         id: string;
@@ -123,11 +124,11 @@ export default function BehaviorLedger() {
         <PageTransition>
             <Container maxWidth="xl">
                 <PageHeader
-                    title="Behavior ledger"
-                    subtitle="Track and reward student conduct with merit and demerit points."
+                    title="Behaviour"
+                    subtitle="Record merits and demerits for your learners."
                     breadcrumbs={[
                         { label: 'My Classroom', href: '/dashboard/teacher' },
-                        { label: 'Behavior' },
+                        { label: 'Behaviour' },
                     ]}
                     actions={
                         <>
@@ -184,7 +185,7 @@ export default function BehaviorLedger() {
                                 <TableBody>
                                     {records.map((record) => (
                                         <TableRow key={record.id} hover>
-                                            <TableCell>{new Date(record.createdAt).toLocaleDateString()}</TableCell>
+                                            <TableCell>{formatDate(record.createdAt)}</TableCell>
                                             <TableCell>
                                                 {record.learner?.user?.firstName} {record.learner?.user?.lastName}
                                             </TableCell>

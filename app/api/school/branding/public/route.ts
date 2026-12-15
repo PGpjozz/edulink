@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 
     try {
         const school = await prisma.school.findFirst({
-            where: { subdomain },
+            where: { subdomain, isActive: true },
             select: { name: true, logoUrl: true, primaryColor: true },
         });
 

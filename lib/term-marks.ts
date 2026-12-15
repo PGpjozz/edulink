@@ -2,7 +2,10 @@ import { prisma } from './prisma';
 import { assessmentTerm, toPercent, weightedAverage } from './grading';
 import { termRange, type TermCalendar } from './terms';
 
-/** marks.get(learnerId)?.get(subjectId)?.get(term) = weighted % (whole number) */
+/**
+ * marks.get(learnerId)?.get(subjectId)?.get(term) = weighted % (whole number).
+ * Term 0 holds the year mark: every assessment of the year, weighted together.
+ */
 export type TermMarks = Map<string, Map<string, Map<number, number>>>;
 
 /**
@@ -48,9 +51,12 @@ export async function loadTermMarks(opts: {
             items.set(g.learnerId, bySubject);
             const byTerm = bySubject.get(a.subjectId) ?? new Map();
             bySubject.set(a.subjectId, byTerm);
-            const list = byTerm.get(t.term) ?? [];
-            byTerm.set(t.term, list);
-            list.push({ percent: toPercent(g.score, a.totalMarks), weight: a.weight });
+            const item = { percent: toPercent(g.score, a.totalMarks), weight: a.weight };
+            for (const key of [t.term, 0]) {
+                const list = byTerm.get(key) ?? [];
+                byTerm.set(key, list);
+                list.push(item);
+            }
         }
     }
 

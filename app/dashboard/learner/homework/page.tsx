@@ -12,6 +12,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import EmptyState from '@/app/components/ui/EmptyState';
 
+import { formatDate } from '@/lib/format';
 type HomeworkItem = {
     id: string;
     title: string;
@@ -83,7 +84,7 @@ export default function LearnerHomeworkPage() {
                                             Open attachment
                                         </Button>
                                     )}
-                                    <Chip size="small" label={`Due ${new Date(h.dueDate).toLocaleDateString()}`} />
+                                    <Chip size="small" label={`Due ${formatDate(h.dueDate)}`} />
                                     {submitted && <Chip size="small" color="success" label="Submitted" />}
                                     <Button size="small" variant={submitted ? 'outlined' : 'contained'} onClick={() => openSubmit(h)}>
                                         {submitted ? 'Update submission' : 'Submit'}

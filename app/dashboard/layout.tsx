@@ -3,7 +3,7 @@ import { ReactNode, Suspense, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Box, AppBar, Toolbar, IconButton, Typography, useMediaQuery, useTheme } from '@mui/material';
-import { Menu as MenuIcon, Brightness4, Brightness7 } from '@mui/icons-material';
+import { Menu as MenuIcon, Brightness4, Brightness7, Search } from '@mui/icons-material';
 import { useThemeContext } from '@/app/theme/ThemeContext';
 import Sidebar from '@/app/components/Sidebar';
 import DashboardPathGuard from '@/app/components/DashboardPathGuard';
@@ -13,6 +13,8 @@ import TeacherMobileNav from '@/app/components/TeacherMobileNav';
 import PrivacyConsentGate from '@/app/components/PrivacyConsentGate';
 import ImpersonationBanner from '@/app/components/ImpersonationBanner';
 import NotificationDropdown from '@/app/components/NotificationDropdown';
+import QuickSearch, { openQuickSearch } from '@/app/components/QuickSearch';
+import LearnerMobileNav from '@/app/components/LearnerMobileNav';
 import { getPageTitle } from '@/lib/page-titles';
 import { BRAND_DEFAULTS } from '@/lib/branding';
 
@@ -25,6 +27,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     const pageTitle = getPageTitle(pathname);
     const { data: session } = useSession();
     const isParent = session?.user?.role === 'PARENT';
+    const isLearner = session?.user?.role === 'LEARNER';
     const hasTeacherProfile = session?.user?.hasTeacherProfile;
     const activeRole = session?.user?.activeRole ?? session?.user?.role;
     const showParentChrome = isParent && pathname.startsWith('/dashboard/parent');
@@ -61,7 +64,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 <Toolbar>
                     <IconButton
                         color="inherit"
-                        aria-label="open drawer"
+                        aria-label="Open menu"
                         edge="start"
                         onClick={() => setMobileOpen(!mobileOpen)}
                         sx={{ mr: 1 }}
@@ -76,8 +79,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                             {pageTitle}
                         </Typography>
                     </Box>
+                    <IconButton onClick={openQuickSearch} color="inherit" size="small" aria-label="Search">
+                        <Search />
+                    </IconButton>
                     <NotificationDropdown />
-                    <IconButton onClick={() => toggleTheme()} color="inherit" size="small">
+                    <IconButton onClick={() => toggleTheme()} color="inherit" size="small" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
                         {isDark ? <Brightness7 sx={{ color: 'warning.main' }} /> : <Brightness4 />}
                     </IconButton>
                 </Toolbar>
@@ -92,7 +98,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                     flexGrow: 1,
                     p: { xs: 2, sm: 3 },
                     mt: { xs: 7, md: 0 },
-                    mb: isParent && isMobile ? 8 : showTeacherMobilePad && isMobile ? 8 : 0,
+                    mb: (isParent || isLearner || showTeacherMobilePad) && isMobile ? 8 : 0,
                     width: { md: `calc(100% - 280px)` },
                     minWidth: 0,
                 }}
@@ -103,7 +109,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 {!isMobile && (
                     <Box display="flex" justifyContent="flex-end" alignItems="center" gap={1} mb={2}>
                         <NotificationDropdown />
-                        <IconButton onClick={() => toggleTheme()} size="small" aria-label="Toggle theme">
+                        <IconButton onClick={() => toggleTheme()} size="small" aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}>
                             {isDark ? <Brightness7 sx={{ color: 'warning.main' }} /> : <Brightness4 />}
                         </IconButton>
                     </Box>
@@ -117,6 +123,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             </Box>
             {isParent && <ParentMobileNav />}
             {showTeacherMobilePad && <TeacherMobileNav />}
+            {isLearner && <LearnerMobileNav />}
+            <QuickSearch />
         </Box>
     );
 }

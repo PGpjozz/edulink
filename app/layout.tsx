@@ -28,6 +28,7 @@ export const viewport: Viewport = {
 import AuthProvider from './AuthProvider';
 import PWARegistration from './components/PWARegistration';
 import InstallPWA from './components/InstallPWA';
+import { FeedbackProvider } from './components/ui/Feedback';
 
 export default function RootLayout({
   children,
@@ -35,13 +36,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en-ZA">
       <body>
         <PWARegistration />
         <InstallPWA />
         <AuthProvider>
           <ThemeRegistry>
-            {children}
+            <FeedbackProvider>{children}</FeedbackProvider>
           </ThemeRegistry>
         </AuthProvider>
       </body>

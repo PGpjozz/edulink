@@ -6,6 +6,7 @@ import {
     InputLabel, Select, MenuItem, Alert, Stack, Chip,
 } from '@mui/material';
 
+import { formatDate } from '@/lib/format';
 const ROLES = ['PRINCIPAL', 'SCHOOL_ADMIN', 'HOD', 'TEACHER', 'PARENT'];
 
 export default function InvitesPage() {
@@ -102,7 +103,7 @@ export default function InvitesPage() {
                                 <Chip size="small" label={p.role} sx={{ mt: 0.5 }} />
                             </Box>
                             <Typography variant="caption" color="text.secondary">
-                                Expires {new Date(p.expiresAt).toLocaleDateString()}
+                                Expires {formatDate(p.expiresAt)}
                             </Typography>
                         </Box>
                     </Paper>

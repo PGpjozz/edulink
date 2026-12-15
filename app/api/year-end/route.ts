@@ -2,14 +2,21 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
+import { gradeNum as gradeNumber, yearRisk, type YearRisk } from '@/lib/year-end';
+import { subjectIdsForLearnerClass } from '@/lib/learner-subjects';
+import { loadTermMarks } from '@/lib/term-marks';
+import { loadTermCalendar } from '@/lib/terms-server';
 
-function gradeNumber(g: string): number {
-    const n = parseInt(g.replace(/\D/g, ''), 10);
-    if (/^r$/i.test(g.trim())) return 0;
-    return Number.isFinite(n) ? n : NaN;
-}
+export const maxDuration = 60;
 
-/** GET ?year= : classes with learners, and which learners were already moved for that year. */
+/** Moves per POST: the page sends larger schools in several requests. */
+const MAX_MOVES = 200;
+
+/**
+ * GET ?year= : classes with learners, which learners were already moved for
+ * that year, and each learner's year marks (all captured marks, released or not)
+ * with a risk guide.
+ */
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -38,7 +45,22 @@ export async function GET(req: Request) {
         }),
     ]);
 
-    return NextResponse.json({ year, classes, done: history });
+    const calendar = await loadTermCalendar(schoolId);
+    const results: Record<string, YearRisk> = {};
+    for (const k of classes) {
+        if (k.learners.length === 0) continue;
+        const subjectIds = await subjectIdsForLearnerClass(schoolId, { id: k.id, grade: k.grade });
+        const [marks, subjects] = await Promise.all([
+            loadTermMarks({ schoolId, learnerIds: k.learners.map((l) => l.id), subjectIds, year, calendar }),
+            prisma.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, name: true } }),
+        ]);
+        for (const l of k.learners) {
+            const mine = marks.get(l.id);
+            results[l.id] = yearRisk(subjects.map((s) => ({ name: s.name, mark: mine?.get(s.id)?.get(0) ?? null })));
+        }
+    }
+
+    return NextResponse.json({ year, classes, done: history, results });
 }
 
 /**
@@ -57,7 +79,7 @@ export async function POST(req: Request) {
     if (body instanceof NextResponse) return body;
     const year = Number(body.year);
     if (!Number.isInteger(year) || year < 2000 || year > 2200) return new NextResponse('Invalid year', { status: 400 });
-    if (!Array.isArray(body.moves) || body.moves.length === 0 || body.moves.length > 3000) {
+    if (!Array.isArray(body.moves) || body.moves.length === 0 || body.moves.length > MAX_MOVES) {
         return new NextResponse('Nothing to move', { status: 400 });
     }
 

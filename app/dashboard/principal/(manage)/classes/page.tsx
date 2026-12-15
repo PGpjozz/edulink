@@ -60,7 +60,7 @@ export default function PrincipalClassesPage() {
         <Box>
             <Box display="flex" justifyContent="space-between" mb={2}>
                 <Box>
-                    <Typography variant="h6">Active Classes</Typography>
+                    <Typography variant="h6">Classes</Typography>
                     <Typography variant="body2" color="text.secondary">Open a class to view and change its learners, subjects, and form teacher.</Typography>
                 </Box>
                 {mayManageClasses && (
@@ -74,6 +74,8 @@ export default function PrincipalClassesPage() {
                     loading={loading}
                     disableRowSelectionOnClick
                     onRowClick={(params) => openClass(String(params.id))}
+                    localeText={{ noRowsLabel: mayManageClasses ? 'No classes yet. Click "Add class" to create your first one (for example 8A).' : 'No classes yet.' }}
+                    sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
                     slots={{ toolbar: GridToolbar }}
                     slotProps={{ toolbar: { showQuickFilter: true } }}
                 />

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
 
+import { formatDate } from '@/lib/format';
 type HomeworkItem = {
     id: string;
     title: string;
@@ -89,7 +90,7 @@ export default function TeacherTodayPanel() {
                                     key={h.id}
                                     size="small"
                                     color="warning"
-                                    label={`${h.title} · ${new Date(h.dueDate).toLocaleDateString()}`}
+                                    label={`${h.title} · ${formatDate(h.dueDate)}`}
                                 />
                             ))}
                         </Stack>

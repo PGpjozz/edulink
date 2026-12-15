@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { loadTermCalendar } from '@/lib/terms-server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
-import { canAccessSubject, getLearnersForSubject } from '@/lib/staff-context';
+import { canAccessSubject } from '@/lib/staff-context';
+import { subjectLearnersForYear } from '@/lib/cohort';
+import { termForDate } from '@/lib/terms';
 import { assessmentTerm } from '@/lib/grading';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -27,8 +29,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
             orderBy: { date: 'asc' }
         });
 
-        const learners = await getLearnersForSubject(auth, subjectId);
         const calendar = await loadTermCalendar(auth.schoolId as string);
+        // The learners who took the subject that year: after year end this is the
+        // recorded class list, not next year's classes.
+        const askedYear = Number(new URL(req.url).searchParams.get('year'));
+        const year = Number.isInteger(askedYear) && askedYear > 2000 ? askedYear : termForDate(new Date(), calendar).year;
+        const learners = (await subjectLearnersForYear(auth, subjectId, year)).map((l) => ({
+            id: l.id,
+            classId: l.classId,
+            class: l.classId ? { id: l.classId, name: l.className ?? '' } : null,
+            user: l.user,
+        }));
         const learnerIds = learners.map((l) => l.id);
 
         const grades = await prisma.grade.findMany({

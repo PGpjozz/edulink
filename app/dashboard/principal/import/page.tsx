@@ -22,11 +22,13 @@ import {
     ToggleButtonGroup,
     Typography,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { CloudUpload, Download, PlaylistAddCheck } from '@mui/icons-material';
 import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import { parseCsvObjects, toCsv } from '@/lib/csv';
 
+import HelpPanel from '@/app/components/ui/HelpPanel';
 type Kind = 'learners' | 'staff';
 type RowResult = { row: number; ok: boolean; errors: string[]; notes: string[] };
 type Created = { row: number; role: string; name: string; signIn: string; password: string | null; note?: string };
@@ -175,6 +177,16 @@ export default function ImportPage() {
                     subtitle="Add many learners (with their parents) or staff at once."
                 />
 
+                <HelpPanel id="import">
+                    <ol>
+                        <li>Download the template for learners or staff and fill it in (Excel or Google Sheets), then save it as CSV.</li>
+                        <li>Upload it. Every row is checked first: nothing is saved until you confirm.</li>
+                        <li>Fix rows shown in red in your spreadsheet and upload again, or import only the good rows.</li>
+                        <li>Download the list of new sign-in details and share them privately with each person.</li>
+                    </ol>
+                    Tip: format the ID number column as Text in Excel, or long ID numbers turn into 8.01E+12.
+                </HelpPanel>
+
                 <Stepper activeStep={step} sx={{ mb: 3 }}>
                     <Step><StepLabel>Upload the file</StepLabel></Step>
                     <Step><StepLabel>Check the rows</StepLabel></Step>
@@ -258,7 +270,7 @@ export default function ImportPage() {
                                     {check.results.map((r, i) => {
                                         const d = rows[i] ?? {};
                                         return (
-                                            <TableRow key={r.row} sx={{ bgcolor: r.ok ? undefined : 'error.50' }}>
+                                            <TableRow key={r.row} sx={{ bgcolor: r.ok ? undefined : (t) => alpha(t.palette.error.main, 0.08) }}>
                                                 <TableCell>{r.row}</TableCell>
                                                 <TableCell>{d.first_name} {d.last_name}</TableCell>
                                                 <TableCell>

@@ -29,6 +29,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import { toPercent, weightedAverage } from '@/lib/grading';
 import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
+import { normaliseMark, useMarkGrid, useUnsavedWarning } from '@/app/components/useMarkGrid';
 
 type Assessment = {
     id: string;
@@ -82,7 +83,7 @@ export default function MasterGradebook() {
     const fetchData = useCallback(async (quiet = false) => {
         if (!quiet) setLoading(true);
         try {
-            const res = await fetch(`/api/subjects/${subjectId}/grades`);
+            const res = await fetch(`/api/subjects/${subjectId}/grades?year=${year}`);
             if (!res.ok) throw new Error(await res.text());
             const json: GradebookData = await res.json();
             setData(json);
@@ -98,7 +99,7 @@ export default function MasterGradebook() {
         } finally {
             setLoading(false);
         }
-    }, [subjectId]);
+    }, [subjectId, year]);
 
     useEffect(() => {
         if (subjectId) fetchData();
@@ -117,6 +118,35 @@ export default function MasterGradebook() {
             (data?.learners ?? []).filter((l) => classFilter === 'all' || l.classId === classFilter),
         [data, classFilter]
     );
+
+    const dirtyCount = useMemo(
+        () =>
+            [...new Set([...Object.keys(scores), ...Object.keys(savedScores)])].filter(
+                (k) => (scores[k] ?? '').trim() !== (savedScores[k] ?? '')
+            ).length,
+        [scores, savedScores]
+    );
+    useUnsavedWarning(dirtyCount > 0);
+
+    const grid = useMarkGrid({
+        rows: learners.length,
+        cols: assessments.length,
+        onPaste: (row, col, block) => {
+            setScores((current) => {
+                const next = { ...current };
+                block.forEach((cells, r) =>
+                    cells.forEach((value, c) => {
+                        const learner = learners[row + r];
+                        const a = assessments[col + c];
+                        if (learner && a) next[cellKey(learner.id, a.id)] = normaliseMark(value);
+                    })
+                );
+                return next;
+            });
+            const n = block.reduce((sum, r) => sum + r.length, 0);
+            setMessage({ type: 'success', text: `Pasted ${n} mark(s). Check them, then save.` });
+        },
+    });
 
     const cellError = (raw: string | undefined, total: number): string | null => {
         if (raw === undefined || raw.trim() === '') return null;
@@ -244,7 +274,7 @@ export default function MasterGradebook() {
                             <Button startIcon={<Refresh />} onClick={() => fetchData()} disabled={saving}>Refresh</Button>
                             <Button variant="outlined" startIcon={<FileDownload />} onClick={exportCSV}>Export CSV</Button>
                             <Button variant="contained" startIcon={<Save />} onClick={saveGrades} disabled={saving}>
-                                {saving ? 'Saving...' : 'Save marks'}
+                                {saving ? 'Saving...' : dirtyCount ? `Save ${dirtyCount} change(s)` : 'Save marks'}
                             </Button>
                         </Box>
                     }
@@ -284,8 +314,8 @@ export default function MasterGradebook() {
                             No assessments in {periodLabel.toLowerCase()} yet.
                         </Typography>
                     ) : (
-                        <TableContainer sx={{ overflowX: 'auto' }}>
-                            <Table size="small">
+                        <TableContainer ref={grid.ref} sx={{ overflowX: 'auto', maxHeight: '70vh' }}>
+                            <Table size="small" stickyHeader>
                                 <TableHead sx={{ bgcolor: 'action.hover' }}>
                                     <TableRow>
                                         <TableCell sx={{ fontWeight: 'bold', minWidth: 200 }}>Learner</TableCell>
@@ -310,11 +340,15 @@ export default function MasterGradebook() {
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
-                                    {learners.map((learner) => {
+                                    {learners.map((learner, rowIndex) => {
                                         const mark = termMark(learner.id);
                                         return (
                                             <TableRow key={learner.id} hover>
-                                                <TableCell sx={{ fontWeight: 'medium' }}>
+                                                <TableCell
+                                                    component="th"
+                                                    scope="row"
+                                                    sx={{ fontWeight: 'medium', position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper', minWidth: 160 }}
+                                                >
                                                     {learner.user.firstName} {learner.user.lastName}
                                                     {learner.class && (
                                                         <Typography variant="caption" color="text.secondary" display="block">
@@ -322,7 +356,7 @@ export default function MasterGradebook() {
                                                         </Typography>
                                                     )}
                                                 </TableCell>
-                                                {assessments.map((a) => {
+                                                {assessments.map((a, colIndex) => {
                                                     const key = cellKey(learner.id, a.id);
                                                     const err = cellError(scores[key], a.totalMarks);
                                                     return (
@@ -330,14 +364,19 @@ export default function MasterGradebook() {
                                                             <Tooltip title={err ?? ''} disableHoverListener={!err}>
                                                                 <TextField
                                                                     size="small"
-                                                                    type="number"
                                                                     placeholder="—"
                                                                     error={!!err}
                                                                     value={scores[key] ?? ''}
                                                                     onChange={(e) =>
-                                                                        setScores((current) => ({ ...current, [key]: e.target.value }))
+                                                                        setScores((current) => ({ ...current, [key]: normaliseMark(e.target.value) }))
                                                                     }
-                                                                    inputProps={{ min: 0, max: a.totalMarks, step: 0.5, 'aria-label': `${a.title} mark` }}
+                                                                    onKeyDown={grid.cellProps(rowIndex, colIndex).onKeyDown}
+                                                                    onPaste={grid.cellProps(rowIndex, colIndex).onPaste}
+                                                                    inputProps={{
+                                                                        inputMode: 'decimal',
+                                                                        'data-mark-cell': `${rowIndex}:${colIndex}`,
+                                                                        'aria-label': `${a.title} mark for ${learner.user.firstName} ${learner.user.lastName}, out of ${a.totalMarks}`,
+                                                                    }}
                                                                     sx={{ width: 88 }}
                                                                 />
                                                             </Tooltip>
@@ -359,6 +398,11 @@ export default function MasterGradebook() {
                                 </TableBody>
                             </Table>
                         </TableContainer>
+                    )}
+                    {assessments.length > 0 && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, py: 1.5 }}>
+                            Tip: Enter moves to the next learner. You can paste a column of marks copied from Excel or Google Sheets.
+                        </Typography>
                     )}
                 </ContentPanel>
             </Container>

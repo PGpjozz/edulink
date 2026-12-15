@@ -8,6 +8,8 @@ import { CircularProgress } from '@mui/material';
 import ParentChildPicker from '@/app/components/ParentChildPicker';
 import { useParentChild } from '@/lib/useParentChild';
 
+import { formatDate } from '@/lib/format';
+import EmptyState from '@/app/components/ui/EmptyState';
 type HomeworkItem = {
     id: string;
     title: string;
@@ -55,7 +57,7 @@ function ParentHomeworkInner() {
                             </Typography>
                             <Box display="flex" gap={1} flexWrap="wrap">
                                 {h.subject && <Chip size="small" label={h.subject.name} />}
-                                <Chip size="small" label={`Due ${new Date(h.dueDate).toLocaleDateString()}`} />
+                                <Chip size="small" label={`Due ${formatDate(h.dueDate)}`} />
                                 {sub ? (
                                     <Chip
                                         size="small"
@@ -75,7 +77,7 @@ function ParentHomeworkInner() {
                     );
                 })}
                 {items.length === 0 && (
-                    <Typography color="text.secondary">No homework for this learner.</Typography>
+                    <EmptyState illustration="homework" title="No homework right now" description="New homework from your child's teachers shows up here." />
                 )}
             </Stack>
         </Container>

@@ -1,0 +1,210 @@
+import type { ReactNode } from 'react';
+import {
+    AppRegistration,
+    Assignment,
+    BarChart as BarChartIcon,
+    Book,
+    Class,
+    Dashboard,
+    EmojiEvents as EmojiEventsIcon,
+    Event,
+    Grade,
+    History as HistoryIcon,
+    Inventory,
+    MenuBook as MenuBookIcon,
+    Message,
+    Notifications,
+    Person,
+    QuestionAnswer,
+    ReceiptLong,
+    RateReview,
+    School,
+    Settings,
+    UploadFile,
+    Groups,
+    EventRepeat,
+    TableChart,
+    AccountTree,
+} from '@mui/icons-material';
+import { type DashboardRole, roleForNav } from '@/lib/dashboard-roles';
+
+export type NavLink = {
+    label: string;
+    icon: ReactNode;
+    path: string;
+    badge?: 'alerts' | 'messages';
+    /** Extra words quick search should match. */
+    keywords?: string;
+};
+export type NavSection = {
+    title?: string;
+    /** Folded away by default (pages used a few times a year). */
+    collapsedByDefault?: boolean;
+    items: NavLink[];
+};
+
+const L = {
+    messages: { label: 'Messages', icon: <Message />, path: '/dashboard/messages', badge: 'messages', keywords: 'chat inbox' },
+    announcements: { label: 'Announcements', icon: <Notifications />, path: '/dashboard/announcements', keywords: 'notice news' },
+    homeworkStaff: { label: 'Homework', icon: <Assignment />, path: '/dashboard/teacher/homework', keywords: 'assignments tasks' },
+} satisfies Record<string, NavLink>;
+
+const TEACHING: NavLink[] = [
+    { label: 'My subjects', icon: <Book />, path: '/dashboard/teacher', keywords: 'classroom assessments' },
+    { label: 'Gradebook', icon: <MenuBookIcon />, path: '/dashboard/teacher/gradebook', keywords: 'marks grades' },
+    L.homeworkStaff,
+    { label: 'Report comments', icon: <RateReview />, path: '/dashboard/teacher/report-comments', keywords: 'reports' },
+    { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior', keywords: 'merits demerits behavior' },
+    { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/teacher/quizzes', keywords: 'tests' },
+    { label: 'Meetings', icon: <Event />, path: '/dashboard/teacher/meetings', keywords: 'parent teacher' },
+];
+
+function adminSections(): NavSection[] {
+    return [
+        {
+            items: [
+                { label: 'Overview', icon: <Dashboard />, path: '/dashboard/principal', keywords: 'home setup' },
+                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics results' },
+            ],
+        },
+        {
+            title: 'People',
+            items: [
+                { label: 'Learners & staff', icon: <Person />, path: '/dashboard/principal/users', keywords: 'users teachers parents accounts passwords' },
+                { label: 'Classes', icon: <Class />, path: '/dashboard/principal/classes', keywords: 'register' },
+                { label: 'Admissions', icon: <AppRegistration />, path: '/dashboard/principal/admissions', keywords: 'applications enrol' },
+                { label: 'Import', icon: <UploadFile />, path: '/dashboard/principal/import', keywords: 'spreadsheet csv excel bulk' },
+            ],
+        },
+        {
+            title: 'Teaching & learning',
+            items: [
+                { label: 'Subjects', icon: <Book />, path: '/dashboard/principal/subjects' },
+                { label: 'Departments', icon: <AccountTree />, path: '/dashboard/principal/departments', keywords: 'hod' },
+                { label: 'Timetable', icon: <TableChart />, path: '/dashboard/principal/timetable', keywords: 'periods bells' },
+                L.homeworkStaff,
+                { label: 'Report comments', icon: <RateReview />, path: '/dashboard/principal/report-comments', keywords: 'reports' },
+                { label: 'Mark schedules', icon: <MenuBookIcon />, path: '/dashboard/principal/sa-sams', keywords: 'sa-sams export marks' },
+                { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/principal/behavior', keywords: 'merits demerits discipline behavior' },
+            ],
+        },
+        {
+            title: 'Communication',
+            items: [L.announcements, L.messages],
+        },
+        {
+            title: 'School admin',
+            collapsedByDefault: true,
+            items: [
+                { label: 'Year end', icon: <EventRepeat />, path: '/dashboard/principal/year-end', keywords: 'promote promotion next year' },
+                { label: 'Library & assets', icon: <Inventory />, path: '/dashboard/principal/assets', keywords: 'books inventory' },
+                { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription', keywords: 'plan billing pay' },
+                { label: 'Audit log', icon: <HistoryIcon />, path: '/dashboard/principal/audit-logs', keywords: 'history' },
+                { label: 'Settings', icon: <Settings />, path: '/dashboard/principal/settings', keywords: 'logo colour term dates branding' },
+            ],
+        },
+    ];
+}
+
+function withoutDuplicates(sections: NavSection[]): NavSection[] {
+    const seen = new Set<string>();
+    return sections
+        .map((s) => ({
+            ...s,
+            items: s.items.filter((i) => {
+                if (seen.has(i.path)) return false;
+                seen.add(i.path);
+                return true;
+            }),
+        }))
+        .filter((s) => s.items.length > 0);
+}
+
+export function getNavSections(activeRole: string, primaryRole: string, hasTeacherProfile: boolean): NavSection[] {
+    const navRole = roleForNav(activeRole as DashboardRole, primaryRole);
+    const teaching: NavSection = { title: 'My teaching', items: TEACHING };
+
+    switch (navRole) {
+        case 'PROVIDER':
+            return [
+                {
+                    items: [
+                        { label: 'Overview', icon: <Dashboard />, path: '/dashboard/provider' },
+                        { label: 'Onboard', icon: <AppRegistration />, path: '/dashboard/provider/onboard' },
+                        { label: 'Schools', icon: <School />, path: '/dashboard/provider/schools' },
+                        { label: 'Billing', icon: <ReceiptLong />, path: '/dashboard/provider/billing' },
+                        { label: 'Audit', icon: <HistoryIcon />, path: '/dashboard/provider/audit' },
+                    ],
+                },
+            ];
+        case 'SCHOOL_OWNER':
+            return withoutDuplicates([
+                {
+                    items: [
+                        { label: 'Overview', icon: <Dashboard />, path: '/dashboard/school-owner' },
+                        { label: 'Invites', icon: <Person />, path: '/dashboard/school-owner/invites' },
+                        { label: 'Permissions', icon: <Settings />, path: '/dashboard/school-owner/permissions' },
+                        { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription' },
+                    ],
+                },
+                ...adminSections().map((s) => (s.title ? s : { ...s, title: 'School operations' })),
+                ...(hasTeacherProfile ? [teaching] : []),
+            ]);
+        case 'PRINCIPAL':
+        case 'SCHOOL_ADMIN':
+            return withoutDuplicates([...adminSections(), ...(hasTeacherProfile ? [teaching] : [])]);
+        case 'HOD':
+            return withoutDuplicates([
+                {
+                    title: 'Department',
+                    items: [
+                        { label: 'Department', icon: <Dashboard />, path: '/dashboard/hod' },
+                        { label: 'Department analytics', icon: <BarChartIcon />, path: '/dashboard/hod/analytics' },
+                    ],
+                },
+                ...(hasTeacherProfile ? [teaching] : [{ items: [L.homeworkStaff] }]),
+                { title: 'Communication', items: [L.announcements, L.messages] },
+            ]);
+        case 'TEACHER':
+            return [teaching, { title: 'Communication', items: [L.announcements, L.messages] }];
+        case 'LEARNER':
+            return [
+                {
+                    items: [
+                        { label: 'My progress', icon: <Grade />, path: '/dashboard/learner', keywords: 'marks home' },
+                        { label: 'Homework', icon: <Assignment />, path: '/dashboard/learner/homework' },
+                        { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/learner/quizzes' },
+                        { label: 'Report', icon: <Assignment />, path: '/dashboard/learner/report', keywords: 'report card results' },
+                        { label: 'Library', icon: <Book />, path: '/dashboard/learner/library', keywords: 'books resources' },
+                        { label: 'House points', icon: <EmojiEventsIcon />, path: '/dashboard/learner/badges', keywords: 'badges merits' },
+                    ],
+                },
+                { title: 'Communication', items: [L.announcements, L.messages] },
+            ];
+        case 'PARENT':
+            return [
+                {
+                    items: [
+                        { label: 'My children', icon: <Groups />, path: '/dashboard/parent', keywords: 'home today' },
+                        { label: 'Homework', icon: <Assignment />, path: '/dashboard/parent/homework' },
+                        { label: 'Meetings', icon: <Event />, path: '/dashboard/parent/meetings', keywords: 'parent teacher' },
+                    ],
+                },
+                {
+                    title: 'Communication',
+                    items: [
+                        { label: 'Alerts', icon: <Notifications />, path: '/dashboard/parent/notifications', badge: 'alerts' },
+                        L.announcements,
+                        L.messages,
+                    ],
+                },
+            ];
+        default:
+            return [];
+    }
+}
+
+/** Every page in the user's menu, for quick search. */
+export function flatNav(sections: NavSection[]): (NavLink & { section?: string })[] {
+    return sections.flatMap((s) => s.items.map((i) => ({ ...i, section: s.title })));
+}

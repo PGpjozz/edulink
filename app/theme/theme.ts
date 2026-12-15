@@ -1,5 +1,6 @@
-import { createTheme, ThemeOptions, alpha } from '@mui/material/styles';
+import { createTheme, ThemeOptions, alpha, darken, lighten, getContrastRatio } from '@mui/material/styles';
 import { Inter, Outfit } from 'next/font/google';
+import type {} from '@mui/x-data-grid/themeAugmentation';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -13,8 +14,27 @@ const outfit = Outfit({
   variable: '--font-outfit',
 });
 
-export const getTheme = (mode: 'light' | 'dark', primaryColor: string = '#f59e0b') => {
+/** A safe brand colour: falls back to the default if the saved value is not a colour. */
+function safeColor(c: string): string {
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c) ? c : '#f59e0b';
+}
+
+/** The brand colour, darkened (light mode) or lightened (dark mode) until text in it is readable. */
+function readableBrand(c: string, isDark: boolean): string {
+  const bg = isDark ? '#1e293b' : '#ffffff';
+  let out = c;
+  for (let i = 1; i <= 8 && getContrastRatio(out, bg) < 4.5; i++) {
+    out = isDark ? lighten(c, i * 0.1) : darken(c, i * 0.1);
+  }
+  return out;
+}
+
+export const getTheme = (mode: 'light' | 'dark', rawPrimary: string = '#f59e0b') => {
   const isDark = mode === 'dark';
+  const primaryColor = safeColor(rawPrimary);
+  // Dark text on light school colours (yellow, light green), white on dark ones.
+  const primaryText = getContrastRatio(primaryColor, '#ffffff') >= 3 ? '#ffffff' : '#0f172a';
+  const brandText = readableBrand(primaryColor, isDark);
 
   const themeOptions: ThemeOptions = {
     typography: {
@@ -33,9 +53,9 @@ export const getTheme = (mode: 'light' | 'dark', primaryColor: string = '#f59e0b
       mode,
       primary: {
         main: primaryColor,
-        light: isDark ? alpha(primaryColor, 0.8) : '#fbbf24',
-        dark: isDark ? alpha(primaryColor, 0.6) : '#d97706',
-        contrastText: '#ffffff',
+        light: lighten(primaryColor, 0.25),
+        dark: darken(primaryColor, 0.2),
+        contrastText: primaryText,
       },
       secondary: {
         main: '#06b6d4',
@@ -69,6 +89,37 @@ export const getTheme = (mode: 'light' | 'dark', primaryColor: string = '#f59e0b
           body: {
             scrollBehavior: 'smooth',
           },
+          // A clear ring for keyboard users; mouse clicks do not show it.
+          ':focus-visible': {
+            outline: `2px solid ${brandText}`,
+            outlineOffset: 2,
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '*, *::before, *::after': {
+              animationDuration: '0.01ms !important',
+              transitionDuration: '0.01ms !important',
+              scrollBehavior: 'auto !important',
+            },
+          },
+        },
+      },
+      MuiDataGrid: {
+        defaultProps: {
+          localeText: {
+            noRowsLabel: 'Nothing here yet',
+            noResultsOverlayLabel: 'No matches. Try a different search.',
+            toolbarQuickFilterPlaceholder: 'Search…',
+          },
+        },
+      },
+      MuiButtonBase: {
+        styleOverrides: {
+          root: {
+            '&.Mui-focusVisible': {
+              outline: `2px solid ${brandText}`,
+              outlineOffset: 2,
+            },
+          },
         },
       },
       MuiButton: {
@@ -91,6 +142,8 @@ export const getTheme = (mode: 'light' | 'dark', primaryColor: string = '#f59e0b
             borderWidth: 1.5,
             '&:hover': { borderWidth: 1.5 },
           },
+          textPrimary: { color: brandText },
+          outlinedPrimary: { color: brandText, borderColor: alpha(brandText, 0.5) },
         },
       },
       MuiPaper: {
@@ -199,12 +252,12 @@ export const getTheme = (mode: 'light' | 'dark', primaryColor: string = '#f59e0b
             borderRadius: 10,
             '&.Mui-selected': {
               bgcolor: alpha(primaryColor, isDark ? 0.18 : 0.1),
-              color: primaryColor,
+              color: brandText,
               '&:hover': {
                 bgcolor: alpha(primaryColor, isDark ? 0.22 : 0.14),
               },
               '& .MuiListItemIcon-root': {
-                color: primaryColor,
+                color: brandText,
               },
             },
           },
