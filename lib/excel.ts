@@ -33,6 +33,7 @@ export type ExcelOptions = {
 };
 
 const DEFAULT_COLOR = '#1F3A5F';
+const SA_OFFSET_MS = 2 * 60 * 60 * 1000;
 
 function hex(color: string | undefined) {
     const c = /^#?([0-9a-f]{6})$/i.exec((color ?? '').trim())?.[1];
@@ -157,7 +158,9 @@ export async function buildExcel({ sheets, color }: Omit<ExcelOptions, 'fileName
         sheet.rows.forEach((row, ri) => {
             const xr = ws.getRow(headerRow + 1 + ri);
             cols.forEach((c, ci) => {
-                const value = excelValue(row[ci], c.type);
+                let value = excelValue(row[ci], c.type);
+                // Excel has no time zones: show times as South African clock time (UTC+2, no daylight saving).
+                if (value instanceof Date && c.type !== 'date') value = new Date(value.getTime() + SA_OFFSET_MS);
                 const cell = xr.getCell(ci + 1);
                 cell.value = value;
                 cell.border = { top: border, bottom: border, left: border, right: border };

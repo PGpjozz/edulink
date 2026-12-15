@@ -843,6 +843,8 @@ model Homework {
   description String?
   dueDate     DateTime
   fileUrl     String?
+  /// When the "due tomorrow" reminder went out (null: not yet).
+  reminderSentAt DateTime?
   submissions HomeworkSubmission[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

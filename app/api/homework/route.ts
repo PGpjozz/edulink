@@ -5,6 +5,7 @@ import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageHomework } from '@/lib/permissions';
 import { teachingPairs, pairKey, staffHomeworkWhere, canEditHomework } from '@/lib/homework';
 import type { Prisma } from '@prisma/client';
+import { notifyHomeworkSet } from '@/lib/homework-notify';
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -174,6 +175,13 @@ export async function POST(req: Request) {
         entityId: item.id,
         details: { title: item.title, classes: created.length, ids: created.map((c) => c.id) },
     });
+
+    // Tell learners and parents. A failed notice must not undo the homework.
+    try {
+        for (const c of created) await notifyHomeworkSet(c.id);
+    } catch (e) {
+        console.error('homework notify', e);
+    }
 
     return NextResponse.json({ created: created.length, items: created });
 }

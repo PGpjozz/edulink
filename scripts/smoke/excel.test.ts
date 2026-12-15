@@ -54,3 +54,20 @@ test('a downloaded template reads back for import', async () => {
     assert.deepEqual(parsed.headers, ['first_name', 'id_number']);
     assert.equal(parsed.rows[0].id_number, '0012045800087');
 });
+
+test('birth date and gender come from a South African ID number', async () => {
+    const { fromSaId } = await import('../../lib/exports');
+    const today = new Date('2026-12-15');
+    assert.deepEqual(fromSaId('0012045800087', today), { birth: '2000-12-04', gender: 'Male' });
+    assert.deepEqual(fromSaId('9001014800086', today), { birth: '1990-01-01', gender: 'Female' });
+    assert.deepEqual(fromSaId('12345', today), { birth: null, gender: null });
+});
+
+test('date-and-time cells show South African time', async () => {
+    const buf = await buildExcel({ sheets: [{ name: 'T', columns: [{ header: 'When', type: 'datetime' }, { header: 'Day', type: 'date' }], rows: [['2026-12-15T06:00:00.000Z', '2026-12-15']] }] });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const ws = wb.getWorksheet('T')!;
+    assert.equal((ws.getCell('A2').value as Date).toISOString(), '2026-12-15T08:00:00.000Z');
+    assert.equal((ws.getCell('B2').value as Date).toISOString(), '2026-12-15T00:00:00.000Z');
+});

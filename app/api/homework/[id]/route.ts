@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog, type AuthContext } from '@/lib/api-auth';
 import { checkFileLink } from '@/lib/uploads';
 import { canEditHomework } from '@/lib/homework';
+import { notifyHomeworkDueChanged } from '@/lib/homework-notify';
 
 async function loadOwned(auth: AuthContext, id: string) {
     const homework = await prisma.homework.findFirst({ where: { id, schoolId: auth.schoolId! } });
@@ -47,7 +48,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         }
     }
 
-    const updated = await prisma.homework.update({ where: { id }, data });
+    const dueMoved = data.dueDate !== undefined && data.dueDate.getTime() !== homework.dueDate.getTime();
+    // A new due date gets a new reminder.
+    const updated = await prisma.homework.update({ where: { id }, data: dueMoved ? { ...data, reminderSentAt: null } : data });
+    if (dueMoved) {
+        try {
+            await notifyHomeworkDueChanged(id);
+        } catch (e) {
+            console.error('homework notify', e);
+        }
+    }
     await writeAuditLog({
         schoolId: auth.schoolId,
         userId: auth.userId,

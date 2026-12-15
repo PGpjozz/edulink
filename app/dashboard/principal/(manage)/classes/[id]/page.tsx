@@ -26,6 +26,7 @@ import AddLearnerModal from '../../../AddLearnerModal';
 import { ClassSubjectsEditor } from '../../../ClassSubjectsModal';
 import { canManageClasses, canManageUsers } from '@/lib/permissions';
 import { useFeedback } from '@/app/components/ui/Feedback';
+import ExcelDownloadButton, { AttendanceRegisterButton } from '@/app/components/ExcelDownloadButton';
 import type { ClassData, SubjectData, TeacherOption } from '../../../_components/types';
 
 const GRADES = ['R', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -267,11 +268,15 @@ export default function ClassDetailPage() {
             <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 2 }}>
                 <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
                     <Typography variant="subtitle1">Learners ({learners.length})</Typography>
-                    {mayManageUsers && (
-                        <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setAddOpen(true)} disabled={!klass}>
-                            Add learner
-                        </Button>
-                    )}
+                    <Box display="flex" gap={1} flexWrap="wrap" justifyContent="flex-end">
+                        <ExcelDownloadButton query={{ type: 'class-list', classId: id }} label="Class list" disabled={!klass} />
+                        <AttendanceRegisterButton classId={id} disabled={!klass} />
+                        {mayManageUsers && (
+                            <Button variant="contained" startIcon={<PersonAdd />} onClick={() => setAddOpen(true)} disabled={!klass}>
+                                Add learner
+                            </Button>
+                        )}
+                    </Box>
                 </Box>
                 <Box sx={{ height: 360, width: '100%' }}>
                     <DataGrid rows={learners} columns={learnerColumns} loading={loading} disableRowSelectionOnClick />
