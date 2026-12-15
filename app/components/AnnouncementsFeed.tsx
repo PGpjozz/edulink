@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { Campaign as CampaignIcon } from '@mui/icons-material';
 
+import { formatDateTime } from '@/lib/format';
 type Announcement = {
     id: string;
     title: string;
@@ -67,7 +68,7 @@ export default function AnnouncementsFeed({ compact = false }: { compact?: boole
                     <Typography variant="caption" color="text.secondary">
                         {a.author ? `${a.author.firstName} ${a.author.lastName}` : 'Staff'}
                         {' · '}
-                        {new Date(a.publishedAt).toLocaleString()}
+                        {formatDateTime(a.publishedAt)}
                     </Typography>
                 </Paper>
             ))}

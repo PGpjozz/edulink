@@ -31,6 +31,7 @@ import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import { CHOOSE, LEAVE, chunk, gradeNum, isUsualLeavingGrade, suggestTarget, type YearRisk } from '@/lib/year-end';
 
+import HelpPanel from '@/app/components/ui/HelpPanel';
 type Klass = {
     id: string;
     name: string;
@@ -235,11 +236,16 @@ export default function YearEndPage() {
                     }
                 />
 
-                <Alert severity="info" sx={{ mb: 2 }}>
-                    Before you start: create next year&apos;s classes (for example 9A, 9B) under Classes, and make sure every term mark
-                    and report comment for {year} is captured. {year} reports keep showing the class each learner was in.
-                    Learners who leave can no longer sign in; their records are kept. You can undo this.
-                </Alert>
+                <HelpPanel id="year-end">
+                    <ol>
+                        <li>Make sure every {year} mark and report comment is captured, and reports are printed.</li>
+                        <li>Create next year&apos;s classes under Classes (for example 9A, 9B). Each class here suggests the next-grade class with the same letter.</li>
+                        <li>Open each class to check learners one by one. The year mark next to each name is a guide: learners flagged red have a subject under 30% or four subjects under 40%.</li>
+                        <li>Choose &quot;repeats&quot; for learners staying in their grade and &quot;Leaves the school&quot; for those leaving. Learners in your last grade leave by default.</li>
+                        <li>Click Move learners. {year} reports, mark schedules and comments keep the {year} class lists.</li>
+                    </ol>
+                    Learners who leave can no longer sign in; their records are kept. Made a mistake? Use Undo on this page.
+                </HelpPanel>
 
                 {progress && (
                     <Box mb={2}>

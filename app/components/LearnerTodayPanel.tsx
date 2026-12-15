@@ -8,6 +8,7 @@ import AnnouncementsFeed from '@/app/components/AnnouncementsFeed';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
 
+import { formatDate } from '@/lib/format';
 type HomeworkItem = {
     id: string;
     title: string;
@@ -60,7 +61,7 @@ function LearnerTodayInner() {
                             <Chip
                                 key={h.id}
                                 icon={<AssignmentLate />}
-                                label={`${h.title} · ${new Date(h.dueDate).toLocaleDateString()}`}
+                                label={`${h.title} · ${formatDate(h.dueDate)}`}
                                 size="small"
                                 color="error"
                             />
@@ -82,7 +83,7 @@ function LearnerTodayInner() {
                         {dueSoon.slice(0, 4).map((h) => (
                             <Chip
                                 key={h.id}
-                                label={`${h.title} · ${new Date(h.dueDate).toLocaleDateString()}`}
+                                label={`${h.title} · ${formatDate(h.dueDate)}`}
                                 size="small"
                                 color="warning"
                             />

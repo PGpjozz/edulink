@@ -27,6 +27,7 @@ import { useSearchParams } from 'next/navigation';
 import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
+import { useFeedback } from '@/app/components/ui/Feedback';
 
 type Option = { id: string; name: string; grade: string };
 type Row = {
@@ -45,6 +46,7 @@ const MAX = 600;
 
 function ReportCommentsInner() {
     const sp = useSearchParams();
+    const { confirm } = useFeedback();
     const [options, setOptions] = useState<{ subjects: Option[]; classes: Option[] } | null>(null);
     const [kind, setKind] = useState<'subject' | 'class'>(sp.get('classId') ? 'class' : 'subject');
     const [targetId, setTargetId] = useState(sp.get('subjectId') || sp.get('classId') || '');
@@ -117,7 +119,15 @@ function ReportCommentsInner() {
         setData((cur) => (cur ? { ...cur, learners: cur.learners.map((l) => ({ ...l, draft: drafts.get(l.id) ?? l.draft })) } : cur));
     };
 
-    const okToLeave = () => changed.length === 0 || window.confirm('You have unsaved comments. Leave without saving?');
+    const okToLeave = async () =>
+        changed.length === 0 ||
+        confirm({
+            title: 'Leave without saving?',
+            message: `You have ${changed.length} unsaved comment(s). They will be lost.`,
+            confirmLabel: 'Leave without saving',
+            cancelLabel: 'Stay',
+            danger: true,
+        });
 
     const changed = useMemo(
         () => Object.keys(comments).filter((id) => (comments[id] ?? '').trim() !== (saved[id] ?? '').trim()),
@@ -188,8 +198,8 @@ function ReportCommentsInner() {
                         size="small"
                         exclusive
                         value={kind}
-                        onChange={(_, v) => {
-                            if (!v || !options || !okToLeave()) return;
+                        onChange={async (_, v) => {
+                            if (!v || !options || !(await okToLeave())) return;
                             setKind(v);
                             const first = v === 'subject' ? options.subjects[0] : options.classes[0];
                             setTargetId(first?.id ?? '');
@@ -201,7 +211,10 @@ function ReportCommentsInner() {
 
                     <FormControl size="small" sx={{ minWidth: 220 }}>
                         <InputLabel>{kind === 'subject' ? 'Subject' : 'Class'}</InputLabel>
-                        <Select value={targetId} label={kind === 'subject' ? 'Subject' : 'Class'} onChange={(e) => okToLeave() && setTargetId(e.target.value)}>
+                        <Select value={targetId} label={kind === 'subject' ? 'Subject' : 'Class'} onChange={async (e) => {
+                            const next = e.target.value;
+                            if (await okToLeave()) setTargetId(next);
+                        }}>
                             {list.map((o) => (
                                 <MenuItem key={o.id} value={o.id}>
                                     {kind === 'subject' ? `${o.name} (Gr ${o.grade})` : `${o.name} (Gr ${o.grade})`}
@@ -210,7 +223,9 @@ function ReportCommentsInner() {
                         </Select>
                     </FormControl>
 
-                    <ToggleButtonGroup size="small" exclusive value={term} onChange={(_, v) => v && okToLeave() && setTerm(v)}>
+                    <ToggleButtonGroup size="small" exclusive value={term} onChange={async (_, v) => {
+                        if (v && (await okToLeave())) setTerm(v);
+                    }}>
                         {[1, 2, 3, 4].map((t) => (
                             <ToggleButton key={t} value={t}>Term {t}</ToggleButton>
                         ))}

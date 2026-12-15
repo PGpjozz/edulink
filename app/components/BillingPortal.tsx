@@ -30,6 +30,7 @@ import {
 import PayFastRedirect from '@/app/components/PayFastRedirect';
 import { startPayFastCheckout } from '@/lib/payfast-client';
 
+import { formatDate } from '@/lib/format';
 export default function BillingPortal() {
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -116,7 +117,7 @@ export default function BillingPortal() {
                             <TableRow>
                                 <TableCell sx={{ fontWeight: 'bold' }}>Date</TableCell>
                                 <TableCell sx={{ fontWeight: 'bold' }}>Description</TableCell>
-                                <TableCell sx={{ fontWeight: 'bold' }}>Student</TableCell>
+                                <TableCell sx={{ fontWeight: 'bold' }}>Learner</TableCell>
                                 <TableCell sx={{ fontWeight: 'bold' }}>Amount</TableCell>
                                 <TableCell sx={{ fontWeight: 'bold' }}>Status</TableCell>
                                 <TableCell sx={{ fontWeight: 'bold' }}>Action</TableCell>
@@ -125,7 +126,7 @@ export default function BillingPortal() {
                         <TableBody>
                             {invoices.map((inv: any) => (
                                 <TableRow key={inv.id} hover>
-                                    <TableCell>{new Date(inv.createdAt).toLocaleDateString()}</TableCell>
+                                    <TableCell>{formatDate(inv.createdAt)}</TableCell>
                                     <TableCell>{inv.title}</TableCell>
                                     <TableCell>{inv.learner?.user?.firstName} {inv.learner?.user?.lastName}</TableCell>
                                     <TableCell>R {inv.amount.toFixed(2)}</TableCell>

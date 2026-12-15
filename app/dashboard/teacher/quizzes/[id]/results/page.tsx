@@ -25,6 +25,7 @@ import {
 } from '@mui/icons-material';
 import { useRouter, useParams } from 'next/navigation';
 
+import { formatDate } from '@/lib/format';
 type Attempt = {
     id: string;
     score: number;
@@ -74,7 +75,7 @@ export default function QuizResults() {
                 <Box>
                     <Button startIcon={<ArrowBack />} onClick={() => router.back()} sx={{ mb: 1 }}>Back to Quizzes</Button>
                     <Typography variant="h4" fontWeight="bold">{stats.title}</Typography>
-                    <Typography color="text.secondary">Performance Analytics & Student Attempts</Typography>
+                    <Typography color="text.secondary">How learners did</Typography>
                 </Box>
                 <Button variant="outlined" startIcon={<FileDownload />}>Export CSV</Button>
             </Box>
@@ -110,12 +111,12 @@ export default function QuizResults() {
                 </Paper>
             </Stack>
 
-            <Typography variant="h6" fontWeight="bold" mb={2}>Student Submissions</Typography>
+            <Typography variant="h6" fontWeight="bold" mb={2}>Learner attempts</Typography>
             <TableContainer component={Paper} sx={{ borderRadius: 4, border: '1px solid', borderColor: 'divider', boxShadow: 'none' }}>
                 <Table>
                     <TableHead sx={{ bgcolor: 'action.hover' }}>
                         <TableRow>
-                            <TableCell><Typography fontWeight="bold">Student Name</Typography></TableCell>
+                            <TableCell><Typography fontWeight="bold">Learner</Typography></TableCell>
                             <TableCell><Typography fontWeight="bold">Submission Date</Typography></TableCell>
                             <TableCell><Typography fontWeight="bold">Time Taken</Typography></TableCell>
                             <TableCell align="right"><Typography fontWeight="bold">Score</Typography></TableCell>
@@ -126,7 +127,7 @@ export default function QuizResults() {
                         {attempts.map((attempt) => (
                             <TableRow key={attempt.id} hover>
                                 <TableCell>{attempt.learner?.user?.firstName} {attempt.learner?.user?.lastName}</TableCell>
-                                <TableCell>{new Date(attempt.completedAt).toLocaleDateString()}</TableCell>
+                                <TableCell>{formatDate(attempt.completedAt)}</TableCell>
                                 <TableCell>12m 45s</TableCell>
                                 <TableCell align="right">
                                     <Typography fontWeight="bold" color={attempt.score >= 50 ? 'success.main' : 'error.main'}>

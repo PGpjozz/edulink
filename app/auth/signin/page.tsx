@@ -24,7 +24,6 @@ import BrandLogo from '@/app/components/BrandLogo';
 type PublicBranding = {
   schoolName: string;
   logoUrl: string | null;
-  primaryColor: string;
 };
 
 const DEMO_ACCOUNTS = [
@@ -40,7 +39,7 @@ const SHOW_DEMO_ACCOUNTS = process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === 'true'
 function SignInPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { schoolName, logoUrl } = useThemeContext();
+  const { schoolName, logoUrl, setPrimaryColor } = useThemeContext();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,14 +53,18 @@ function SignInPage() {
     }
   }, [searchParams]);
 
+  // Links from the school (e.g. /auth/signin?school=westview) show its name, logo and colour.
+  const schoolParam = searchParams.get('school')?.trim().toLowerCase() ?? '';
   useEffect(() => {
-    fetch('/api/school/branding/public')
+    if (!schoolParam) return;
+    fetch(`/api/school/branding/public?subdomain=${encodeURIComponent(schoolParam)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.schoolName) setBranding(data);
+      .then((data: { name?: string | null; logoUrl?: string | null; primaryColor?: string | null } | null) => {
+        if (data?.name) setBranding({ schoolName: data.name, logoUrl: data.logoUrl ?? null });
+        if (data?.primaryColor && /^#[0-9a-f]{6}$/i.test(data.primaryColor)) setPrimaryColor(data.primaryColor);
       })
       .catch(() => {});
-  }, []);
+  }, [schoolParam, setPrimaryColor]);
 
   const displayName = branding?.schoolName || schoolName || BRAND.name;
   const displayLogo = branding?.logoUrl || logoUrl;

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { motion, AnimatePresence } from 'framer-motion';
 
+import { formatDateTime } from '@/lib/format';
 type Notification = {
     id: string;
     title: string;
@@ -121,7 +122,7 @@ export default function NotificationDropdown() {
                                                 {n.message}
                                             </Typography>
                                             <Typography variant="caption" color="text.disabled">
-                                                {new Date(n.createdAt).toLocaleString()}
+                                                {formatDateTime(n.createdAt)}
                                             </Typography>
                                         </>
                                     }

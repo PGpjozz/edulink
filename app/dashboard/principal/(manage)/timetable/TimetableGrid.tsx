@@ -1,6 +1,7 @@
 'use client';
 
 import { Box, Paper, Tooltip, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { Lock as LockIcon, SwapHoriz } from '@mui/icons-material';
 import type { Lesson, TimetableConfig } from '@/lib/timetable/types';
 import { subjectColour } from './shared';
@@ -71,7 +72,7 @@ export default function TimetableGrid({
                                             border: '1.5px solid',
                                             borderColor: clash ? 'error.main' : isSwapSource ? 'primary.main' : colour?.border ?? 'divider',
                                             borderStyle: lesson || isSwapSource ? 'solid' : 'dashed',
-                                            bgcolor: clash ? 'error.50' : colour?.bg ?? 'transparent',
+                                            bgcolor: clash ? (t) => alpha(t.palette.error.main, 0.14) : colour?.bg ?? 'transparent',
                                             cursor: onCellClick ? 'pointer' : 'default',
                                             position: 'relative',
                                             display: 'flex',

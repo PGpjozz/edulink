@@ -16,6 +16,7 @@ import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
 import EmptyState from '@/app/components/ui/EmptyState';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import ParentChildBar from '@/app/components/ParentChildBar';
+import ParentTodayPanel from '@/app/components/ParentTodayPanel';
 
 function ParentDashboardInner() {
     const { children, selected, loading, setChildId } = useParentChild();
@@ -50,8 +51,8 @@ function ParentDashboardInner() {
     return (
         <PageTransition>
             <PageHeader
-                title="Parent portal"
-                subtitle="Stay connected with your children's school life."
+                title="My children"
+                subtitle="Attendance, homework and marks, all in one place."
                 actions={
                     <Button component={Link} href={`/dashboard/messages${childQ}`} variant="outlined" startIcon={<Message />}>
                         Messages
@@ -128,6 +129,8 @@ function ParentDashboardInner() {
                     <Chip component={Link} href={`/dashboard/parent/notifications${childQ}`} icon={<Notifications />} label="Alerts" clickable variant="outlined" />
                 </Grid>
             </Grid>
+
+            {selected && <ParentTodayPanel childId={selected.id} />}
 
             <ContentPanel title="Announcements" sx={{ mb: 3 }}>
                 <AnnouncementsFeed compact />

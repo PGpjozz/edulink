@@ -16,6 +16,8 @@ import AddClassModal from '../AddClassModal';
 import AddUserModal from '../AddUserModal';
 import type { OverviewResponse } from '../_components/types';
 import { ASSET_CHART_COLORS } from '../_components/utils';
+import SetupChecklist from '../_components/SetupChecklist';
+import { formatDateTime } from '@/lib/format';
 
 export default function PrincipalOverviewPage() {
     const router = useRouter();
@@ -58,13 +60,15 @@ export default function PrincipalOverviewPage() {
                 <Box>
                     <Typography variant="h6">Overview</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        {overview?.lastUpdated ? `Last updated: ${new Date(overview.lastUpdated).toLocaleString()}` : ''}
+                        {overview?.lastUpdated ? `Last updated: ${formatDateTime(overview.lastUpdated)}` : ''}
                     </Typography>
                 </Box>
                 <Button variant="outlined" startIcon={<RefreshIcon />} onClick={fetchOverview} disabled={overviewLoading}>
                     Refresh
                 </Button>
             </Box>
+
+            <SetupChecklist />
 
             {overviewError && <Alert severity="error" sx={{ mb: 2 }}>{overviewError}</Alert>}
             {overviewLoading && !overview && <LoadingSkeleton variant="page" />}
@@ -92,7 +96,7 @@ export default function PrincipalOverviewPage() {
                             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsUserModalOpen(true)}>Add user</Button>
                             <Button variant="outlined" onClick={() => router.push('/dashboard/announcements/new')}>Announcement</Button>
                             <Button variant="outlined" onClick={() => router.push('/dashboard/principal/analytics')}>Analytics</Button>
-                            <Button variant="outlined" onClick={() => router.push('/dashboard/principal/behavior')}>Behavior</Button>
+                            <Button variant="outlined" onClick={() => router.push('/dashboard/principal/behavior')}>Behaviour</Button>
                         </Stack>
                     </ContentPanel>
 
@@ -158,7 +162,7 @@ export default function PrincipalOverviewPage() {
                         <Grid size={{ xs: 12, md: 6 }}>
                             <Card variant="outlined">
                                 <CardContent>
-                                    <Typography variant="subtitle1" fontWeight="bold">Recent behavior</Typography>
+                                    <Typography variant="subtitle1" fontWeight="bold">Recent behaviour</Typography>
                                     <Divider sx={{ my: 1.5 }} />
                                     {overview.recent.behavior.length === 0 ? (
                                         <Typography variant="body2" color="text.secondary">Nothing recent.</Typography>

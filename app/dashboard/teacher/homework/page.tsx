@@ -14,6 +14,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import EmptyState from '@/app/components/ui/EmptyState';
 
+import { formatDate, formatDateTime } from '@/lib/format';
 type HomeworkItem = {
     id: string;
     title: string;
@@ -163,7 +164,7 @@ export default function TeacherHomeworkPage() {
                             <Box display="flex" gap={1} flexWrap="wrap" alignItems="center" onClick={() => openReview(h)}>
                                 {h.subject && <Chip size="small" label={h.subject.name} />}
                                 {h.class && <Chip size="small" label={h.class.name} />}
-                                <Chip size="small" label={`Due ${new Date(h.dueDate).toLocaleDateString()}`} />
+                                <Chip size="small" label={`Due ${formatDate(h.dueDate)}`} />
                                 <Chip
                                     size="small"
                                     variant="outlined"
@@ -218,7 +219,7 @@ export default function TeacherHomeworkPage() {
                                             )}
                                             {s.submittedAt && (
                                                 <Typography variant="caption" display="block" color="text.secondary">
-                                                    {new Date(s.submittedAt).toLocaleString()}
+                                                    {formatDateTime(s.submittedAt)}
                                                 </Typography>
                                             )}
                                         </TableCell>

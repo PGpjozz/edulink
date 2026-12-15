@@ -18,6 +18,7 @@ import {
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import SchoolDetailDrawer from '@/app/components/provider/SchoolDetailDrawer';
 
+import { formatMoney } from '@/lib/format';
 export default function ProviderSchoolsPage() {
     const [schools, setSchools] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -97,7 +98,7 @@ export default function ProviderSchoolsPage() {
             field: 'effectiveMonthlyFee',
             headerName: 'Fee/mo',
             width: 110,
-            valueFormatter: (v) => `R ${Number(v).toLocaleString()}`,
+            valueFormatter: (v) => formatMoney(v, { whole: true }),
         },
         {
             field: 'status',

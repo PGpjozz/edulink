@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 import { Print, CalendarMonth } from '@mui/icons-material';
 import { BRAND } from '@/lib/branding';
+import { formatDate } from '@/lib/format';
 
 interface ReportCardProps {
     data: any;
@@ -90,7 +91,7 @@ export default function ReportCard({ data }: ReportCardProps) {
                 <Box textAlign="right">
                     <Typography variant="h6" fontWeight="bold">{data.term ?? 'Current term'}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
-                        <CalendarMonth fontSize="small" /> Issued: {new Date().toLocaleDateString()}
+                        <CalendarMonth fontSize="small" /> Issued: {formatDate(new Date())}
                     </Typography>
                 </Box>
             </Box>
@@ -129,15 +130,52 @@ export default function ReportCard({ data }: ReportCardProps) {
                 </Grid>
             </Grid>
 
-            <TableContainer component={Box} sx={{ mb: 8, position: 'relative', zIndex: 1 }}>
+            {/* Phones: one card per subject. Printing always uses the table. */}
+            <Stack spacing={1.5} sx={{ mb: 6, display: { xs: 'flex', sm: 'none' }, '@media print': { display: 'none' }, position: 'relative', zIndex: 1 }}>
+                {data.subjects.map((sub: any) => (
+                    <Box key={sub.subjectId ?? sub.subjectName} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
+                        <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
+                            <Box minWidth={0}>
+                                <Typography fontWeight={700}>{sub.subjectName}</Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    {sub.level != null ? `CAPS level ${sub.level}` : 'No level yet'}
+                                </Typography>
+                            </Box>
+                            <Box
+                                sx={{
+                                    px: 1.5,
+                                    py: 0.5,
+                                    borderRadius: 2,
+                                    bgcolor: scoreBg(sub.average),
+                                    color: scoreColor(sub.average),
+                                    fontWeight: 800,
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                {sub.average != null ? `${sub.average}%` : 'No marks'}
+                            </Box>
+                        </Box>
+                        {(sub.comment || sub.descriptor) && (
+                            <Typography variant="body2" color={sub.comment ? 'text.primary' : 'text.secondary'} fontStyle={sub.comment ? 'normal' : 'italic'} mt={1}>
+                                {sub.comment || sub.descriptor}
+                            </Typography>
+                        )}
+                    </Box>
+                ))}
+            </Stack>
+
+            <TableContainer
+                component={Box}
+                sx={{ mb: 8, position: 'relative', zIndex: 1, display: { xs: 'none', sm: 'block' }, '@media print': { display: 'block' } }}
+            >
                 <Table>
                     <TableHead>
                         <TableRow>
                             <TableCell sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                Subject Area
+                                Subject
                             </TableCell>
                             <TableCell align="center" sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                                CAPS Level
+                                CAPS level
                             </TableCell>
                             <TableCell align="center" sx={{ fontWeight: '900', color: 'text.secondary', fontSize: '0.8rem', textTransform: 'uppercase' }}>
                                 Mark (%)

@@ -40,6 +40,7 @@ import {
     Event,
     ReportProblem
 } from '@mui/icons-material';
+import { useFeedback } from '@/app/components/ui/Feedback';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
 
@@ -71,6 +72,7 @@ interface Booking {
 }
 
 function AssetManagerInner() {
+    const { toast, confirm } = useFeedback();
     const searchParams = useSearchParams();
     const [assets, setAssets] = useState<Asset[]>([]);
     const [bookings, setBookings] = useState<Booking[]>([]);
@@ -139,12 +141,13 @@ function AssetManagerInner() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(newAsset)
             });
-            if (!res.ok) throw new Error('Failed to create asset');
+            if (!res.ok) throw new Error('Could not add the item');
             setOpenAdd(false);
             setNewAsset({ name: '', category: 'BOOKS', identifier: '', isBookable: true, replacementPrice: 0 });
+            toast('Item added');
             fetchData();
         } catch (err) {
-            alert(err instanceof Error ? err.message : 'Error');
+            toast(err instanceof Error ? err.message : 'Something went wrong', { severity: 'error' });
         }
     };
 
@@ -155,12 +158,12 @@ function AssetManagerInner() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id, status, assignedToId })
             });
-            if (!res.ok) throw new Error('Failed to update asset');
+            if (!res.ok) throw new Error('Could not update the item');
             setOpenAssign(false);
             setAssignUserId('');
             fetchData();
         } catch (err) {
-            alert(err instanceof Error ? err.message : 'Error');
+            toast(err instanceof Error ? err.message : 'Something went wrong', { severity: 'error' });
         }
     };
 
@@ -171,21 +174,28 @@ function AssetManagerInner() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id, status })
             });
-            if (!res.ok) throw new Error('Failed to update booking');
+            if (!res.ok) throw new Error('Could not update the booking');
             fetchData();
         } catch (err) {
-            alert(err instanceof Error ? err.message : 'Error');
+            toast(err instanceof Error ? err.message : 'Something went wrong', { severity: 'error' });
         }
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Are you sure you want to delete this asset?')) return;
+        const ok = await confirm({
+            title: 'Delete this item?',
+            message: 'It is removed from the asset list, with its booking history.',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!ok) return;
         try {
             const res = await fetch(`/api/school/assets?id=${id}`, { method: 'DELETE' });
-            if (!res.ok) throw new Error('Failed to delete asset');
+            if (!res.ok) throw new Error('Could not delete the item');
+            toast('Item deleted');
             fetchData();
         } catch (err) {
-            alert(err instanceof Error ? err.message : 'Error');
+            toast(err instanceof Error ? err.message : 'Something went wrong', { severity: 'error' });
         }
     };
 
@@ -237,7 +247,7 @@ function AssetManagerInner() {
             ) : tab === 0 ? (
                 <TableContainer component={Paper} sx={{ borderRadius: 3, boxShadow: 3 }}>
                     <Table>
-                        <TableHead sx={{ bgcolor: 'grey.50' }}>
+                        <TableHead sx={{ bgcolor: 'action.hover' }}>
                             <TableRow>
                                 <TableCell>Name</TableCell>
                                 <TableCell>Category</TableCell>
@@ -278,13 +288,13 @@ function AssetManagerInner() {
                                     <TableCell align="right">
                                         {asset.status === 'AVAILABLE' ? (
                                             <Tooltip title="Check Out">
-                                                <IconButton onClick={() => { setSelectedAsset(asset); setOpenAssign(true); }}>
+                                                <IconButton aria-label="Lend out" onClick={() => { setSelectedAsset(asset); setOpenAssign(true); }}>
                                                     <AssignmentTurnedIn color="primary" />
                                                 </IconButton>
                                             </Tooltip>
                                         ) : (
                                             <Tooltip title="Item Returned">
-                                                <IconButton onClick={() => handleUpdateStatus(asset.id, 'AVAILABLE')}>
+                                                <IconButton aria-label="Mark as returned" onClick={() => handleUpdateStatus(asset.id, 'AVAILABLE')}>
                                                     <AssignmentReturn color="success" />
                                                 </IconButton>
                                             </Tooltip>
@@ -292,12 +302,12 @@ function AssetManagerInner() {
 
                                         {asset.status === 'CHECKED_OUT' && (
                                             <Tooltip title="Mark lost">
-                                                <IconButton onClick={() => handleUpdateStatus(asset.id, 'LOST')}>
+                                                <IconButton aria-label="Mark as lost" onClick={() => handleUpdateStatus(asset.id, 'LOST')}>
                                                     <ReportProblem color="error" />
                                                 </IconButton>
                                             </Tooltip>
                                         )}
-                                        <IconButton onClick={() => handleDelete(asset.id)}>
+                                        <IconButton aria-label="Delete" onClick={() => handleDelete(asset.id)}>
                                             <Delete color="error" />
                                         </IconButton>
                                     </TableCell>
@@ -309,7 +319,7 @@ function AssetManagerInner() {
             ) : (
                 <TableContainer component={Paper} sx={{ borderRadius: 3, boxShadow: 3 }}>
                     <Table>
-                        <TableHead sx={{ bgcolor: 'grey.50' }}>
+                        <TableHead sx={{ bgcolor: 'action.hover' }}>
                             <TableRow>
                                 <TableCell>Asset</TableCell>
                                 <TableCell>Requested By</TableCell>
@@ -339,10 +349,10 @@ function AssetManagerInner() {
                                     <TableCell align="right">
                                         {booking.status === 'PENDING' && (
                                             <>
-                                                <IconButton color="success" onClick={() => handleUpdateBooking(booking.id, 'APPROVED')}>
+                                                <IconButton color="success" aria-label="Approve booking" onClick={() => handleUpdateBooking(booking.id, 'APPROVED')}>
                                                     <Check />
                                                 </IconButton>
-                                                <IconButton color="error" onClick={() => handleUpdateBooking(booking.id, 'REJECTED')}>
+                                                <IconButton color="error" aria-label="Reject booking" onClick={() => handleUpdateBooking(booking.id, 'REJECTED')}>
                                                     <Close />
                                                 </IconButton>
                                             </>

@@ -137,9 +137,9 @@ export default function BellSchedule({
                     <TextField size="small" label="Name" value={p.label} onChange={(e) => update(i, { label: e.target.value })} sx={{ width: 150 }} />
                     <TextField size="small" type="time" label="Start" value={p.start} onChange={(e) => update(i, { start: e.target.value })} InputLabelProps={{ shrink: true }} sx={{ width: 120 }} />
                     <TextField size="small" type="time" label="End" value={p.end} onChange={(e) => update(i, { end: e.target.value })} InputLabelProps={{ shrink: true }} sx={{ width: 120 }} />
-                    <Tooltip title="Move up"><span><IconButton size="small" onClick={() => move(i, -1)} disabled={i === 0}><ArrowUpward fontSize="small" /></IconButton></span></Tooltip>
-                    <Tooltip title="Move down"><span><IconButton size="small" onClick={() => move(i, 1)} disabled={i === periods.length - 1}><ArrowDownward fontSize="small" /></IconButton></span></Tooltip>
-                    <Tooltip title="Remove"><IconButton size="small" onClick={() => { setSaved(false); setPeriods((ps) => ps.filter((_, k) => k !== i)); }}><Delete fontSize="small" /></IconButton></Tooltip>
+                    <Tooltip title="Move up"><span><IconButton size="small" aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0}><ArrowUpward fontSize="small" /></IconButton></span></Tooltip>
+                    <Tooltip title="Move down"><span><IconButton size="small" aria-label="Move down" onClick={() => move(i, 1)} disabled={i === periods.length - 1}><ArrowDownward fontSize="small" /></IconButton></span></Tooltip>
+                    <Tooltip title="Remove"><IconButton size="small" aria-label="Remove" onClick={() => { setSaved(false); setPeriods((ps) => ps.filter((_, k) => k !== i)); }}><Delete fontSize="small" /></IconButton></Tooltip>
                 </Box>
             ))}
 

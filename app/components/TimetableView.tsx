@@ -1,6 +1,8 @@
 'use client';
 
-import { Box, Paper, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Paper, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 
 type Period = { label: string; start: string; end: string; kind: 'LESSON' | 'BREAK' };
 type Slot = { period: number; subjectName: string; teacherName?: string | null; time?: string };
@@ -46,13 +48,83 @@ function readTimetable(raw: unknown): { days: string[]; periods: Period[]; slots
     return any ? { days, periods, slots } : null;
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 export default function TimetableView({ timetable, showTeacher = false }: TimetableViewProps) {
     const data = readTimetable(timetable);
+    const theme = useTheme();
+    const phone = useMediaQuery(theme.breakpoints.down('sm'));
+    const today = WEEKDAYS[new Date().getDay()];
+    const [day, setDay] = useState<string | null>(null);
 
     if (!data) {
         return (
             <Paper sx={{ p: 4, textAlign: 'center', borderRadius: 2 }}>
                 <Typography color="text.secondary">No timetable scheduled yet.</Typography>
+            </Paper>
+        );
+    }
+
+    const slotBg = alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.18 : 0.08);
+
+    // Phones: one day at a time, starting on today (or the first school day).
+    if (phone) {
+        const shown = day ?? (data.days.includes(today) ? today : data.days[0]);
+        let n = 0;
+        return (
+            <Paper sx={{ p: 1.5, borderRadius: 2 }}>
+                <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={shown}
+                    onChange={(_, v) => v && setDay(v)}
+                    sx={{ mb: 1.5, width: '100%', '& .MuiToggleButton-root': { flex: 1, px: 0.5 } }}
+                    aria-label="Day"
+                >
+                    {data.days.map((d) => (
+                        <ToggleButton key={d} value={d} aria-label={d}>
+                            {d.slice(0, 3)}
+                        </ToggleButton>
+                    ))}
+                </ToggleButtonGroup>
+                {data.periods.map((period, i) => {
+                    if (period.kind === 'BREAK') {
+                        return (
+                            <Box key={`b${i}`} py={0.5} mb={1} textAlign="center" sx={{ bgcolor: 'action.hover', borderRadius: 1 }}>
+                                <Typography variant="caption" color="text.secondary">
+                                    {period.label} · {period.start} – {period.end}
+                                </Typography>
+                            </Box>
+                        );
+                    }
+                    n++;
+                    const num = n;
+                    const slot = data.slots[shown]?.find((s) => s.period === num);
+                    return (
+                        <Box
+                            key={`p${i}`}
+                            display="flex"
+                            gap={1.5}
+                            alignItems="center"
+                            p={1.25}
+                            mb={1}
+                            sx={{ border: 1, borderColor: slot ? 'primary.main' : 'divider', borderRadius: 1.5, bgcolor: slot ? slotBg : 'transparent' }}
+                        >
+                            <Box minWidth={64}>
+                                <Typography variant="caption" fontWeight="bold" display="block">{period.start}</Typography>
+                                <Typography variant="caption" color="text.secondary">{period.end}</Typography>
+                            </Box>
+                            <Box minWidth={0}>
+                                <Typography fontWeight={slot ? 700 : 400} color={slot ? 'text.primary' : 'text.secondary'} noWrap>
+                                    {slot ? slot.subjectName : 'Free'}
+                                </Typography>
+                                {showTeacher && slot?.teacherName && (
+                                    <Typography variant="caption" color="text.secondary">{slot.teacherName}</Typography>
+                                )}
+                            </Box>
+                        </Box>
+                    );
+                })}
             </Paper>
         );
     }
@@ -103,7 +175,7 @@ export default function TimetableView({ timetable, showTeacher = false }: Timeta
                                                 flexDirection: 'column',
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
-                                                bgcolor: slot ? 'primary.50' : 'transparent',
+                                                bgcolor: slot ? slotBg : 'transparent',
                                                 borderColor: slot ? 'primary.main' : 'divider',
                                             }}
                                         >

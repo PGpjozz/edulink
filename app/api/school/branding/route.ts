@@ -16,7 +16,8 @@ export async function GET() {
             select: {
                 logoUrl: true,
                 primaryColor: true,
-                name: true
+                name: true,
+                subdomain: true,
             }
         });
         return NextResponse.json(school);

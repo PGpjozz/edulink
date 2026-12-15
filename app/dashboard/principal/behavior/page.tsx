@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 
+import { formatDate } from '@/lib/format';
 type BehaviorRecordRow = {
     id: string;
     type: 'MERIT' | 'DEMERIT';
@@ -85,7 +86,7 @@ export default function PrincipalBehaviorPage() {
             field: 'createdAt',
             headerName: 'Date',
             width: 130,
-            valueFormatter: (value: any) => new Date(value).toLocaleDateString()
+            valueFormatter: (value: any) => formatDate(value)
         },
         {
             field: 'learner',
@@ -120,7 +121,7 @@ export default function PrincipalBehaviorPage() {
     return (
         <Container maxWidth="xl" sx={{ mt: 4 }}>
             <Box mb={3}>
-                <Typography variant="h4" fontWeight="bold">Behavior</Typography>
+                <Typography variant="h4" fontWeight="bold">Behaviour</Typography>
                 <Typography color="text.secondary">School-wide behavior records for monitoring trends and interventions.</Typography>
             </Box>
 

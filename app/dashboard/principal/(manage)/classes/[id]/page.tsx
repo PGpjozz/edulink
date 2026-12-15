@@ -25,6 +25,7 @@ import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import AddLearnerModal from '../../../AddLearnerModal';
 import { ClassSubjectsEditor } from '../../../ClassSubjectsModal';
 import { canManageClasses, canManageUsers } from '@/lib/permissions';
+import { useFeedback } from '@/app/components/ui/Feedback';
 import type { ClassData, SubjectData, TeacherOption } from '../../../_components/types';
 
 const GRADES = ['R', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -50,6 +51,7 @@ function errorText(msg: string) {
 
 export default function ClassDetailPage() {
     const { id } = useParams<{ id: string }>();
+    const { toast } = useFeedback();
     const router = useRouter();
     const { data: session } = useSession();
     const role = session?.user?.primaryRole ?? session?.user?.role ?? '';
@@ -168,19 +170,33 @@ export default function ClassDetailPage() {
         }
     };
 
-    const removeLearner = async (row: ClassLearner) => {
-        if (!window.confirm(`Remove ${row.firstName} ${row.lastName} from this class? Their account stays in the school.`)) return;
-        setError('');
-        const res = await fetch(`/api/users/${row.userId}`, {
+    const setLearnerClass = (row: ClassLearner, classId: string | null) =>
+        fetch(`/api/users/${row.userId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ classId: null }),
+            body: JSON.stringify({ classId }),
         });
+
+    // No "are you sure?": remove straight away and offer Undo.
+    const removeLearner = async (row: ClassLearner) => {
+        setError('');
+        const res = await setLearnerClass(row, null);
         if (!res.ok) {
             setError(errorText(await res.text()));
             return;
         }
         load();
+        toast(`${row.firstName} ${row.lastName} removed from this class. Their account stays in the school.`, {
+            undo: async () => {
+                const back = await setLearnerClass(row, id);
+                if (back.ok) {
+                    toast(`${row.firstName} ${row.lastName} is back in this class.`);
+                    load();
+                } else {
+                    toast(errorText(await back.text()) || 'Could not undo', { severity: 'error' });
+                }
+            },
+        });
     };
 
     const learnerColumns: GridColDef[] = [

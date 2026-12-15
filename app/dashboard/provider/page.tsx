@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import { PLAN_FEATURE_LABELS, TIER_PLANS, type BillingTier } from '@/lib/provider-pricing';
 
+import { formatMoney, formatNumber } from '@/lib/format';
 type Overview = {
     kpis: {
         totalSchools: number;
@@ -101,17 +102,17 @@ export default function ProviderOverviewPage() {
                     <KpiCard label="Active schools" value={String(kpis.activeSchools)} hint={`${kpis.totalSchools} total`} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <KpiCard label="Est. MRR" value={`R ${kpis.estimatedMrr.toLocaleString()}`} />
+                    <KpiCard label="Est. MRR" value={formatMoney(kpis.estimatedMrr, { whole: true })} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                     <KpiCard
                         label="Overdue"
-                        value={`R ${kpis.overdueRevenue.toLocaleString()}`}
+                        value={formatMoney(kpis.overdueRevenue, { whole: true })}
                         hint={`${kpis.overdueCount} invoice(s)`}
                     />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <KpiCard label="Learners" value={kpis.totalLearners.toLocaleString()} hint={`${kpis.totalStaff} staff`} />
+                    <KpiCard label="Learners" value={formatNumber(kpis.totalLearners)} hint={`${kpis.totalStaff} staff`} />
                 </Grid>
             </Grid>
 
@@ -152,7 +153,7 @@ export default function ProviderOverviewPage() {
                                             {bill.daysOverdue} days overdue
                                         </Typography>
                                     </Box>
-                                    <Chip label={`R ${bill.totalAmount.toFixed(2)}`} color="warning" size="small" />
+                                    <Chip label={formatMoney(bill.totalAmount)} color="warning" size="small" />
                                 </Box>
                             ))
                         )}
@@ -181,7 +182,7 @@ export default function ProviderOverviewPage() {
                         {(Object.keys(TIER_PLANS) as BillingTier[]).map((tier) => (
                             <Box key={tier} mb={2}>
                                 <Typography fontWeight={700}>
-                                    {TIER_PLANS[tier].label} — R{TIER_PLANS[tier].defaultMonthlyFee}/mo
+                                    {TIER_PLANS[tier].label} — {formatMoney(TIER_PLANS[tier].defaultMonthlyFee, { whole: true })}/mo
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary" display="block">
                                     {TIER_PLANS[tier].description}

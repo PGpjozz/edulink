@@ -19,8 +19,10 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
-import { DataGrid, GridColDef } from '@mui/x-data-grid';
+import { DataGrid, GridColDef, GridToolbar } from '@mui/x-data-grid';
+import { useFeedback } from '@/app/components/ui/Feedback';
 import SubjectTeachersDialog from '../../_components/SubjectTeachersDialog';
+import { useUrlQuickFilter } from '@/app/components/useUrlQuickFilter';
 import type { ClassOption, SubjectData, TeacherOption } from '../../_components/types';
 
 const GRADES = ['R', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -36,6 +38,8 @@ function errorText(msg: string) {
 }
 
 export default function PrincipalSubjectsPage() {
+    const { toast, confirm } = useFeedback();
+    const quickFilter = useUrlQuickFilter();
     const [subjects, setSubjects] = useState<SubjectData[]>([]);
     const [classes, setClasses] = useState<ClassOption[]>([]);
     const [loading, setLoading] = useState(false);
@@ -208,7 +212,13 @@ export default function PrincipalSubjectsPage() {
     };
 
     const removeSubject = async (row: SubjectData) => {
-        if (!window.confirm(`Delete ${row.name}? Classes will no longer take it.`)) return;
+        const ok = await confirm({
+            title: `Delete ${row.name} (Grade ${row.grade})?`,
+            message: 'Classes will no longer take this subject. This cannot be undone.',
+            confirmLabel: 'Delete subject',
+            danger: true,
+        });
+        if (!ok) return;
         setError('');
         const res = await fetch('/api/subjects', {
             method: 'DELETE',
@@ -219,6 +229,7 @@ export default function PrincipalSubjectsPage() {
             setError(errorText(await res.text()));
             return;
         }
+        toast(`${row.name} deleted`);
         fetchSubjects();
     };
 
@@ -263,7 +274,7 @@ export default function PrincipalSubjectsPage() {
                 </Box>
             )}
             <Box sx={{ height: 480, width: '100%' }}>
-                <DataGrid rows={subjects} columns={subjectColumns} loading={loading} disableRowSelectionOnClick />
+                <DataGrid rows={subjects} columns={subjectColumns} loading={loading} disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No subjects yet. Add the subjects each grade takes above.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true, csvOptions: { disableToolbarButton: true }, printOptions: { disableToolbarButton: true } } }} />
             </Box>
             <SubjectTeachersDialog subject={teachersFor} teachers={teacherOptions} onClose={() => setTeachersFor(null)} onSaved={fetchSubjects} />
 

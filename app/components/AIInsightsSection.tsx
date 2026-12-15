@@ -15,6 +15,7 @@ import {
     Alert,
     Grid
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import {
     AutoAwesome,
     TrendingUp,
@@ -23,6 +24,7 @@ import {
 } from '@mui/icons-material';
 import { motion, AnimatePresence } from 'framer-motion';
 
+import { formatDateTime } from '@/lib/format';
 interface AIInsightsSectionProps {
     childId?: string;
 }
@@ -118,7 +120,7 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
                                         </Box>
                                     </Stack>
 
-                                    <Paper sx={{ p: 2, bgcolor: 'primary.50', borderLeft: '4px solid', borderColor: 'primary.main' }}>
+                                    <Paper sx={{ p: 2, bgcolor: (t) => alpha(t.palette.primary.main, 0.08), borderLeft: '4px solid', borderColor: 'primary.main' }}>
                                         <Typography variant="subtitle2" color="primary" fontWeight="bold">Actionable Suggestion:</Typography>
                                         <Typography variant="body2">{insight.recommendation}</Typography>
                                     </Paper>
@@ -135,7 +137,7 @@ export default function AIInsightsSection({ childId }: AIInsightsSectionProps) {
                                             It is a simple guide, not a teacher&apos;s assessment.
                                         </Typography>
                                         <Typography variant="caption" color="text.secondary" display="block" mt={2}>
-                                            Worked out: {new Date().toLocaleString()}
+                                            Worked out: {formatDateTime(new Date())}
                                         </Typography>
                                     </CardContent>
                                 </Card>

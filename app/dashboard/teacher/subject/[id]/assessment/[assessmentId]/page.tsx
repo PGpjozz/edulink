@@ -28,6 +28,8 @@ import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import LoadingSkeleton from '@/app/components/ui/LoadingSkeleton';
+import { normaliseMark, useMarkGrid, useUnsavedWarning } from '@/app/components/useMarkGrid';
+import { formatDate } from '@/lib/format';
 import EmptyState from '@/app/components/ui/EmptyState';
 
 type Learner = {
@@ -151,6 +153,29 @@ export default function AssessmentGrading() {
         const before = saved[l.id];
         if (!before) return mark !== '';
         return mark !== before.mark || comment !== before.comment;
+    });
+
+    useUnsavedWarning(changed.length > 0);
+
+    // Column 0 = mark, column 1 = feedback.
+    const grid = useMarkGrid({
+        rows: visible.length,
+        cols: 2,
+        onPaste: (row, col, block) => {
+            const m = { ...marks };
+            const c = { ...comments };
+            block.forEach((cells, r) => {
+                const learner = visible[row + r];
+                if (!learner) return;
+                cells.forEach((value, k) => {
+                    if (col + k === 0) m[learner.id] = normaliseMark(value);
+                    else if (col + k === 1) c[learner.id] = value.slice(0, 1000);
+                });
+            });
+            setMarks(m);
+            setComments(c);
+            setMessage({ type: 'success', text: `Pasted ${block.length} row(s). Check them, then save.` });
+        },
     });
 
     const stats = useMemo(() => {
@@ -320,6 +345,7 @@ export default function AssessmentGrading() {
                         }
                         noPadding
                     >
+                        <Box ref={grid.ref} sx={{ overflowX: 'auto' }}>
                         <Table size="small">
                             <TableHead>
                                 <TableRow>
@@ -331,7 +357,7 @@ export default function AssessmentGrading() {
                                 </TableRow>
                             </TableHead>
                             <TableBody>
-                                {visible.map((learner) => {
+                                {visible.map((learner, rowIndex) => {
                                     const raw = marks[learner.id] ?? '';
                                     const err = errors[learner.id];
                                     const pct =
@@ -351,7 +377,7 @@ export default function AssessmentGrading() {
                                                 <TableCell>
                                                     {sub ? (
                                                         <MuiLink href={sub.fileUrl} target="_blank" rel="noopener noreferrer">
-                                                            Open ({new Date(sub.submittedAt).toLocaleDateString()})
+                                                            Open ({formatDate(sub.submittedAt)})
                                                         </MuiLink>
                                                     ) : (
                                                         <Chip size="small" label="Not handed in" />
@@ -361,12 +387,18 @@ export default function AssessmentGrading() {
                                             <TableCell>
                                                 <TextField
                                                     size="small"
-                                                    type="number"
                                                     value={raw}
                                                     error={!!err}
                                                     helperText={err ?? undefined}
-                                                    onChange={(e) => setMarks({ ...marks, [learner.id]: e.target.value })}
-                                                    inputProps={{ min: 0, max: total, step: 0.5, 'aria-label': 'Mark' }}
+                                                    onChange={(e) => setMarks({ ...marks, [learner.id]: normaliseMark(e.target.value) })}
+                                                    onKeyDown={grid.cellProps(rowIndex, 0).onKeyDown}
+                                                    onPaste={grid.cellProps(rowIndex, 0).onPaste}
+                                                    inputProps={{
+                                                        inputMode: 'decimal',
+                                                        'data-mark-cell': `${rowIndex}:0`,
+                                                        'aria-label': `Mark for ${learner.user.firstName} ${learner.user.lastName}, out of ${total}`,
+                                                    }}
+                                                    sx={{ width: 130 }}
                                                     InputProps={{
                                                         endAdornment: <InputAdornment position="end">/ {total}</InputAdornment>,
                                                     }}
@@ -386,7 +418,13 @@ export default function AssessmentGrading() {
                                                     placeholder="Optional"
                                                     value={comments[learner.id] || ''}
                                                     onChange={(e) => setComments({ ...comments, [learner.id]: e.target.value })}
-                                                    inputProps={{ maxLength: 1000 }}
+                                                    onKeyDown={grid.cellProps(rowIndex, 1).onKeyDown}
+                                                    onPaste={grid.cellProps(rowIndex, 1).onPaste}
+                                                    inputProps={{
+                                                        maxLength: 1000,
+                                                        'data-mark-cell': `${rowIndex}:1`,
+                                                        'aria-label': `Feedback for ${learner.user.firstName} ${learner.user.lastName}`,
+                                                    }}
                                                 />
                                             </TableCell>
                                         </TableRow>
@@ -394,8 +432,10 @@ export default function AssessmentGrading() {
                                 })}
                             </TableBody>
                         </Table>
+                        </Box>
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', p: 2 }}>
                             Leave a mark empty if the learner has not been marked. Clearing a saved mark removes it.
+                            Enter moves to the next learner; you can paste a column of marks from Excel or Google Sheets.
                         </Typography>
                     </ContentPanel>
                 )}

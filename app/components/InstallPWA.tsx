@@ -72,7 +72,7 @@ export default function InstallPWA() {
                     >
                         Install
                     </Button>
-                    <IconButton size="small" color="inherit" onClick={() => setShowBanner(false)}>
+                    <IconButton size="small" color="inherit" onClick={() => setShowBanner(false)} aria-label="Close">
                         <Close fontSize="small" />
                     </IconButton>
                 </Box>

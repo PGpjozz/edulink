@@ -36,6 +36,7 @@ import {
     Error as ErrorIcon
 } from '@mui/icons-material';
 
+import { formatDate } from '@/lib/format';
 interface SubjectHubProps {
     subjectId: string;
     role: string;
@@ -164,7 +165,7 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                                 <ListItem
                                     key={res.id}
                                     secondaryAction={
-                                        <IconButton edge="end" component="a" href={res.fileUrl} target="_blank">
+                                        <IconButton edge="end" component="a" href={res.fileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${res.title ?? "resource"}`}>
                                             <Download />
                                         </IconButton>
                                     }
@@ -172,7 +173,7 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                                     <ListItemIcon><InsertDriveFile /></ListItemIcon>
                                     <ListItemText
                                         primary={res.title}
-                                        secondary={new Date(res.createdAt).toLocaleDateString()}
+                                        secondary={formatDate(res.createdAt)}
                                     />
                                 </ListItem>
                             ))}
@@ -202,7 +203,7 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                                             primary={assess.title}
                                             secondary={
                                                 <>
-                                                    {`${assess.type} · ${handIn ? 'Due' : 'Date'}: ${new Date(assess.date).toLocaleDateString()} · out of ${assess.totalMarks}`}
+                                                    {`${assess.type} · ${handIn ? 'Due' : 'Date'}: ${formatDate(assess.date)} · out of ${assess.totalMarks}`}
                                                     {marked && (
                                                         <Typography component="span" display="block" variant="body2" color="success.main">
                                                             Marked: {mine.grade}/{assess.totalMarks}

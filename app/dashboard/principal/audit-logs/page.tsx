@@ -28,8 +28,31 @@ import {
 } from '@mui/icons-material';
 import { motion } from 'framer-motion';
 
+import { formatDateTime } from '@/lib/format';
+import { toCsv } from '@/lib/csv';
 export default function AuditLogsPage() {
     const [logs, setLogs] = useState<any[]>([]);
+
+    const exportCsv = () => {
+        const rows = [
+            ['When', 'User', 'Role', 'Action', 'Record', 'Details'],
+            ...logs.map((l: any) => [
+                formatDateTime(l.createdAt),
+                `${l.user?.firstName ?? ''} ${l.user?.lastName ?? ''}`.trim(),
+                l.user?.role ?? '',
+                l.action ?? '',
+                l.entity ?? '',
+                l.details ? JSON.stringify(l.details) : '',
+            ]),
+        ];
+        const blob = new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
     const [loading, setLoading] = useState(true);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(0);
@@ -66,32 +89,32 @@ export default function AuditLogsPage() {
                 <Box>
                     <Typography variant="h4" fontWeight="bold" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <History color="primary" fontSize="large" />
-                        Enterprise Audit Logs
+                        Audit log
                     </Typography>
-                    <Typography color="text.secondary">Monitor all sensitive actions and security events within your school.</Typography>
+                    <Typography color="text.secondary">Who changed what, and when.</Typography>
                 </Box>
                 <Stack direction="row" spacing={1}>
                     <Tooltip title="Refresh">
-                        <IconButton onClick={fetchLogs} size="large">
+                        <IconButton onClick={fetchLogs} size="large" aria-label="Refresh">
                             <Refresh />
                         </IconButton>
                     </Tooltip>
-                    <Tooltip title="Export CSV">
-                        <IconButton size="large">
+                    <Tooltip title="Download as CSV">
+                        <IconButton size="large" aria-label="Download audit log as CSV" onClick={exportCsv} disabled={!logs.length}>
                             <GetApp />
                         </IconButton>
                     </Tooltip>
                 </Stack>
             </Box>
 
-            <TableContainer component={Paper} sx={{ borderRadius: 3, boxShadow: '0 8px 32px rgba(0,0,0,0.08)', border: '1px solid rgba(0,0,0,0.05)' }}>
+            <TableContainer component={Paper} sx={{ borderRadius: 3, border: 1, borderColor: 'divider' }}>
                 <Table>
                     <TableHead sx={{ bgcolor: 'action.hover' }}>
                         <TableRow>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Timestamp</TableCell>
+                            <TableCell sx={{ fontWeight: 'bold' }}>When</TableCell>
                             <TableCell sx={{ fontWeight: 'bold' }}>User</TableCell>
                             <TableCell sx={{ fontWeight: 'bold' }}>Action</TableCell>
-                            <TableCell sx={{ fontWeight: 'bold' }}>Entity</TableCell>
+                            <TableCell sx={{ fontWeight: 'bold' }}>Record</TableCell>
                             <TableCell sx={{ fontWeight: 'bold' }}>Details</TableCell>
                         </TableRow>
                     </TableHead>
@@ -106,7 +129,7 @@ export default function AuditLogsPage() {
                             logs.map((log: any) => (
                                 <TableRow key={log.id} hover>
                                     <TableCell>
-                                        <Typography variant="body2">{new Date(log.createdAt).toLocaleString()}</Typography>
+                                        <Typography variant="body2">{formatDateTime(log.createdAt)}</Typography>
                                     </TableCell>
                                     <TableCell>
                                         <Box>
@@ -134,7 +157,7 @@ export default function AuditLogsPage() {
                                     </TableCell>
                                     <TableCell>
                                         <Tooltip title={JSON.stringify(log.details, null, 2)}>
-                                            <IconButton size="small">
+                                            <IconButton size="small" aria-label="Details">
                                                 <Info fontSize="small" color="action" />
                                             </IconButton>
                                         </Tooltip>

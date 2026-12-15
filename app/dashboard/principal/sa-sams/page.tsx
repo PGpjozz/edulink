@@ -28,6 +28,7 @@ import PageTransition from '@/app/components/ui/PageTransition';
 import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 import { toCsv } from '@/lib/csv';
 
+import HelpPanel from '@/app/components/ui/HelpPanel';
 type Schedule = {
     title: string;
     fileName: string;
@@ -110,6 +111,17 @@ export default function MarkSchedulesPage() {
                         </Box>
                     }
                 />
+
+                <Box className="no-print">
+                    <HelpPanel id="sa-sams">
+                        <ol>
+                            <li>Pick a class and term. Leave Subject empty for the class schedule (every subject&apos;s term mark), or pick a subject to see each task.</li>
+                            <li>Check the marks, then Download CSV or Print.</li>
+                            <li>In SA-SAMS, capture the marks per learner using the ID numbers in the schedule.</li>
+                        </ol>
+                        Term marks are weighted averages of the term&apos;s tasks, using the weights set on each assessment.
+                    </HelpPanel>
+                </Box>
 
                 <Box display="flex" gap={2} flexWrap="wrap" alignItems="center" mb={2} className="no-print">
                     <FormControl size="small" sx={{ minWidth: 160 }}>

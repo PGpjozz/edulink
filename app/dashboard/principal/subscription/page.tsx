@@ -39,6 +39,7 @@ import { motion } from 'framer-motion';
 import PayFastRedirect from '@/app/components/PayFastRedirect';
 import { startPayFastCheckout } from '@/lib/payfast-client';
 
+import { formatDate, formatMoney } from '@/lib/format';
 type SubscriptionData = {
     school: {
         name: string;
@@ -186,19 +187,19 @@ export default function SchoolSubscription() {
             field: 'totalAmount',
             headerName: 'Amount',
             width: 120,
-            valueFormatter: (v) => `R ${Number(v).toFixed(2)}`,
+            valueFormatter: (v) => formatMoney(v),
         },
         {
             field: 'baseAmount',
             headerName: 'Base',
             width: 100,
-            valueFormatter: (v) => `R ${Number(v).toFixed(2)}`,
+            valueFormatter: (v) => formatMoney(v),
         },
         {
             field: 'extraAmount',
             headerName: 'Overage',
             width: 100,
-            valueFormatter: (v) => (Number(v) > 0 ? `R ${Number(v).toFixed(2)}` : '—'),
+            valueFormatter: (v) => (Number(v) > 0 ? formatMoney(v) : '—'),
         },
         {
             field: 'statusLabel',
@@ -290,7 +291,7 @@ export default function SchoolSubscription() {
                                 <Chip label={school.tier} color="primary" size="small" />
                             </Box>
                             <Typography variant="h3" fontWeight="bold" gutterBottom>
-                                R {pricing.effectiveMonthlyFee.toLocaleString()}
+                                {formatMoney(pricing.effectiveMonthlyFee, { whole: true })}
                                 <Typography component="span" variant="subtitle1" color="text.secondary">
                                     {' '}
                                     /month
@@ -299,7 +300,7 @@ export default function SchoolSubscription() {
                             <Typography variant="body2" color="text.secondary" gutterBottom>
                                 {pricing.planDescription}
                                 {pricing.effectiveMonthlyFee !== pricing.tierDefaultFee && (
-                                    <> · Custom rate (tier default R{pricing.tierDefaultFee})</>
+                                    <> · Custom rate (tier default {formatMoney(pricing.tierDefaultFee, { whole: true })})</>
                                 )}
                             </Typography>
                             <Divider sx={{ my: 2 }} />
@@ -352,7 +353,7 @@ export default function SchoolSubscription() {
                                     </Typography>
                                     <Typography variant="body2" color="text.secondary">
                                         {school.currentPeriodEnd
-                                            ? `Current period ends ${new Date(school.currentPeriodEnd).toLocaleDateString('en-ZA')}`
+                                            ? `Current period ends ${formatDate(school.currentPeriodEnd)}`
                                             : school.subscriptionStatus === 'TRIALING'
                                               ? 'Trial period active'
                                               : 'Manage payment below'}
@@ -366,25 +367,25 @@ export default function SchoolSubscription() {
                                 </Typography>
                                 <List dense disablePadding>
                                     <ListItem disableGutters>
-                                        <ListItemText primary="Platform fee" secondary={`R ${estimate.baseAmount.toFixed(2)}`} />
+                                        <ListItemText primary="Platform fee" secondary={formatMoney(estimate.baseAmount)} />
                                     </ListItem>
                                     {estimate.extraLearners > 0 && (
                                         <ListItem disableGutters>
                                             <ListItemText
                                                 primary={`Learner overage (${estimate.extraLearners} × R${pricing.overagePerLearner})`}
-                                                secondary={`R ${estimate.extraAmount.toFixed(2)}`}
+                                                secondary={formatMoney(estimate.extraAmount)}
                                             />
                                         </ListItem>
                                     )}
                                     <ListItem disableGutters>
                                         <ListItemText
                                             primary={<Typography fontWeight={700}>Estimated total</Typography>}
-                                            secondary={`R ${estimate.totalAmount.toFixed(2)}`}
+                                            secondary={formatMoney(estimate.totalAmount)}
                                         />
                                     </ListItem>
                                 </List>
                                 <Typography variant="caption" color="text.secondary">
-                                    Overage applies above {limitLabel} learners at R{pricing.overagePerLearner}/learner.
+                                    Overage applies above {limitLabel} learners at {formatMoney(pricing.overagePerLearner)}/learner.
                                 </Typography>
                             </Paper>
 
@@ -428,7 +429,7 @@ export default function SchoolSubscription() {
                     >
                         {upgradeTiers.map((t) => (
                             <MenuItem key={t.tier} value={t.tier}>
-                                {t.label} — R{t.defaultMonthlyFee}/mo
+                                {t.label} — {formatMoney(t.defaultMonthlyFee, { whole: true })}/mo
                                 {t.learnerLimit ? ` · up to ${t.learnerLimit} learners` : ' · unlimited'}
                             </MenuItem>
                         ))}
