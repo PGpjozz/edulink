@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
+import { schoolLinks } from '@/lib/school-links';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson } from '@/lib/api-auth';
 import bcrypt from 'bcryptjs';
 import { validatePassword } from '@/lib/password';
 import { getTierDefaultFee, type BillingTier } from '@/lib/provider-pricing';
 import { sendEmail, onboardWelcomeEmailHtml } from '@/lib/email';
-import { BRAND_DEFAULTS } from '@/lib/branding';
 import { trialEndDate } from '@/lib/subscription';
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -130,6 +130,7 @@ export async function POST(req: Request) {
                         role: 'SCHOOL_OWNER',
                         schoolId: school.id,
                         isActive: true,
+                        mustChangePassword: true,
                     },
                 });
                 ownerId = owner.id;
@@ -148,6 +149,8 @@ export async function POST(req: Request) {
                     role: 'PRINCIPAL',
                     schoolId: school.id,
                     isActive: true,
+                    // The provider chose this password and handed it over: the principal picks their own at first sign-in.
+                    mustChangePassword: true,
                 },
             });
 
@@ -211,9 +214,7 @@ export async function POST(req: Request) {
             ...(result.ownerId
                 ? { owner: { id: result.ownerId, email: ownerEmail, welcomeEmailSent: ownerEmailSent } }
                 : {}),
-            applyUrl: subdomainValue
-                ? `https://${subdomainValue}.${BRAND_DEFAULTS.tenantRootDomain}/apply`
-                : null,
+            ...schoolLinks(subdomainValue),
         });
     } catch (error) {
         console.error('Error onboarding school:', error);

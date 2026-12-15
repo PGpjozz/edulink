@@ -7,6 +7,10 @@ import {
     Button,
     Chip,
     CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
     Divider,
     Drawer,
     Grid,
@@ -37,6 +41,9 @@ type SchoolDetail = {
     staffCount: number;
     effectiveMonthlyFee: number;
     applyUrl: string | null;
+    signInUrl: string | null;
+    subscriptionStatus: string;
+    trialEndsAt: string | null;
     health: { score: number; label: string; reasons: string[] };
     owner: { email: string; firstName: string; lastName: string } | null;
     principal: { email: string; firstName: string; lastName: string } | null;
@@ -69,6 +76,55 @@ export default function SchoolDetailDrawer({
         isActive: true,
     });
 
+    const [trialEnd, setTrialEnd] = useState('');
+    const [reloadKey, setReloadKey] = useState(0);
+
+    const copy = async (text: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setMessage('Link copied');
+        } catch {
+            setError('Could not copy. Select the link and copy it.');
+        }
+    };
+
+    const setTrial = async () => {
+        if (!schoolId || !trialEnd) return;
+        setError('');
+        setMessage('');
+        const res = await fetch(`/api/provider/schools/${schoolId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ trialEndsAt: trialEnd }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return setError(data.error || 'Could not set the trial');
+        setMessage(`Free until ${trialEnd}. No invoice is issued before then.`);
+        setReloadKey((k) => k + 1);
+        onUpdated();
+    };
+
+    const [settling, setSettling] = useState<{ billId: string; action: 'paid' | 'cancel'; amount: number } | null>(null);
+    const [note, setNote] = useState('');
+
+    const settleBill = async () => {
+        if (!settling) return;
+        const { billId, action } = settling;
+        setSettling(null);
+        setError('');
+        setMessage('');
+        const res = await fetch(`/api/provider/billing/${billId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(action === 'paid' ? { action, reference: note } : { action, reason: note }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return setError(data.error || 'Could not update the invoice');
+        setMessage(action === 'paid' ? 'Payment recorded' : 'Invoice cancelled');
+        setReloadKey((k) => k + 1);
+        onUpdated();
+    };
+
     useEffect(() => {
         if (!open || !schoolId) return;
         setLoading(true);
@@ -79,6 +135,7 @@ export default function SchoolDetailDrawer({
                 if (!data.school) throw new Error(data.error || 'Failed to load');
                 const s = data.school as SchoolDetail;
                 setDetail(s);
+                setTrialEnd(s.trialEndsAt ? new Date(s.trialEndsAt).toISOString().slice(0, 10) : '');
                 setForm({
                     name: s.name,
                     tier: s.tier,
@@ -90,7 +147,7 @@ export default function SchoolDetailDrawer({
             })
             .catch((e) => setError(e.message))
             .finally(() => setLoading(false));
-    }, [open, schoolId]);
+    }, [open, schoolId, reloadKey]);
 
     const save = async () => {
         if (!schoolId) return;
@@ -286,11 +343,57 @@ export default function SchoolDetailDrawer({
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                             Principal: {detail.principal?.email ?? '—'}
                         </Typography>
-                        {detail.applyUrl && (
-                            <Typography variant="body2" sx={{ mb: 2 }}>
-                                Apply link: {detail.applyUrl}
-                            </Typography>
+                        {[
+                            { label: 'Sign-in link for staff, parents and learners', url: detail.signInUrl },
+                            { label: 'Online admissions link for new parents', url: detail.applyUrl },
+                        ].map((l) =>
+                            l.url ? (
+                                <Box key={l.label} sx={{ mb: 1.5 }}>
+                                    <Typography variant="caption" color="text.secondary">{l.label}</Typography>
+                                    <Box display="flex" gap={1} alignItems="center">
+                                        <Typography variant="body2" sx={{ wordBreak: 'break-all', flexGrow: 1 }}>{l.url}</Typography>
+                                        <Button size="small" onClick={() => copy(l.url!)}>Copy</Button>
+                                    </Box>
+                                </Box>
+                            ) : null
                         )}
+                        {!detail.signInUrl && (
+                            <Alert severity="info" sx={{ mb: 2 }}>Set a subdomain (for example the school&apos;s short name) to get the school&apos;s own sign-in and admissions links.</Alert>
+                        )}
+
+                        <Divider sx={{ my: 2 }} />
+
+                        <Typography variant="subtitle2" fontWeight={700} gutterBottom>Free trial or pilot</Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            {detail.subscriptionStatus === 'TRIALING' && detail.trialEndsAt
+                                ? `Free until ${new Date(detail.trialEndsAt).toLocaleDateString('en-ZA')}. The first invoice is issued after that.`
+                                : `Status: ${detail.subscriptionStatus.toLowerCase().replace('_', ' ')}.`}
+                        </Typography>
+                        <Box display="flex" gap={1} alignItems="center" mb={2}>
+                            <TextField size="small" type="date" label="Free until" value={trialEnd} onChange={(e) => setTrialEnd(e.target.value)} InputLabelProps={{ shrink: true }} />
+                            <Button variant="outlined" onClick={setTrial} disabled={!trialEnd}>Set</Button>
+                        </Box>
+
+                        <Typography variant="subtitle2" fontWeight={700} gutterBottom>Invoices</Typography>
+                        {detail.billings.length === 0 && (
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>No invoices yet.</Typography>
+                        )}
+                        {detail.billings.map((b) => (
+                            <Box key={b.id} display="flex" alignItems="center" gap={1} flexWrap="wrap" sx={{ py: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
+                                <Typography variant="body2" sx={{ minWidth: 90 }}>{new Date(b.createdAt).toLocaleDateString('en-ZA')}</Typography>
+                                <Typography variant="body2" fontWeight={600} sx={{ minWidth: 90 }}>R {b.totalAmount.toFixed(2)}</Typography>
+                                <Chip size="small" label={b.status === 'ACTIVE' ? 'Paid' : b.status === 'PAST_DUE' ? 'Unpaid' : 'Cancelled'} color={b.status === 'ACTIVE' ? 'success' : b.status === 'PAST_DUE' ? 'warning' : 'default'} />
+                                <Box flexGrow={1} />
+                                {b.status === 'PAST_DUE' && (
+                                    <>
+                                        <Button size="small" onClick={() => { setNote(''); setSettling({ billId: b.id, action: 'paid', amount: b.totalAmount }); }}>Record payment</Button>
+                                        <Button size="small" color="inherit" onClick={() => { setNote(''); setSettling({ billId: b.id, action: 'cancel', amount: b.totalAmount }); }}>Cancel</Button>
+                                    </>
+                                )}
+                                <Button size="small" component="a" href={`/api/billing/${b.id}/invoice`} target="_blank" rel="noopener">Invoice</Button>
+                            </Box>
+                        ))}
+                        <Box sx={{ mb: 2 }} />
 
                         <Box display="flex" flexWrap="wrap" gap={1}>
                             <Button variant="contained" onClick={save} disabled={saving}>
@@ -306,6 +409,29 @@ export default function SchoolDetailDrawer({
                     </>
                 )}
             </Box>
+            <Dialog open={!!settling} onClose={() => setSettling(null)} maxWidth="xs" fullWidth>
+                <DialogTitle>{settling?.action === 'paid' ? 'Record a payment' : 'Cancel this invoice'}</DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        {settling?.action === 'paid'
+                            ? `Mark the R ${settling?.amount.toFixed(2)} invoice as paid, for a payment made by EFT or another way outside the app.`
+                            : `The R ${settling?.amount.toFixed(2)} invoice will not need to be paid.`}
+                    </Typography>
+                    <TextField
+                        autoFocus
+                        fullWidth
+                        label={settling?.action === 'paid' ? 'Payment reference (optional)' : 'Reason (optional)'}
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setSettling(null)}>Back</Button>
+                    <Button variant="contained" color={settling?.action === 'cancel' ? 'error' : 'primary'} onClick={settleBill}>
+                        {settling?.action === 'paid' ? 'Record payment' : 'Cancel invoice'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </Drawer>
     );
 }
