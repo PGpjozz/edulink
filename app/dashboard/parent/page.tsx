@@ -120,7 +120,10 @@ function ParentDashboardInner() {
                 )}
             </Paper>
 
-            <ParentChildBar />
+            {/* Phones already show this above the page (dashboard layout). */}
+            <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                <ParentChildBar />
+            </Box>
 
             {unread > 0 && (
                 <Alert

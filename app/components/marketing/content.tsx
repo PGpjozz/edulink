@@ -80,6 +80,36 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
     },
 ];
 
+/** Real screens from the demo school (made-up people; ID numbers hidden). Width and height are the image files' own. */
+export type Screen = { src: string; width: number; height: number; device: 'laptop' | 'tablet' | 'phone'; title: string; desc: string; alt: string };
+
+export const SCREENS: Screen[] = [
+    {
+        src: '/marketing/screens/principal-performance.png', width: 2560, height: 1600, device: 'laptop',
+        title: 'Principals see what stands out',
+        desc: 'The term average, who needs support and attendance, compared with last term and last year, with the classes and subjects to look at first.',
+        alt: 'The Performance page: average 59,5%, 81 learners needing support, 95,4% attendance, and a list of classes that dropped since last term',
+    },
+    {
+        src: '/marketing/screens/parent-home.png', width: 780, height: 1688, device: 'phone',
+        title: 'Parents see each child',
+        desc: 'Switch between children, open the report card or progress, and see fees due, on any phone.',
+        alt: 'A parent’s phone showing two children, the selected child’s grade, report card and progress buttons, and school fees due',
+    },
+    {
+        src: '/marketing/screens/teacher-register.png', width: 1640, height: 2200, device: 'tablet',
+        title: 'Teachers mark the register in seconds',
+        desc: 'Everyone starts present. Tap Late or Absent for the few who are not, then save.',
+        alt: 'The class register with Present, Late and Absent buttons beside each learner',
+    },
+    {
+        src: '/marketing/screens/messages.png', width: 2560, height: 1600, device: 'laptop',
+        title: 'Every conversation in one inbox',
+        desc: 'Staff, parents and learners in one place, with filters, search and read receipts. Parents’ WhatsApp replies land here too.',
+        alt: 'The Messages page with a list of chats and an open conversation between the principal and a head of department',
+    },
+];
+
 /** The Communication Centre section: what WhatsApp does for a school, and how it stays the school's own. */
 export const COMMUNICATION = {
     points: [

@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
-import { Container } from '@mui/material';
+import { Box, Container } from '@mui/material';
 import { Person } from '@mui/icons-material';
 import LearnerProgressView from '@/app/components/LearnerProgressView';
 import ParentChildBar from '@/app/components/ParentChildBar';
@@ -19,7 +19,10 @@ function ProgressInner() {
     return (
         <>
             <PageHeader title={`${selected.name}'s progress`} subtitle={`Grade ${selected.grade} · ${selected.className} — marks by subject, timetable, behaviour and the report card.`} />
-            <ParentChildBar />
+            {/* Phones already show this above the page (dashboard layout). */}
+            <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                <ParentChildBar />
+            </Box>
             <LearnerProgressView key={selected.id} childId={selected.id} hideHeader />
         </>
     );

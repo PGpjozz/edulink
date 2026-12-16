@@ -32,7 +32,7 @@ import { CheckCircle, Close, DoneAll, ExpandMore, Menu as MenuIcon, WhatsApp } f
 import { getTheme } from '@/app/theme/theme';
 import { BRAND } from '@/lib/branding';
 import BrandLogo from '@/app/components/BrandLogo';
-import { AUDIENCES, COMMUNICATION, FAQ, FEATURE_GROUPS, NAV, STEPS, WHY } from './content';
+import { AUDIENCES, COMMUNICATION, FAQ, FEATURE_GROUPS, NAV, SCREENS, STEPS, WHY, type Screen } from './content';
 
 // The public site keeps its own palette: the signed-in school theme (and dark
 // mode) would put light text on these light backgrounds.
@@ -150,6 +150,33 @@ function WhatsAppPreview() {
                 {bubble(false, 'Yes please, and a water bottle. – Mrs Dlamini', '09:18')}
             </Stack>
         </Paper>
+    );
+}
+
+/** A real screen in a simple device frame. */
+function DeviceShot({ shot }: { shot: Screen }) {
+    const phone = shot.device === 'phone';
+    const frame = phone
+        ? { p: 1, borderRadius: 5, bgcolor: '#0f172a', maxWidth: 260, mx: 'auto' }
+        : { p: shot.device === 'tablet' ? 1.25 : 0, pt: shot.device === 'laptop' ? 3 : 1.25, borderRadius: 3, bgcolor: shot.device === 'tablet' ? '#0f172a' : '#e2e8f0', position: 'relative' as const, maxWidth: shot.device === 'tablet' ? 380 : undefined, mx: 'auto' };
+    return (
+        <Box sx={{ ...frame, boxShadow: '0 20px 45px rgba(15,39,68,0.18)' }}>
+            {shot.device === 'laptop' && (
+                <Stack direction="row" spacing={0.75} sx={{ position: 'absolute', top: 9, left: 12 }} aria-hidden>
+                    {['#f87171', '#fbbf24', '#34d399'].map((c) => <Box key={c} sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: c }} />)}
+                </Stack>
+            )}
+            <Box sx={{ borderRadius: phone ? 4 : shot.device === 'tablet' ? 2 : '0 0 12px 12px', overflow: 'hidden', bgcolor: '#fff', lineHeight: 0 }}>
+                <Image
+                    src={shot.src}
+                    alt={shot.alt}
+                    width={shot.width}
+                    height={shot.height}
+                    sizes={phone ? '260px' : shot.device === 'tablet' ? '380px' : '(max-width: 900px) 100vw, 760px'}
+                    style={{ width: '100%', height: 'auto' }}
+                />
+            </Box>
+        </Box>
     );
 }
 
@@ -348,6 +375,24 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                     </Box>
                                 ))}
                             </Stack>
+                        </Container>
+                    </Box>
+
+                    {/* Real screens */}
+                    <Box id="screens" sx={{ ...section, bgcolor: 'grey.50' }}>
+                        <Container maxWidth="lg">
+                            <SectionTitle kicker="See it working" title="Real screens, not drawings" desc="These are from our demo school, with made-up learners and staff. Your school sees its own name, logo and colours." />
+                            <Grid container spacing={{ xs: 6, md: 5 }} alignItems="center">
+                                {SCREENS.map((shot) => (
+                                    <Grid key={shot.src} size={{ xs: 12, md: shot.device === 'laptop' ? 8 : 4 }}>
+                                        <DeviceShot shot={shot} />
+                                        <Box sx={{ mt: 2.5, maxWidth: shot.device === 'laptop' ? 620 : 360, mx: shot.device === 'laptop' ? 0 : 'auto' }}>
+                                            <Typography fontWeight={700} component="h3" gutterBottom>{shot.title}</Typography>
+                                            <Typography variant="body2" color="text.secondary">{shot.desc}</Typography>
+                                        </Box>
+                                    </Grid>
+                                ))}
+                            </Grid>
                         </Container>
                     </Box>
 
