@@ -157,7 +157,11 @@ export const authOptions: NextAuthOptions = {
                     throw new Error("School account is inactive. Contact your administrator.");
                 }
 
-                const passwordMatch = await bcrypt.compare(password, user.password);
+                // Exactly as typed first; then without spaces at the ends, which phones and copy-paste add.
+                let passwordMatch = await bcrypt.compare(password, user.password);
+                if (!passwordMatch && password.trim() !== password && password.trim()) {
+                    passwordMatch = await bcrypt.compare(password.trim(), user.password);
+                }
                 if (!passwordMatch) {
                     throw new Error("Invalid credentials");
                 }

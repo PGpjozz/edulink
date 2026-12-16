@@ -3,14 +3,21 @@ import {
     AutoAwesome,
     BarChart,
     Campaign,
+    EmojiEvents,
     EventAvailable,
     EventRepeat,
+    Forum,
+    Groups,
     HowToReg,
+    Inventory2,
     MenuBook,
-    NotificationsActive,
+    Payments,
+    Quiz,
     RateReview,
+    SummarizeOutlined,
     TableChart,
     UploadFile,
+    WhatsApp,
 } from '@mui/icons-material';
 import type { ReactNode } from 'react';
 
@@ -18,6 +25,7 @@ import type { ReactNode } from 'react';
 
 export const NAV = [
     { label: 'Features', href: '#features' },
+    { label: 'WhatsApp', href: '#communication' },
     { label: 'Why BrightCampus', href: '#why' },
     { label: 'Pricing', href: '#pricing' },
     { label: 'FAQ', href: '#faq' },
@@ -30,53 +38,79 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
     {
         title: 'The school day',
         items: [
-            { icon: <EventAvailable />, title: 'Attendance registers', desc: 'Teachers mark the register in class on a phone or laptop. Monthly registers download to Excel.' },
+            { icon: <EventAvailable />, title: 'Attendance registers', desc: 'Teachers mark the register in class on a phone or laptop. Parents can be told about absences straight away, and monthly registers download to Excel.' },
             { icon: <Assignment />, title: 'Homework', desc: 'Teachers set work for the classes they teach. Learners hand in online, teachers mark, parents see it all.' },
             { icon: <TableChart />, title: 'Timetables', desc: 'Build the school timetable once. Teachers, learners and parents each see their own week.' },
         ],
     },
     {
-        title: 'Marks and reports',
+        title: 'Teaching and assessment',
         items: [
             { icon: <MenuBook />, title: 'Gradebook', desc: 'Weighted term marks per subject. Paste marks straight from a spreadsheet.' },
-            { icon: <RateReview />, title: 'Report cards and comments', desc: 'Term reports with teacher comments, ready to print or read on a phone.' },
-            { icon: <BarChart />, title: 'SA-SAMS mark schedules', desc: 'Class and subject mark schedules with ID numbers, ready to capture in SA-SAMS or download to Excel.' },
+            { icon: <Quiz />, title: 'Online quizzes', desc: 'Multiple-choice quizzes with an optional time limit. Marked the moment a learner submits, and teachers can edit them later.' },
+            { icon: <EmojiEvents />, title: 'Behaviour and house points', desc: 'Record merits and concerns, run house points, and let learners earn badges.' },
         ],
     },
     {
-        title: 'The school office',
+        title: 'Reports and results',
         items: [
-            { icon: <HowToReg />, title: 'Online admissions', desc: 'Parents apply on your school’s own page. You review applications in one list.' },
-            { icon: <UploadFile />, title: 'Import from Excel', desc: 'Load learners, parents and staff from a spreadsheet. Every row is checked before anything is saved.' },
-            { icon: <EventRepeat />, title: 'Year end', desc: 'Promote, repeat or release learners in a few clicks, with marks on screen and an undo.' },
+            { icon: <RateReview />, title: 'Report cards and comments', desc: 'Term and full-year reports with teacher comments, ready to print or read on a phone.' },
+            { icon: <BarChart />, title: 'SA-SAMS mark schedules', desc: 'Class and subject mark schedules with ID numbers, ready to capture in SA-SAMS or download to Excel.' },
+            { icon: <AutoAwesome />, title: 'Performance analytics', desc: 'Results by learner, class, subject and department, so principals and HODs see who needs help. Learners get an AI study advisor.' },
         ],
     },
     {
         title: 'Parents and communication',
         items: [
-            { icon: <NotificationsActive />, title: 'Parent notifications', desc: 'Parents hear about new marks, homework, due dates and absences.' },
-            { icon: <Campaign />, title: 'Announcements and messages', desc: 'Reach the whole school, a grade, a class or one family.' },
-            { icon: <AutoAwesome />, title: 'Data hub and study advisor', desc: 'See results across the school, and give learners an AI study advisor.' },
+            { icon: <WhatsApp />, title: 'WhatsApp on your school’s number', desc: 'Send messages and announcements to parents on WhatsApp from your school’s own WhatsApp Business number. Parents reply, and the reply lands in BrightCampus.' },
+            { icon: <Campaign />, title: 'Announcements', desc: 'Reach the whole school, a grade, a class or one family. Send now or schedule for later, and see how many were delivered and read.' },
+            { icon: <Groups />, title: 'Parent-teacher meetings', desc: 'Open meeting slots and let parents book their own time. Reschedule a session and every booking moves with it.' },
+        ],
+    },
+    {
+        title: 'The school office',
+        items: [
+            { icon: <Payments />, title: 'School fees', desc: 'Fee statements per learner, payments recorded against the oldest fees first, and parents see their balance on their phone.' },
+            { icon: <HowToReg />, title: 'Online admissions', desc: 'Parents apply on your school’s own page. You review applications in one list.' },
+            { icon: <Inventory2 />, title: 'Library and assets', desc: 'Keep track of textbooks, library books and equipment, and who has borrowed what.' },
+            { icon: <SummarizeOutlined />, title: 'Staff reports', desc: 'Teachers send weekly reports, concerns and requests to their HOD and the principal, and see when they are dealt with.' },
+            { icon: <UploadFile />, title: 'Import from Excel', desc: 'Load learners, parents and staff from a spreadsheet. Every row is checked before anything is saved.' },
+            { icon: <EventRepeat />, title: 'Year end', desc: 'Promote, repeat or release learners in a few clicks, with marks on screen and an undo.' },
         ],
     },
 ];
 
+/** The Communication Centre section: what WhatsApp does for a school, and how it stays the school's own. */
+export const COMMUNICATION = {
+    points: [
+        { icon: <WhatsApp />, title: 'Your number, not ours', desc: 'Each school connects its own WhatsApp Business number. Parents see your school’s name, never a shared BrightCampus number.' },
+        { icon: <Forum />, title: 'Replies come back to you', desc: 'When a parent answers on WhatsApp, the reply arrives in the teacher’s BrightCampus inbox, in the same conversation.' },
+        { icon: <Campaign />, title: 'App, WhatsApp or both', desc: 'Choose the channel for each message or announcement. Parents not on WhatsApp still get it in the app.' },
+        { icon: <EventAvailable />, title: 'Automatic alerts', desc: 'Optionally tell parents on WhatsApp when their child is absent or a new fee is charged.' },
+    ],
+    trust: [
+        'Parents choose to receive WhatsApp updates and can reply STOP at any time',
+        'Delivered and read ticks on every message',
+        'A monthly message limit you set',
+    ],
+};
+
 export const AUDIENCES = [
     {
         title: 'Principals',
-        desc: 'One overview of classes, staff and learners. A setup checklist, year end with undo, and every list downloadable to Excel.',
+        desc: 'One overview of classes, staff, results and fees. Performance by department, staff reports in one place, year end with undo, and every list downloadable to Excel.',
         image: '/marketing/principal-office.jpg',
         alt: 'A principal reading a class list in her office',
     },
     {
         title: 'Teachers',
-        desc: 'Only the classes and subjects you teach. Mark the register, set homework, and enter marks the way you would in a spreadsheet.',
+        desc: 'Only the classes and subjects you teach. Mark the register, set homework and quizzes, enter marks like a spreadsheet, and message parents in the app or on WhatsApp.',
         image: '/marketing/teacher-register.jpg',
         alt: 'A teacher marking the register beside a laptop',
     },
     {
         title: 'Parents',
-        desc: 'Sign in on a phone and see today: homework due, new marks and attendance, for each of your children.',
+        desc: 'Sign in on a phone and see today for each of your children, even at different schools: homework, marks, attendance, reports and fees. Get school updates on WhatsApp if you choose.',
         image: '/marketing/parent-phone.jpg',
         alt: 'A parent checking a school message on a phone',
     },
@@ -85,7 +119,7 @@ export const AUDIENCES = [
 export const WHY = [
     {
         title: 'Made for South African schools',
-        desc: 'Four school terms, SA ID numbers, SA-SAMS mark schedules, rand amounts and dates the way South Africans write them.',
+        desc: 'Four school terms, SA ID numbers, SA-SAMS mark schedules, HODs and departments, rand amounts and dates the way South Africans write them.',
     },
     {
         title: 'Works on any phone',
@@ -97,7 +131,7 @@ export const WHY = [
     },
     {
         title: 'Privacy built in',
-        desc: 'Each school’s data is kept apart, people see only what their role allows, and changes are recorded in an audit log. Made with POPIA in mind.',
+        desc: 'Each school’s data is kept apart, people see only what their role allows, and changes are recorded in an audit log. WhatsApp only reaches parents who agreed to it. Made with POPIA in mind.',
     },
 ];
 
@@ -143,6 +177,22 @@ export const FAQ = [
     {
         q: 'What happens at the end of the year?',
         a: 'The year-end tool promotes learners to their next class, keeps those who repeat, and releases those who leave, with their marks on screen. Last year’s class lists and marks stay available, and you can undo.',
+    },
+    {
+        q: 'How does WhatsApp work with BrightCampus?',
+        a: 'Your school connects its own WhatsApp Business number in a few steps from the WhatsApp page. Teachers and the office then choose to send a message or announcement in the app, on WhatsApp or both. Parents who reply on WhatsApp are answered from BrightCampus. Where WhatsApp charges for messages, Meta bills the school’s own WhatsApp Business account.',
+    },
+    {
+        q: 'Do parents have to use WhatsApp?',
+        a: 'No. Parents choose whether to receive WhatsApp updates and can reply STOP at any time. Everything sent on WhatsApp is also available in the app.',
+    },
+    {
+        q: 'Can we manage school fees?',
+        a: 'Yes. Set up fees, record payments as they come in (EFT, cash, card or debit order), and each parent sees a statement with their balance and payment reference. Past years stay exactly as they were.',
+    },
+    {
+        q: 'What if a parent has children at two schools?',
+        a: 'If both schools use BrightCampus, the parent signs in once and switches between their children and schools.',
     },
     {
         q: 'Can it carry our school’s name and logo?',

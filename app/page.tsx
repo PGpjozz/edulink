@@ -5,7 +5,7 @@ import { BRAND } from '@/lib/branding';
 import { PRICE_PER_LEARNER } from '@/lib/provider-pricing';
 import { siteUrl } from '@/lib/site-url';
 
-const description = `School management for South African schools: attendance, homework, marks, reports, timetables and parent updates in one app. R${PRICE_PER_LEARNER.toFixed(2).replace(".", ",")} per learner per month, every feature included.`;
+const description = `School management for South African schools: attendance, homework, marks, reports, fees and parent updates on WhatsApp, in one app. R${PRICE_PER_LEARNER.toFixed(2).replace(".", ",")} per learner per month, every feature included.`;
 
 export const metadata: Metadata = {
     title: `${BRAND.name}: school management for South African schools`,

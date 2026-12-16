@@ -28,16 +28,17 @@ import {
     Typography,
 } from '@mui/material';
 import { createTheme, ThemeProvider, alpha } from '@mui/material/styles';
-import { CheckCircle, Close, ExpandMore, Menu as MenuIcon } from '@mui/icons-material';
+import { CheckCircle, Close, DoneAll, ExpandMore, Menu as MenuIcon, WhatsApp } from '@mui/icons-material';
 import { getTheme } from '@/app/theme/theme';
 import { BRAND } from '@/lib/branding';
 import BrandLogo from '@/app/components/BrandLogo';
-import { AUDIENCES, FAQ, FEATURE_GROUPS, NAV, STEPS, WHY } from './content';
+import { AUDIENCES, COMMUNICATION, FAQ, FEATURE_GROUPS, NAV, STEPS, WHY } from './content';
 
 // The public site keeps its own palette: the signed-in school theme (and dark
 // mode) would put light text on these light backgrounds.
 const BRAND_MAIN = '#9a3412';
 const NAVY = '#0f2744';
+const WA_GREEN = '#1a7f4b'; // WhatsApp-like green, dark enough for white text and AA on white
 const siteTheme = createTheme(getTheme('light', BRAND_MAIN), {
     palette: {
         primary: { main: BRAND_MAIN, dark: '#7c2d12', light: '#c2410c', contrastText: '#ffffff' },
@@ -97,6 +98,20 @@ function ProductPreview() {
                 sx={{ position: 'absolute', right: { xs: 12, md: 0 }, top: { xs: 16, md: 48 }, width: { xs: 220, sm: 250 }, p: 2, borderRadius: 3 }}
             >
                 <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+                    <WhatsApp sx={{ fontSize: 18, color: WA_GREEN }} />
+                    <Typography variant="caption" fontWeight={700}>Your school · WhatsApp</Typography>
+                </Stack>
+                <Typography variant="body2">Attendance notice: Sipho arrived late today, 08:25.</Typography>
+                <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" sx={{ mt: 0.5 }}>
+                    <Typography variant="caption" color="text.secondary">08:26</Typography>
+                    <DoneAll sx={{ fontSize: 16, color: '#2563eb' }} />
+                </Stack>
+            </Paper>
+            <Paper
+                elevation={8}
+                sx={{ position: 'absolute', right: { xs: 24, md: 24 }, bottom: { xs: 70, md: 90 }, width: { xs: 200, sm: 230 }, p: 2, borderRadius: 3, display: { xs: 'none', sm: 'block' } }}
+            >
+                <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
                     <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
                     <Typography variant="caption" fontWeight={700}>New homework: Mathematics</Typography>
                 </Stack>
@@ -104,6 +119,37 @@ function ProductPreview() {
                 <Typography variant="caption" color="text.secondary">Due tomorrow, 08:00</Typography>
             </Paper>
         </Box>
+    );
+}
+
+/** A stylised WhatsApp conversation: an announcement out, a parent's reply back into BrightCampus. Not a screenshot. */
+function WhatsAppPreview() {
+    const bubble = (mine: boolean, text: string, time: string) => (
+        <Box sx={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', bgcolor: mine ? '#d9fdd3' : '#ffffff', borderRadius: 2, px: 1.5, py: 1, boxShadow: '0 1px 1px rgba(0,0,0,0.08)' }}>
+            <Typography variant="body2" sx={{ color: '#0f172a' }}>{text}</Typography>
+            <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end">
+                <Typography variant="caption" sx={{ color: '#475569' }}>{time}</Typography>
+                {mine && <DoneAll sx={{ fontSize: 15, color: '#2563eb' }} />}
+            </Stack>
+        </Box>
+    );
+    return (
+        <Paper aria-hidden elevation={6} sx={{ borderRadius: 4, overflow: 'hidden', maxWidth: 440, mx: 'auto' }}>
+            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ bgcolor: WA_GREEN, color: '#fff', px: 2, py: 1.5 }}>
+                <Box sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: 'rgba(255,255,255,0.2)', display: 'grid', placeItems: 'center' }}>
+                    <WhatsApp fontSize="small" />
+                </Box>
+                <Box>
+                    <Typography fontWeight={700} variant="body2">Your school</Typography>
+                    <Typography variant="caption" sx={{ opacity: 0.85 }}>Business account</Typography>
+                </Box>
+            </Stack>
+            <Stack spacing={1} sx={{ bgcolor: '#efeae2', p: 2 }}>
+                {bubble(false, 'Announcement from Your school: Sports day is on Friday 14 March. Learners wear house colours. More details are in BrightCampus.', '09:02')}
+                {bubble(true, 'Thank you. Does she need to bring lunch?', '09:15')}
+                {bubble(false, 'Yes please, and a water bottle. – Mrs Dlamini', '09:18')}
+            </Stack>
+        </Paper>
     );
 }
 
@@ -256,14 +302,14 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                         The whole school day, in one simple app.
                                     </Typography>
                                     <Typography sx={{ fontSize: { xs: '1.1rem', md: '1.25rem' }, color: 'text.secondary', maxWidth: 560, mb: 4 }}>
-                                        Registers, homework, marks, reports and parent updates for principals, teachers and parents. It works on any phone, carries your school&apos;s own look, and costs {price} per learner a month.
+                                        Registers, homework, marks, reports, fees and parent updates, with messages reaching parents on WhatsApp from your school&apos;s own number. It works on any phone, carries your school&apos;s own look, and costs {price} per learner a month.
                                     </Typography>
                                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} mb={4}>
                                         <Button href="#contact" variant="contained" size="large" sx={{ px: 4 }}>Book a demo</Button>
                                         <Button href="#pricing" variant="outlined" size="large" sx={{ px: 4 }}>See pricing</Button>
                                     </Stack>
                                     <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
-                                        {['Every feature included', 'No app download needed', 'SA-SAMS mark schedules'].map((t) => (
+                                        {['Every feature included', 'WhatsApp on your own number', 'No app download needed', 'SA-SAMS mark schedules'].map((t) => (
                                             <Stack key={t} direction="row" spacing={0.75} alignItems="center">
                                                 <CheckCircle sx={{ fontSize: 18, color: 'success.main' }} />
                                                 <Typography variant="body2" fontWeight={600}>{t}</Typography>
@@ -302,6 +348,39 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                     </Box>
                                 ))}
                             </Stack>
+                        </Container>
+                    </Box>
+
+                    {/* Communication Centre */}
+                    <Box id="communication" sx={{ ...section, bgcolor: '#f0f7f3' }}>
+                        <Container maxWidth="lg">
+                            <Grid container spacing={{ xs: 5, md: 6 }} alignItems="center">
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <SectionTitle kicker="Communication Centre" title="Reach parents where they already are" desc="Parents read WhatsApp. BrightCampus sends messages, announcements and alerts there from your school's own number, and brings their replies back to the right teacher." />
+                                    <Grid container spacing={2.5}>
+                                        {COMMUNICATION.points.map((p) => (
+                                            <Grid size={{ xs: 12, sm: 6 }} key={p.title}>
+                                                <Box sx={{ width: 40, height: 40, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(WA_GREEN, 0.12), color: WA_GREEN, mb: 1.5 }}>
+                                                    {p.icon}
+                                                </Box>
+                                                <Typography fontWeight={700} gutterBottom component="h3">{p.title}</Typography>
+                                                <Typography variant="body2" color="text.secondary">{p.desc}</Typography>
+                                            </Grid>
+                                        ))}
+                                    </Grid>
+                                </Grid>
+                                <Grid size={{ xs: 12, md: 6 }}>
+                                    <WhatsAppPreview />
+                                    <Stack spacing={1} sx={{ mt: 3 }}>
+                                        {COMMUNICATION.trust.map((t) => (
+                                            <Stack key={t} direction="row" spacing={1} alignItems="flex-start">
+                                                <CheckCircle sx={{ fontSize: 18, color: WA_GREEN, mt: 0.2 }} />
+                                                <Typography variant="body2" fontWeight={600}>{t}</Typography>
+                                            </Stack>
+                                        ))}
+                                    </Stack>
+                                </Grid>
+                            </Grid>
                         </Container>
                     </Box>
 
@@ -382,6 +461,7 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                                 'Pay only for active learners',
                                                 'Help to set up your classes and learners',
                                                 'Your school’s logo, colours and web address',
+                                                'WhatsApp from your school’s own number',
                                             ].map((t) => (
                                                 <Stack key={t} direction="row" spacing={1} alignItems="flex-start">
                                                     <CheckCircle sx={{ fontSize: 20, color: 'success.main', mt: 0.2 }} />
