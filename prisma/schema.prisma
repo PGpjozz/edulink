@@ -430,14 +430,15 @@ model Message {
   waStatus       String?
   /// Why WhatsApp failed or was skipped, in words a person can act on.
   waError        String?
-  /// Meta's message id (wamid), for replies that came in on WhatsApp.
-  waMessageId    String?       @unique
+  /// Meta's message id (wamid), for replies that came in on WhatsApp. Duplicates are stopped by whatsapp_webhook_events.
+  waMessageId    String?
   /// [{ kind: "image" | "document" | "audio" | "video" | "link", name, url?, mediaId?, mimeType? }]
   attachments    Json?
 
   @@index([recipientId])
   @@index([senderId])
   @@index([schoolId, createdAt])
+  @@index([waMessageId])
   @@map("messages")
 }
 
