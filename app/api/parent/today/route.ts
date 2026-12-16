@@ -22,13 +22,14 @@ export async function GET(req: Request) {
     try {
         const parent = await prisma.parentProfile.findUnique({ where: { userId: auth.userId }, select: { learnerIds: true } });
         const asked = new URL(req.url).searchParams.get('childId');
-        const childId = asked && parent?.learnerIds.includes(asked) ? asked : parent?.learnerIds[0];
-        if (!childId) return NextResponse.json({ child: null });
+        if (!parent?.learnerIds.length) return NextResponse.json({ child: null });
 
-        const learner = await prisma.learnerProfile.findFirst({
-            where: { id: childId, user: { schoolId: auth.schoolId as string } },
-            select: { id: true, classId: true, user: { select: { firstName: true } } },
+        // ?childId= may be the child's user id or learner profile id. Only children at the school being viewed.
+        const mine = await prisma.learnerProfile.findMany({
+            where: { id: { in: parent.learnerIds }, user: { schoolId: auth.schoolId as string } },
+            select: { id: true, userId: true, classId: true, user: { select: { firstName: true } } },
         });
+        const learner = (asked && mine.find((l) => l.id === asked || l.userId === asked)) || mine[0];
         if (!learner) return NextResponse.json({ child: null });
 
         const now = new Date();
@@ -68,7 +69,7 @@ export async function GET(req: Request) {
 
         const todayRecord = attendance.find((a) => a.date >= today);
         return NextResponse.json({
-            child: { id: learner.id, firstName: learner.user.firstName },
+            child: { id: learner.userId, profileId: learner.id, firstName: learner.user.firstName },
             overdue: homework.filter((h) => h.dueDate < today).map((h) => ({ id: h.id, title: h.title, subject: h.subject?.name ?? null, dueDate: h.dueDate })),
             dueSoon: homework.filter((h) => h.dueDate >= today).map((h) => ({ id: h.id, title: h.title, subject: h.subject?.name ?? null, dueDate: h.dueDate })),
             marks: grades.map((g) => ({

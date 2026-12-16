@@ -4,8 +4,11 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
 import { classScopeWhere, getStaffContext, subjectScopeWhere } from '@/lib/staff-context';
+import { messagingDirectory } from '@/lib/directory';
 
 export type SearchHit = { kind: 'person' | 'class' | 'subject' | 'child'; id: string; label: string; detail: string; href: string };
+
+const matchesAll = (words: string[], text: string) => words.every((w) => text.toLowerCase().includes(w.toLowerCase()));
 
 const ROLE_LABEL: Record<string, string> = {
     LEARNER: 'Learner',
@@ -69,7 +72,9 @@ export async function GET(req: Request) {
                     id: u.id,
                     label: name,
                     detail: [ROLE_LABEL[u.role] ?? u.role, cls, u.isActive ? null : 'inactive'].filter(Boolean).join(' · '),
-                    href: `/dashboard/principal/users?q=${encodeURIComponent(name)}`,
+                    href: u.role === 'LEARNER'
+                        ? `/dashboard/principal/learners?q=${encodeURIComponent(name)}`
+                        : `/dashboard/principal/users?q=${encodeURIComponent(name)}`,
                 });
             }
             for (const c of classes) {
@@ -100,6 +105,17 @@ export async function GET(req: Request) {
             for (const c of classes) {
                 hits.push({ kind: 'class', id: c.id, label: c.name, detail: 'Class register', href: `/dashboard/teacher/class/${c.id}/attendance` });
             }
+            // Learners they teach, their parents and colleagues: open My learners, or a chat.
+            const people = (await messagingDirectory(auth)).filter((e) => matchesAll(words, `${e.firstName} ${e.lastName} ${e.label}`)).slice(0, 10);
+            for (const e of people) {
+                hits.push({
+                    kind: 'person',
+                    id: e.id,
+                    label: `${e.firstName} ${e.lastName}`,
+                    detail: e.label,
+                    href: e.role === 'LEARNER' ? `/dashboard/teacher/learners?q=${encodeURIComponent(`${e.firstName} ${e.lastName}`)}` : `/dashboard/messages?to=${e.id}`,
+                });
+            }
         } else if (auth.role === 'PARENT') {
             const parent = await prisma.parentProfile.findUnique({ where: { userId: auth.userId }, select: { learnerIds: true } });
             const children = parent?.learnerIds?.length
@@ -108,7 +124,7 @@ export async function GET(req: Request) {
                           id: { in: parent.learnerIds },
                           user: { schoolId, AND: nameMatch(['firstName', 'lastName']) as Prisma.UserWhereInput[] },
                       },
-                      select: { id: true, user: { select: { firstName: true, lastName: true } }, class: { select: { name: true } } },
+                      select: { id: true, userId: true, user: { select: { firstName: true, lastName: true } }, class: { select: { name: true } } },
                   })
                 : [];
             for (const c of children) {
@@ -117,8 +133,16 @@ export async function GET(req: Request) {
                     id: c.id,
                     label: `${c.user.firstName} ${c.user.lastName}`,
                     detail: c.class?.name ? `Class ${c.class.name}` : 'My child',
-                    href: `/dashboard/parent/child/${c.id}`,
+                    href: `/dashboard/parent/progress?childId=${c.userId}`,
                 });
+            }
+        }
+
+        // Parents and learners: the teachers and staff they may message.
+        if (auth.role === 'PARENT' || auth.role === 'LEARNER') {
+            const staff = (await messagingDirectory(auth)).filter((e) => matchesAll(words, `${e.firstName} ${e.lastName} ${e.label}`)).slice(0, 8);
+            for (const e of staff) {
+                hits.push({ kind: 'person', id: e.id, label: `${e.firstName} ${e.lastName}`, detail: e.label, href: `/dashboard/messages?to=${e.id}` });
             }
         }
         return NextResponse.json({ hits });

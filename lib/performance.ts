@@ -83,7 +83,7 @@ export async function performanceReport(auth: AuthContext, scope: Scope, query: 
         if (period.year >= currentYear) {
             return prisma.learnerProfile.findMany({
                 where: { user: { schoolId, deletedAt: null, isActive: true }, classId: { not: null } },
-                select: { id: true, classId: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
+                select: { id: true, userId: true, classId: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
             });
         }
         const history = await prisma.learnerClassHistory.findMany({
@@ -93,7 +93,7 @@ export async function performanceReport(auth: AuthContext, scope: Scope, query: 
         const classOf = new Map(history.map((h) => [h.learnerId, h.classId]));
         const profiles = await prisma.learnerProfile.findMany({
             where: { id: { in: [...classOf.keys()] }, user: { schoolId, deletedAt: null } },
-            select: { id: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
+            select: { id: true, userId: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
         });
         return profiles.map((p) => ({ ...p, classId: classOf.get(p.id) ?? null }));
     }
@@ -374,6 +374,46 @@ export async function performanceReport(auth: AuthContext, scope: Scope, query: 
         .filter((r) => r.subjectsBelow40 > 0)
         .sort((a, b) => b.subjectsBelow40 - a.subjectsBelow40 || (a.average ?? 0) - (b.average ?? 0));
 
+    // ---- Every learner in view, ranked by their average across the subjects in view.
+    const learnerRows = [...scopedClassIds]
+        .flatMap((cid) => learnersByClass.get(cid) ?? [])
+        .filter((id, i, all) => all.indexOf(id) === i)
+        .map((learnerId) => {
+            const l = learnerById.get(learnerId)!;
+            const list = byLearner.get(learnerId) ?? [];
+            const sorted = [...list].sort((a, b) => b.avg - a.avg);
+            const avg = round1(mean(list.map((x) => x.avg)));
+            const name = (x?: { subjectId: string; avg: number }) => (x ? `${subjectById.get(x.subjectId)?.name ?? '?'} ${Math.round(x.avg)}%` : null);
+            return {
+                id: learnerId,
+                userId: (l as { userId?: string }).userId ?? null,
+                name: `${l.user.firstName} ${l.user.lastName}`,
+                classId: l.classId ?? '',
+                className: classById.get(l.classId!)?.name ?? '',
+                grade: classById.get(l.classId!)?.grade ?? '',
+                gender: genderOf.get(learnerId) ?? null,
+                average: avg,
+                change: diff(avg, round1(mean(previousByLearner.get(learnerId) ?? []))),
+                subjects: list.length,
+                best: name(sorted[0]),
+                weakest: sorted.length > 1 ? name(sorted[sorted.length - 1]) : null,
+                below40: list.filter((x) => x.avg < SUPPORT_MARK).length,
+                attendance: canSeeRegister(l.classId!) ? round1(learnerAttendance(learnerId)) : null,
+                rank: 0,
+            };
+        })
+        .sort((a, b) => (b.average ?? -1) - (a.average ?? -1) || a.name.localeCompare(b.name));
+    let rank = 0;
+    for (const [i, r] of learnerRows.entries()) {
+        if (r.average == null) continue;
+        rank = i > 0 && learnerRows[i - 1].average === r.average ? rank : i + 1;
+        r.rank = rank;
+    }
+    const mostImproved = learnerRows
+        .filter((r) => r.change != null && r.change > 0)
+        .sort((a, b) => (b.change ?? 0) - (a.change ?? 0))
+        .slice(0, 10);
+
     // ---- Comparisons
     const learnerOverall = new Map<string, number>();
     for (const [id, list] of byLearner) learnerOverall.set(id, mean(list.map((x) => x.avg))!);
@@ -494,6 +534,9 @@ export async function performanceReport(auth: AuthContext, scope: Scope, query: 
         pairs: pairRows,
         teachers: teacherRows,
         support: support.slice(0, 300),
+        learners: learnerRows,
+        topLearners: learnerRows.filter((r) => r.average != null).slice(0, 10),
+        mostImproved,
     };
 }
 

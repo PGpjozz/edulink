@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { getNextAuthSecret } from "./env";
 import { verifyImpersonationToken } from "./impersonation-token";
 import { checkRateLimit } from "./rate-limit";
+import { parentSchoolIds } from "./parent-links";
 import {
     type DashboardRole,
     defaultDashboardRole,
@@ -201,6 +202,15 @@ export const authOptions: NextAuthOptions = {
                     token.role = ctx.primaryRole;
                     token.hasTeacherProfile = ctx.hasTeacherProfile;
                     token.permissions = ctx.permissions;
+                }
+            }
+
+            // A parent with children at more than one school switches between those schools.
+            if (trigger === 'update' && typeof session?.schoolId === 'string' && token.id && token.primaryRole === 'PARENT') {
+                const allowed = await parentSchoolIds(token.id as string);
+                if (allowed.includes(session.schoolId)) {
+                    const school = await prisma.school.findUnique({ where: { id: session.schoolId }, select: { isActive: true } });
+                    if (school?.isActive) token.schoolId = session.schoolId;
                 }
             }
 

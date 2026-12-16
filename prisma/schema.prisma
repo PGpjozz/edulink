@@ -85,6 +85,7 @@ model School {
   bankDetails    String?
   /// A short note on every statement, e.g. "Fees are due by the 7th of each month."
   feeNote        String?
+  whatsapp       WhatsAppIntegration?
 
   @@map("schools")
 }
@@ -137,6 +138,9 @@ model User {
   announcementsAuthored Announcement[] @relation("AnnouncementAuthor")
   homeworkCreated  Homework[]    @relation("HomeworkTeacher")
   invitesSent      InviteToken[] @relation("InvitesSent")
+  staffReportsSent     StaffReport[] @relation("StaffReportAuthor")
+  staffReportsReceived StaffReport[] @relation("StaffReportRecipient")
+  staffReportResponses StaffReportResponse[]
 
   @@unique([email])
   // Learner login by ID + School? Or just ID globally? 
@@ -170,6 +174,7 @@ model LearnerProfile {
   aiInsights      AIInsight[]
   quizAttempts    QuizAttempt[]
   homeworkSubmissions HomeworkSubmission[]
+  assetLoans      AssetLoan[]
 
   // School fees
   feeDiscountPercent Float     @default(0) // 100 = exempt
@@ -419,8 +424,20 @@ model Message {
   readAt         DateTime?
   createdAt      DateTime      @default(now())
 
+  /// How it was sent: IN_APP, WHATSAPP or BOTH. Replies that arrive on WhatsApp are WHATSAPP.
+  channel        String        @default("IN_APP")
+  /// WhatsApp delivery: QUEUED, SENT, DELIVERED, READ, FAILED, SKIPPED (null when not sent on WhatsApp).
+  waStatus       String?
+  /// Why WhatsApp failed or was skipped, in words a person can act on.
+  waError        String?
+  /// Meta's message id (wamid), for replies that came in on WhatsApp.
+  waMessageId    String?       @unique
+  /// [{ kind: "image" | "document" | "audio" | "video" | "link", name, url?, mediaId?, mimeType? }]
+  attachments    Json?
+
   @@index([recipientId])
   @@index([senderId])
+  @@index([schoolId, createdAt])
   @@map("messages")
 }
 
@@ -586,6 +603,8 @@ model PTMSession {
   startTime      DateTime
   endTime        DateTime
   slotDuration   Int           // in minutes, e.g. 10
+  location       String?
+  note           String?
   
   bookings       PTMBooking[]
   
@@ -658,6 +677,7 @@ model Asset {
   status         AssetStatus   @default(AVAILABLE)
   isBookable     Boolean       @default(true)
   bookings       AssetBooking[]
+  loans          AssetLoan[]
   
   assignedToId   String?       // Optional link to User if checked out
   assignedTo     User?         @relation(fields: [assignedToId], references: [id])
@@ -857,10 +877,25 @@ model Announcement {
   grade       String?
   classId     String?
   class       Class?               @relation(fields: [classId], references: [id], onDelete: SetNull)
+  /// Who reads it: ALL, PARENTS, LEARNERS, PARENTS_LEARNERS, STAFF or TEACHERS (limited by grade or class when audience is GRADE or CLASS).
+  recipientGroup String            @default("ALL")
+  /// Grades or classes it is for, when audience is GRADE or CLASS (grade/classId hold the first, for older code).
+  grades      String[]             @default([])
+  classIds    String[]             @default([])
   publishedAt DateTime             @default(now())
   expiresAt   DateTime?
+  /// IN_APP, WHATSAPP or BOTH.
+  channel     String               @default("IN_APP")
+  /// What it is about, used to pick the WhatsApp template: GENERAL, IMPORTANT, ATTENDANCE, EXAM, PERFORMANCE, EVENT, FEES.
+  kind        String               @default("GENERAL")
+  /// PUBLISHED, or SCHEDULED until scheduledFor, or CANCELLED.
+  status      String               @default("PUBLISHED")
+  scheduledFor DateTime?
+  /// { recipients, inApp, whatsappQueued, whatsappSkipped, skippedReasons: { reason: count } }
+  stats       Json?
 
   @@index([schoolId])
+  @@index([status, scheduledFor])
   @@map("announcements")
 }
 
@@ -1006,4 +1041,202 @@ model FeeItem {
 
   @@index([schoolId, year])
   @@map("fee_items")
+}
+
+/// A book or device lent to a learner: who has it, until when, and whether it came back.
+model AssetLoan {
+  id         String         @id @default(uuid())
+  schoolId   String
+  assetId    String
+  asset      Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  learnerId  String
+  learner    LearnerProfile @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  issuedById String?
+  issuedAt   DateTime       @default(now())
+  dueAt      DateTime?
+  returnedAt DateTime?
+  /// OUT, RETURNED or LOST
+  status     String         @default("OUT")
+  condition  String?
+  note       String?
+  /// The replacement charge raised when the item was lost.
+  invoiceId  String?
+  createdAt  DateTime       @default(now())
+
+  @@index([schoolId, status])
+  @@index([learnerId])
+  @@index([assetId])
+  @@map("asset_loans")
+}
+
+/// A report from one staff member to another (teacher to HOD, HOD to principal, and so on).
+model StaffReport {
+  id          String                @id @default(uuid())
+  schoolId    String
+  authorId    String
+  author      User                  @relation("StaffReportAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User                  @relation("StaffReportRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  /// Others who can read and respond, e.g. the principal after an escalation.
+  ccIds       String[]              @default([])
+  /// WEEKLY, TERM, INCIDENT, CONCERN, REQUEST or OTHER
+  type        String
+  /// LOW, NORMAL, HIGH or URGENT
+  priority    String                @default("NORMAL")
+  title       String
+  content     String
+  /// SUBMITTED, ACKNOWLEDGED, ACTION_REQUIRED or RESOLVED
+  status      String                @default("SUBMITTED")
+  classId     String?
+  subjectId   String?
+  learnerId   String?
+  term        Int?
+  year        Int?
+  readAt      DateTime?
+  responses   StaffReportResponse[]
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([schoolId, recipientId])
+  @@index([schoolId, authorId])
+  @@map("staff_reports")
+}
+
+model StaffReportResponse {
+  id        String      @id @default(uuid())
+  reportId  String
+  report    StaffReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String
+  /// The status set with this response, if it changed.
+  status    String?
+  createdAt DateTime    @default(now())
+
+  @@index([reportId])
+  @@map("staff_report_responses")
+}
+
+
+/// A school's own WhatsApp Business number on Meta's WhatsApp Cloud API. One per school; the token is stored encrypted.
+model WhatsAppIntegration {
+  id              String    @id @default(uuid())
+  schoolId        String    @unique
+  school          School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  /// Meta's phone number id: how incoming webhooks find the school.
+  phoneNumberId   String    @unique
+  wabaId          String
+  displayNumber   String?
+  verifiedName    String?
+  qualityRating   String?
+  /// AES-256-GCM, see lib/whatsapp/crypto.ts. Never sent to the browser.
+  accessTokenEnc  String
+  /// CONNECTED, DISCONNECTED or ERROR.
+  status          String    @default("CONNECTED")
+  lastError       String?
+  /// MANUAL or EMBEDDED_SIGNUP.
+  connectedVia    String    @default("MANUAL")
+  connectedById   String?
+  connectedAt     DateTime  @default(now())
+  disconnectedAt  DateTime?
+  /// Most WhatsApp messages the school sends in a calendar month (0 = no WhatsApp sends).
+  monthlyLimit    Int       @default(1000)
+  /// Automatic WhatsApp alerts: { attendance: boolean, fees: boolean }.
+  autoNotify      Json?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("whatsapp_integrations")
+}
+
+/// A message template from the school's WhatsApp Business account (Meta approves them).
+model WhatsAppTemplate {
+  id          String   @id @default(uuid())
+  schoolId    String
+  name        String
+  language    String   @default("en")
+  /// UTILITY, MARKETING or AUTHENTICATION (Meta's categories).
+  category    String   @default("UTILITY")
+  /// APPROVED, PENDING, REJECTED, PAUSED or DISABLED (from Meta).
+  status      String   @default("PENDING")
+  body        String
+  /// How many {{n}} values the body takes.
+  paramCount  Int      @default(0)
+  /// What BrightCampus uses it for: MESSAGE, GENERAL, IMPORTANT, ATTENDANCE, EXAM, PERFORMANCE, EVENT, FEES, or NONE.
+  purpose     String   @default("NONE")
+  metaId      String?
+  rejectedReason String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@unique([schoolId, name, language])
+  @@index([schoolId])
+  @@map("whatsapp_templates")
+}
+
+/// One WhatsApp message to one person: the queue, the delivery status and the usage count.
+model WhatsAppDelivery {
+  id             String    @id @default(uuid())
+  schoolId       String
+  recipientId    String
+  toPhone        String
+  /// MESSAGE, ANNOUNCEMENT or ALERT.
+  source         String
+  messageId      String?
+  announcementId String?
+  /// Text to send inside the 24-hour window, or the template and its values.
+  text           String?
+  templateName   String?
+  templateLang   String?
+  templateParams String[]  @default([])
+  /// QUEUED, SENDING, SENT, DELIVERED, READ, FAILED.
+  status         String    @default("QUEUED")
+  error          String?
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  waMessageId    String?   @unique
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([schoolId, createdAt])
+  @@index([status, nextAttemptAt])
+  @@index([announcementId])
+  @@index([messageId])
+  @@map("whatsapp_deliveries")
+}
+
+/// A person's WhatsApp consent at one school (each school has its own number).
+model WhatsAppConsent {
+  id         String    @id @default(uuid())
+  schoolId   String
+  userId     String
+  optedIn    Boolean   @default(false)
+  /// Number to use instead of the profile phone number.
+  phone      String?
+  /// PARENT (in the app), SCHOOL (recorded by staff) or WHATSAPP (replied START / STOP).
+  source     String    @default("PARENT")
+  recordedById String?
+  optedInAt  DateTime?
+  optedOutAt DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([schoolId, userId])
+  @@map("whatsapp_consents")
+}
+
+/// Webhook events already handled (Meta can send the same one more than once), and messages from unknown numbers.
+model WhatsAppWebhookEvent {
+  /// e.g. "msg:<wamid>" or "status:<wamid>:delivered".
+  id         String   @id
+  schoolId   String?
+  /// MESSAGE, STATUS or UNMATCHED.
+  kind       String
+  summary    String?
+  createdAt  DateTime @default(now())
+
+  @@index([schoolId, kind, createdAt])
+  @@map("whatsapp_webhook_events")
 }

@@ -221,6 +221,11 @@ export async function PATCH(req: Request) {
                     invoiceId = invoice.id;
                 }
 
+                await tx.assetLoan.updateMany({
+                    where: { assetId: id, status: 'OUT' },
+                    data: { status: 'LOST', returnedAt: new Date(), invoiceId },
+                });
+
                 return { updated, invoiceId };
             });
 
@@ -244,6 +249,17 @@ export async function PATCH(req: Request) {
                 assignedToId: status === 'AVAILABLE' ? null : status === 'CHECKED_OUT' ? assignedToId : existing.assignedToId
             }
         });
+
+        // Keep the loan history in step with single check-outs and returns.
+        if (status === 'CHECKED_OUT' && assignedToId && existing.assignedToId !== assignedToId) {
+            const learner = await prisma.learnerProfile.findUnique({ where: { userId: assignedToId }, select: { id: true } });
+            await prisma.assetLoan.updateMany({ where: { assetId: id, status: 'OUT' }, data: { status: 'RETURNED', returnedAt: new Date() } });
+            if (learner) {
+                await prisma.assetLoan.create({ data: { schoolId: auth.schoolId as string, assetId: id, learnerId: learner.id, issuedById: auth.userId } });
+            }
+        } else if (status === 'AVAILABLE') {
+            await prisma.assetLoan.updateMany({ where: { assetId: id, status: 'OUT' }, data: { status: 'RETURNED', returnedAt: new Date() } });
+        }
 
         await writeAuditLog({
             schoolId: auth.schoolId,

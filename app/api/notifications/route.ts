@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson } from '@/lib/api-auth';
+import { maybePublishDue } from '@/lib/announcement-delivery';
 
 export async function GET() {
     const auth = await requireAuth();
     if (auth instanceof NextResponse) return auth;
+    // The bell is checked often by everyone, so it doubles as the trigger for scheduled announcements.
+    await maybePublishDue();
 
     try {
         const notifications = await prisma.notification.findMany({

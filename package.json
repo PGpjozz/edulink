@@ -9,7 +9,7 @@
     "build": "prisma generate && node scripts/db-sync.mjs --allow-missing && node scripts/ensure-demo-accounts.mjs && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test scripts/smoke/production.test.ts scripts/smoke/timetable.test.ts scripts/smoke/grading.test.ts scripts/smoke/school-essentials.test.ts scripts/smoke/ux.test.ts scripts/smoke/excel.test.ts scripts/smoke/report.test.ts scripts/smoke/performance.test.ts scripts/smoke/fees.test.ts"
+    "test": "tsx --test scripts/smoke/production.test.ts scripts/smoke/timetable.test.ts scripts/smoke/grading.test.ts scripts/smoke/school-essentials.test.ts scripts/smoke/ux.test.ts scripts/smoke/excel.test.ts scripts/smoke/report.test.ts scripts/smoke/performance.test.ts scripts/smoke/fees.test.ts scripts/smoke/communication.test.ts scripts/smoke/whatsapp.test.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

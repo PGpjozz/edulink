@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { readJson, writeAuditLog } from '@/lib/api-auth';
 import { bad, parseAmount, parseDay, requireFinance } from '@/lib/fees-auth';
+import { sendWhatsAppAlert } from '@/lib/whatsapp/service';
 
 /** Add a once-off charge to a learner: { learnerId, title, amount, dueDate, note? } (a trip, a lost book). */
 export async function POST(req: Request) {
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
     const body = await readJson<{ learnerId?: string; title?: string; amount?: unknown; dueDate?: string; note?: string }>(req);
     if (body instanceof NextResponse) return body;
 
-    const learner = body.learnerId ? await prisma.learnerProfile.findFirst({ where: { id: body.learnerId, user: { schoolId } }, select: { id: true } }) : null;
+    const learner = body.learnerId ? await prisma.learnerProfile.findFirst({ where: { id: body.learnerId, user: { schoolId } }, select: { id: true, parentIds: true, user: { select: { firstName: true } } } }) : null;
     if (!learner) return bad('Learner not found', 404);
     const title = body.title?.trim();
     if (!title || title.length > 120) return bad('Say what the charge is for');
@@ -24,6 +25,14 @@ export async function POST(req: Request) {
         data: { schoolId, learnerId: learner.id, title, amount, dueDate, status: 'PENDING', note: body.note?.trim().slice(0, 300) || null, createdById: auth.userId },
     });
     await writeAuditLog({ schoolId, userId: auth.userId, action: 'ADD_FEE_CHARGE', entity: 'FEE_INVOICE', entityId: invoice.id, details: { learnerId: learner.id, title, amount } });
+    // Only when the school switched on WhatsApp fee alerts and has an approved fees template.
+    await sendWhatsAppAlert({
+        schoolId,
+        parentIds: learner.parentIds,
+        kind: 'fees',
+        heading: `${title} for ${learner.user.firstName}`,
+        details: `R${amount.toFixed(2)} is due by ${dueDate.toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' })}. You can view the statement in BrightCampus.`,
+    });
     return NextResponse.json(invoice);
 }
 

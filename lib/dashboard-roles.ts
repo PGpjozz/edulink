@@ -83,8 +83,12 @@ const SHARED_PREFIXES = [
     '/dashboard/payment',
 ];
 
-export function pathRequiredDashboard(pathname: string): DashboardRole | 'SHARED' | null {
+/** Staff-only pages that are not under one role's folder. */
+const STAFF_PREFIXES = ['/dashboard/staff-reports'];
+
+export function pathRequiredDashboard(pathname: string): DashboardRole | 'SHARED' | 'STAFF' | null {
     if (SHARED_PREFIXES.some((p) => pathname.startsWith(p))) return 'SHARED';
+    if (STAFF_PREFIXES.some((p) => pathname.startsWith(p))) return 'STAFF';
     if (pathname.startsWith('/dashboard/provider')) return 'PROVIDER';
     if (pathname.startsWith('/dashboard/school-owner')) return 'SCHOOL_OWNER';
     if (pathname.startsWith('/dashboard/principal')) return 'PRINCIPAL';
@@ -102,6 +106,9 @@ export function canAccessDashboardPath(
 ): boolean {
     const required = pathRequiredDashboard(pathname);
     if (required === null || required === 'SHARED') return true;
+    if (required === 'STAFF') {
+        return availableRoles.some((r) => ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'].includes(r));
+    }
 
     if (required === 'PRINCIPAL') {
         return (

@@ -67,20 +67,26 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
     });
     const markPeriodChosen = useSchoolTermDefault<string>(setPeriod, (t) => String(t));
 
+    const [refreshing, setRefreshing] = useState(false);
+
     useEffect(() => {
+        // Ignore answers to earlier clicks: only the latest term chosen may fill the page.
+        let current = true;
         const qs = new URLSearchParams();
         if (childId) qs.set('childId', childId);
         qs.set('term', period);
-        const url = `/api/learner/dashboard?${qs.toString()}`;
+        setRefreshing(true);
+        setError('');
 
-        fetch(url)
+        fetch(`/api/learner/dashboard?${qs.toString()}`)
             .then(res => {
-                if (!res.ok) throw new Error('Failed to fetch data');
+                if (!res.ok) throw new Error('Could not load progress');
                 return res.json();
             })
-            .then(setData)
-            .catch(err => setError(err.message))
-            .finally(() => setLoading(false));
+            .then((d) => { if (current) setData(d); })
+            .catch(err => { if (current) setError(err.message); })
+            .finally(() => { if (current) { setLoading(false); setRefreshing(false); } });
+        return () => { current = false; };
     }, [childId, period]);
 
     if (loading) return <LinearProgress />;
@@ -100,8 +106,9 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
         return Math.round(withAvg.reduce((sum, s) => sum + (s.average ?? 0), 0) / withAvg.length);
     })();
 
+    // Parents have their own report page: the learner pages are closed to them.
     const reportHref = childId
-        ? `/dashboard/learner/report?childId=${childId}&term=${period}`
+        ? `/dashboard/parent/report?childId=${childId}&term=${period}`
         : `/dashboard/learner/report?term=${period}`;
 
     const periodPicker = (
@@ -139,10 +146,11 @@ export default function LearnerProgressView({ childId, hideHeader }: LearnerProg
             </Tabs>
             <Box display="flex" gap={1} alignItems="center" flexWrap="wrap" sx={{ mt: { xs: 1, md: 0 } }}>
                 {periodPicker}
-                <Button variant="outlined" size="small" component={Link} href={reportHref}>
-                    {period === 'year' ? 'View Year Report' : 'View Term Report'}
+                <Button variant="contained" size="small" component={Link} href={reportHref}>
+                    {period === 'year' ? 'Open year report' : `Open Term ${period} report`}
                 </Button>
             </Box>
+            {refreshing && <LinearProgress sx={{ width: '100%', borderRadius: 1 }} />}
         </Box>
     );
 

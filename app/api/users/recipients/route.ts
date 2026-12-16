@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { isMessagingRole } from '@/lib/messaging';
+import { messagingDirectory } from '@/lib/directory';
 
-export async function GET() {
+/**
+ * People this user may message, each with a label saying who they are to them
+ * (e.g. "Parent of Lindiwe Dube (11B)"). ?q= filters by name, label or child.
+ */
+export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
 
@@ -12,42 +16,20 @@ export async function GET() {
     }
 
     try {
-        let users: { id: string; firstName: string; lastName: string; role: string; email: string | null }[] = [];
-
-        if (['TEACHER', 'PRINCIPAL', 'SCHOOL_ADMIN', 'HOD'].includes(auth.role)) {
-            users = await prisma.user.findMany({
-                where: {
-                    schoolId: auth.schoolId as string,
-                    role: { in: ['PARENT', 'LEARNER'] },
-                    isActive: true,
-                },
-                select: { id: true, firstName: true, lastName: true, role: true, email: true },
-                orderBy: { lastName: 'asc' },
-            });
-        } else if (auth.role === 'PARENT') {
-            users = await prisma.user.findMany({
-                where: {
-                    schoolId: auth.schoolId as string,
-                    role: { in: ['TEACHER', 'PRINCIPAL', 'HOD', 'SCHOOL_ADMIN'] },
-                    isActive: true,
-                },
-                select: { id: true, firstName: true, lastName: true, role: true, email: true },
-                orderBy: { lastName: 'asc' },
-            });
-        } else if (auth.role === 'LEARNER') {
-            users = await prisma.user.findMany({
-                where: {
-                    schoolId: auth.schoolId as string,
-                    role: { in: ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN'] },
-                    isActive: true,
-                },
-                select: { id: true, firstName: true, lastName: true, role: true, email: true },
-                orderBy: { lastName: 'asc' },
-            });
-        }
-
-        return NextResponse.json(users);
-    } catch {
+        const q = (new URL(req.url).searchParams.get('q') ?? '').trim().toLowerCase();
+        const words = q.split(/\s+/).filter(Boolean);
+        const all = await messagingDirectory(auth);
+        const list = words.length
+            ? all.filter((e) => {
+                  const hay = `${e.firstName} ${e.lastName} ${e.label}`.toLowerCase();
+                  return words.every((w) => hay.includes(w));
+              })
+            : all;
+        const order = { Staff: 0, Parents: 1, Learners: 2 } as const;
+        list.sort((a, b) => order[a.group] - order[b.group] || a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
+        return NextResponse.json(list);
+    } catch (error) {
+        console.error('Recipients error:', error);
         return new NextResponse('Internal Error', { status: 500 });
     }
 }

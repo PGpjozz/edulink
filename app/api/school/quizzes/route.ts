@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { getStaffContext } from '@/lib/staff-context';
 import { canManageSchool } from '@/lib/permissions';
+import { checkQuizInput, type QuizInput } from '@/lib/quiz-input';
 
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -62,28 +63,16 @@ export async function GET(req: Request) {
     }
 }
 
-type QuizOptionInput = { text: string; isCorrect: boolean };
-type QuizQuestionInput = { text: string; points?: number; options: QuizOptionInput[] };
-type QuizCreateInput = {
-    title?: string;
-    description?: string;
-    subjectId?: string;
-    timeLimit?: string | number;
-    questions?: QuizQuestionInput[];
-};
-
 export async function POST(req: Request) {
     const auth = await requireAuth({ roles: ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'], requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
 
     try {
-        const body = await readJson<QuizCreateInput>(req);
+        const body = await readJson<QuizInput>(req);
         if (body instanceof NextResponse) return body;
-        const { title, description, subjectId, timeLimit, questions } = body;
-
-        if (!title || !subjectId || !Array.isArray(questions) || questions.length === 0) {
-            return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
-        }
+        const checked = checkQuizInput(body);
+        if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+        const { title, description, subjectId, timeLimit, questions } = checked.quiz;
 
         const subject = await prisma.subject.findFirst({
             where: { id: subjectId, schoolId: auth.schoolId as string },
@@ -100,24 +89,18 @@ export async function POST(req: Request) {
             }
         }
 
-        const parsedTimeLimit = timeLimit != null && timeLimit !== '' ? parseInt(String(timeLimit), 10) : null;
-
         const quiz = await prisma.quiz.create({
             data: {
                 title,
                 description,
                 subjectId,
-                timeLimit: Number.isFinite(parsedTimeLimit) ? parsedTimeLimit : null,
+                timeLimit,
+                isPublished: Boolean((body as { publish?: boolean }).publish),
                 questions: {
                     create: questions.map((q) => ({
                         text: q.text,
-                        points: q.points || 1,
-                        options: {
-                            create: (q.options ?? []).map((o) => ({
-                                text: o.text,
-                                isCorrect: Boolean(o.isCorrect)
-                            }))
-                        }
+                        points: q.points,
+                        options: { create: q.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect })) }
                     }))
                 }
             },

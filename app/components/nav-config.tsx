@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
     AppRegistration,
+    WhatsApp,
     Assignment,
     BarChart as BarChartIcon,
     Book,
@@ -26,6 +27,9 @@ import {
     TableChart,
     AccountTree,
     MarkEmailUnread,
+    Summarize,
+    Insights,
+    LibraryBooks,
 } from '@mui/icons-material';
 import { type DashboardRole, roleForNav } from '@/lib/dashboard-roles';
 
@@ -49,10 +53,12 @@ const L = {
     announcements: { label: 'Announcements', icon: <Notifications />, path: '/dashboard/announcements', keywords: 'notice news' },
     performance: { label: 'Performance', icon: <BarChartIcon />, path: '/dashboard/performance', keywords: 'analytics results marks trends compare history pass rate' },
     homeworkStaff: { label: 'Homework', icon: <Assignment />, path: '/dashboard/teacher/homework', keywords: 'assignments tasks' },
+    staffReports: { label: 'Staff reports', icon: <Summarize />, path: '/dashboard/staff-reports', keywords: 'report hod principal incident weekly concern' },
 } satisfies Record<string, NavLink>;
 
 const TEACHING: NavLink[] = [
     { label: 'My subjects', icon: <Book />, path: '/dashboard/teacher', keywords: 'classroom assessments' },
+    { label: 'My learners', icon: <Insights />, path: '/dashboard/teacher/learners', keywords: 'pupils students top performing at risk class list' },
     { label: 'Gradebook', icon: <MenuBookIcon />, path: '/dashboard/teacher/gradebook', keywords: 'marks grades' },
     L.performance,
     L.homeworkStaff,
@@ -60,6 +66,7 @@ const TEACHING: NavLink[] = [
     { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior', keywords: 'merits demerits behavior' },
     { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/teacher/quizzes', keywords: 'tests' },
     { label: 'Meetings', icon: <Event />, path: '/dashboard/teacher/meetings', keywords: 'parent teacher' },
+    { label: 'Books & assets', icon: <LibraryBooks />, path: '/dashboard/teacher/assets', keywords: 'textbooks issue lend return lost' },
 ];
 
 function adminSections(): NavSection[] {
@@ -95,7 +102,12 @@ function adminSections(): NavSection[] {
         },
         {
             title: 'Communication',
-            items: [L.announcements, L.messages],
+            items: [
+                L.announcements,
+                L.messages,
+                L.staffReports,
+                { label: 'WhatsApp', icon: <WhatsApp />, path: '/dashboard/principal/whatsapp', keywords: 'whatsapp business meta templates consent sms' },
+            ],
         },
         {
             title: 'School admin',
@@ -171,10 +183,10 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                     ],
                 },
                 ...(hasTeacherProfile ? [teaching] : [{ items: [L.homeworkStaff] }]),
-                { title: 'Communication', items: [L.announcements, L.messages] },
+                { title: 'Communication', items: [L.announcements, L.messages, L.staffReports] },
             ]);
         case 'TEACHER':
-            return [teaching, { title: 'Communication', items: [L.announcements, L.messages] }];
+            return [teaching, { title: 'Communication', items: [L.announcements, L.messages, L.staffReports] }];
         case 'LEARNER':
             return [
                 {
@@ -182,7 +194,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                         { label: 'My progress', icon: <Grade />, path: '/dashboard/learner', keywords: 'marks home' },
                         { label: 'Homework', icon: <Assignment />, path: '/dashboard/learner/homework' },
                         { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/learner/quizzes' },
-                        { label: 'Report', icon: <Assignment />, path: '/dashboard/learner/report', keywords: 'report card results' },
+                        { label: 'Report card', icon: <Summarize />, path: '/dashboard/learner/report', keywords: 'report card results term year' },
                         { label: 'Library', icon: <Book />, path: '/dashboard/learner/library', keywords: 'books resources' },
                         { label: 'House points', icon: <EmojiEventsIcon />, path: '/dashboard/learner/badges', keywords: 'badges merits' },
                     ],
@@ -194,6 +206,8 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                 {
                     items: [
                         { label: 'My children', icon: <Groups />, path: '/dashboard/parent', keywords: 'home today' },
+                        { label: 'Progress', icon: <Grade />, path: '/dashboard/parent/progress', keywords: 'marks results subjects term' },
+                        { label: 'Report card', icon: <Summarize />, path: '/dashboard/parent/report', keywords: 'report card results term year' },
                         { label: 'Homework', icon: <Assignment />, path: '/dashboard/parent/homework' },
                         { label: 'Meetings', icon: <Event />, path: '/dashboard/parent/meetings', keywords: 'parent teacher' },
                         { label: 'School fees', icon: <ReceiptLong />, path: '/dashboard/parent/billing', keywords: 'fees pay balance statement invoice' },
@@ -205,6 +219,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                         { label: 'Alerts', icon: <Notifications />, path: '/dashboard/parent/notifications', badge: 'alerts' },
                         L.announcements,
                         L.messages,
+                        { label: 'WhatsApp updates', icon: <WhatsApp />, path: '/dashboard/parent/whatsapp', keywords: 'whatsapp opt in consent notifications' },
                     ],
                 },
             ];

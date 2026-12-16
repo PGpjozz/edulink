@@ -2,12 +2,13 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { Paper, BottomNavigation, BottomNavigationAction } from '@mui/material';
-import { Person, Notifications, Message, Assignment } from '@mui/icons-material';
+import { Person, Notifications, Message, Assignment, Grade } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import { useMediaQuery } from '@mui/material';
 
 const NAV_ITEMS = [
     { label: 'Children', icon: <Person />, path: '/dashboard/parent' },
+    { label: 'Progress', icon: <Grade />, path: '/dashboard/parent/progress' },
     { label: 'Alerts', icon: <Notifications />, path: '/dashboard/parent/notifications' },
     { label: 'Messages', icon: <Message />, path: '/dashboard/messages' },
     { label: 'Homework', icon: <Assignment />, path: '/dashboard/parent/homework' },

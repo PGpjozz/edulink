@@ -3,6 +3,7 @@ import { closedYearMessage } from '@/lib/closed-year';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { notifyParent } from '@/lib/notifications-delivery';
+import { sendWhatsAppAlert } from '@/lib/whatsapp/service';
 import { canAccessClass } from '@/lib/staff-context';
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -166,6 +167,8 @@ export async function POST(req: Request) {
         }
 
         // Transaction: Delete existing records for this class/date, then create new ones
+        // WhatsApp alerts go out after the attendance is saved (only if the school switched them on).
+        const waAlerts: { parentIds: string[]; heading: string; details: string }[] = [];
         await prisma.$transaction(async (tx: TxClient) => {
             await tx.attendance.deleteMany({
                 where: {
@@ -202,6 +205,12 @@ export async function POST(req: Request) {
                     const title = `Attendance Alert: ${learner.user.firstName}`;
                     const message = `${learner.user.firstName} was marked ${r.status.toLowerCase()} for today (${range.start.toLocaleDateString()}). ${r.reason ? `Reason: ${r.reason}` : ''}`;
 
+                    waAlerts.push({
+                        parentIds: learner.parentIds,
+                        heading: `${learner.user.firstName} ${learner.user.lastName} marked ${r.status.toLowerCase()}`,
+                        details: message,
+                    });
+
                     // Create notifications for all linked parents
                     await tx.notification.createMany({
                         data: learner.parentIds.map(parentId => ({
@@ -233,6 +242,10 @@ export async function POST(req: Request) {
                 }
             }
         });
+
+        for (const a of waAlerts) {
+            await sendWhatsAppAlert({ schoolId: auth.schoolId as string, parentIds: a.parentIds, kind: 'attendance', heading: a.heading, details: a.details });
+        }
 
         await writeAuditLog({
             schoolId: auth.schoolId,

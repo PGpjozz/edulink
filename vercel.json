@@ -8,6 +8,10 @@
     {
       "path": "/api/cron/homework-reminders",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/communications",
+      "schedule": "30 5 * * *"
     }
   ]
 }

@@ -1,4 +1,5 @@
 'use client';
+import AssetLoansPanel from '@/app/components/AssetLoansPanel';
 import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -237,12 +238,15 @@ function AssetManagerInner() {
                 <Tabs value={tab} onChange={(_, v) => setTab(v)}>
                     <Tab label="Inventory" icon={<Inventory />} iconPosition="start" />
                     <Tab label="Booking Requests" icon={<Event />} iconPosition="start" />
+                    <Tab label="On loan to learners" icon={<Inventory />} iconPosition="start" />
                 </Tabs>
             </Box>
 
             {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
-            {loading ? (
+            {tab === 2 ? (
+                <AssetLoansPanel />
+            ) : loading ? (
                 <Box display="flex" justifyContent="center" p={5}><CircularProgress /></Box>
             ) : tab === 0 ? (
                 <TableContainer component={Paper} sx={{ borderRadius: 3, boxShadow: 3 }}>

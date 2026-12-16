@@ -35,7 +35,7 @@ export const ALLOWED_UPLOADS: Record<string, string> = {
 /** Types a browser may show inline; everything else downloads. */
 export const INLINE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain']);
 
-export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo'] as const;
+export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo', 'message'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 export const ACCEPT_ATTR = Object.keys(ALLOWED_UPLOADS)

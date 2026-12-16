@@ -257,6 +257,18 @@ export default function PerformancePage() {
         pctCol('attendance', 'Attendance', 100),
     ];
 
+    const learnerColumns: GridColDef[] = [
+        { field: 'rank', headerName: '#', width: 60, type: 'number', valueFormatter: (v: number) => (v ? v : '—') },
+        { field: 'name', headerName: 'Learner', flex: 1, minWidth: 160 },
+        { field: 'className', headerName: 'Class', width: 80 },
+        markCol('average', 'Average'),
+        changeCol('change', 'vs last term'),
+        { field: 'subjects', headerName: 'Subjects', width: 90, type: 'number' },
+        { field: 'best', headerName: 'Best', flex: 1, minWidth: 150 },
+        { field: 'weakest', headerName: 'Weakest', flex: 1, minWidth: 150 },
+        pctCol('attendance', 'Attendance', 100),
+    ];
+
     const download = async () => {
         if (!data) return;
         const scopeText = [data.period.label, data.scope.label, grade && `Grade ${grade}`, classChoices.find((c) => c.id === classId)?.name, subjectChoices.find((s) => s.id === subjectId)?.name]
@@ -446,6 +458,14 @@ export default function PerformancePage() {
                             </Paper>
                         </Box>
 
+                        {/* Top performers and most improved */}
+                        {(data.topLearners.length > 0 || data.mostImproved.length > 0) && (
+                            <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2} mb={2}>
+                                <LeaderList title="Top performers" note={`Highest averages across the subjects in view, ${data.period.label}.`} rows={data.topLearners.map((r) => ({ id: r.id, name: r.name, detail: `${r.className}${r.best ? ` · best: ${r.best}` : ''}`, value: r.average != null ? `${r.average}%` : '—' }))} />
+                                <LeaderList title="Most improved" note="Biggest rise in average since last term." rows={data.mostImproved.map((r) => ({ id: r.id, name: r.name, detail: `${r.className} · now ${r.average ?? '—'}%`, value: `+${r.change}` }))} empty="No rises to show for this period." />
+                            </Box>
+                        )}
+
                         {/* Comparisons */}
                         <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: 'repeat(3, 1fr)' }} gap={2} mb={2}>
                             <CompareTable title="Attendance and marks" note="Learners' average mark, by how often they were at school." rows={data.comparisons.attendanceBands} />
@@ -460,6 +480,7 @@ export default function PerformancePage() {
                                 <Tab value="classes" label={`Classes (${data.classes.length})`} />
                                 <Tab value="pairs" label={`Class subjects (${data.pairs.length})`} />
                                 {data.teachers.length > 0 && <Tab value="teachers" label={`Teachers (${data.teachers.length})`} />}
+                                <Tab value="learners" label={`Learners (${data.learners.length})`} />
                                 <Tab value="support" label={`Need support (${data.support.length})`} />
                             </Tabs>
                             <Typography variant="caption" color="text.secondary" display="block" sx={{ px: 2, pt: 1 }}>
@@ -468,6 +489,7 @@ export default function PerformancePage() {
                                 {tab === 'pairs' && 'Each class and subject. "vs grade" compares it with every class that takes the same subject.'}
                                 {tab === 'teachers' && 'Averages of the classes each teacher teaches. Read with care: classes differ.'}
                                 {tab === 'support' && 'Learners below 40% in at least one subject, most subjects first.'}
+                                {tab === 'learners' && 'Every learner in this view, ranked by their average across the subjects in view.'}
                             </Typography>
                             <Box sx={{ height: 560, p: 1 }}>
                                 {tab === 'subjects' && (
@@ -490,6 +512,10 @@ export default function PerformancePage() {
                                     <DataGrid rows={data.teachers} columns={teacherColumns} density="compact" disableRowSelectionOnClick slots={{ toolbar: GridTools }} showToolbar
                                         sx={{ border: 0 }} localeText={{ noRowsLabel: 'No teachers in this view.' }} />
                                 )}
+                                {tab === 'learners' && (
+                                    <DataGrid rows={data.learners} columns={learnerColumns} density="compact" disableRowSelectionOnClick slots={{ toolbar: GridTools }} showToolbar
+                                        sx={{ border: 0 }} localeText={{ noRowsLabel: 'No learners in this view.' }} />
+                                )}
                                 {tab === 'support' && (
                                     <DataGrid rows={data.support} columns={supportColumns} density="compact" disableRowSelectionOnClick slots={{ toolbar: GridTools }} showToolbar
                                         sx={{ border: 0 }} localeText={{ noRowsLabel: 'No learner is below 40% in any subject. ' }} />
@@ -506,5 +532,30 @@ export default function PerformancePage() {
                 )}
             </Container>
         </PageTransition>
+    );
+}
+
+function LeaderList({ title, note, rows, empty = 'No marks yet.' }: { title: string; note: string; rows: { id: string; name: string; detail: string; value: string }[]; empty?: string }) {
+    return (
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+            <Typography variant="subtitle2" fontWeight={800}>{title}</Typography>
+            <Typography variant="caption" color="text.secondary">{note}</Typography>
+            {rows.length === 0 ? (
+                <Typography variant="body2" color="text.secondary" mt={1}>{empty}</Typography>
+            ) : (
+                <Stack mt={1} divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
+                    {rows.map((r, i) => (
+                        <Box key={r.id} display="flex" alignItems="center" gap={1.5} py={0.75}>
+                            <Typography variant="body2" fontWeight={800} color="text.secondary" sx={{ width: 22, textAlign: 'right' }}>{i + 1}</Typography>
+                            <Box flexGrow={1} minWidth={0}>
+                                <Typography variant="body2" fontWeight={700} noWrap>{r.name}</Typography>
+                                <Typography variant="caption" color="text.secondary" noWrap display="block">{r.detail}</Typography>
+                            </Box>
+                            <Typography variant="body2" fontWeight={800}>{r.value}</Typography>
+                        </Box>
+                    ))}
+                </Stack>
+            )}
+        </Paper>
     );
 }

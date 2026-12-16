@@ -9,6 +9,33 @@ import { validatePassword, generateTemporaryPassword } from '@/lib/password';
 import { isProduction } from '@/lib/env';
 import { canManageUsers } from '@/lib/permissions';
 import { linkParentToLearners } from '@/lib/parent-links';
+import { createNotification } from '@/lib/notifications';
+
+const USER_LIST_SELECT = {
+    id: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    idNumber: true,
+    role: true,
+    isActive: true,
+    permissions: true,
+    teacherProfile: { select: { id: true } },
+    learnerProfile: { select: { id: true, grade: true, classId: true, parentIds: true, class: { select: { name: true, grade: true } } } },
+    parentProfile: { select: { learnerIds: true } },
+} satisfies Prisma.UserSelect;
+
+/** Tell a parent that another school linked a child to their account. */
+async function notifyParentLinked(schoolId: string, parentUserId: string, childNames: string) {
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } });
+    await createNotification({
+        userId: parentUserId,
+        title: 'Child linked to your account',
+        message: `${school?.name ?? 'A school'} linked ${childNames} to your account. Choose the child on your dashboard to see their school.`,
+        type: 'SYSTEM',
+        link: '/dashboard/parent',
+    });
+}
 
 // GET: Fetch users (Teachers, Learners, Admins)
 export async function GET(req: Request) {
@@ -16,26 +43,25 @@ export async function GET(req: Request) {
     if (auth instanceof NextResponse) return auth;
 
     try {
-        const users = await prisma.user.findMany({
+        const users: (Prisma.UserGetPayload<{ select: typeof USER_LIST_SELECT }> & { otherSchool?: boolean })[] = await prisma.user.findMany({
             where: {
                 schoolId: auth.schoolId as string,
                 role: { not: 'PROVIDER' as any }
             },
-            select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                idNumber: true,
-                role: true,
-                isActive: true,
-                permissions: true,
-                teacherProfile: { select: { id: true } },
-                learnerProfile: { select: { id: true, grade: true, classId: true, parentIds: true, class: { select: { name: true, grade: true } } } },
-                parentProfile: { select: { learnerIds: true } },
-            },
+            select: USER_LIST_SELECT,
             orderBy: { role: 'asc' }
         });
+
+        // Parents whose account is at another school but who have a child here.
+        const ownIds = new Set(users.map((u) => u.id));
+        const outsideParentIds = [...new Set(users.flatMap((u) => u.learnerProfile?.parentIds ?? []))].filter((id) => !ownIds.has(id));
+        if (outsideParentIds.length) {
+            const outside = await prisma.user.findMany({
+                where: { id: { in: outsideParentIds }, role: 'PARENT' },
+                select: USER_LIST_SELECT,
+            });
+            users.push(...outside.map((u) => ({ ...u, otherSchool: true })));
+        }
 
         const learnerNameByProfile = new Map<string, string>();
         const nameByUser = new Map<string, string>();
@@ -158,7 +184,7 @@ export async function POST(req: Request) {
 
         // Optional parent when creating a LEARNER: link an existing parent, or create a new one.
         let parentPlan:
-            | { kind: 'existing'; userId: string }
+            | { kind: 'existing'; userId: string; otherSchool?: boolean }
             | { kind: 'new'; firstName: string; lastName: string; email: string; password: string }
             | null = null;
         if (role === 'LEARNER' && parentInput && typeof parentInput === 'object') {
@@ -182,9 +208,10 @@ export async function POST(req: Request) {
                     select: { id: true, role: true, schoolId: true },
                 });
                 if (sameEmail) {
-                    if (sameEmail.role === 'PARENT' && sameEmail.schoolId === auth.schoolId) {
-                        // Brother or sister of a child already at the school: reuse the parent.
-                        parentPlan = { kind: 'existing', userId: sameEmail.id };
+                    if (sameEmail.role === 'PARENT') {
+                        // Brother or sister of a child already at this school, or a child at another
+                        // school: reuse the parent, so one login shows all their children.
+                        parentPlan = { kind: 'existing', userId: sameEmail.id, otherSchool: sameEmail.schoolId !== auth.schoolId };
                     } else {
                         return new NextResponse('That parent email already belongs to another account', { status: 409 });
                     }
@@ -193,6 +220,60 @@ export async function POST(req: Request) {
                     if (parentPasswordError) return new NextResponse(`Parent password: ${parentPasswordError}`, { status: 400 });
                     parentPlan = { kind: 'new', firstName: pFirst, lastName: pLast, email: pEmail, password: pPassword };
                 }
+            }
+        }
+
+        // Learners sign in with an ID number. A leftover email from the form
+        // (or a blank string) must not be stored, or the unique email index
+        // rejects the create.
+        const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+        const emailValue = role === 'LEARNER' || !trimmedEmail ? null : trimmedEmail;
+
+        if (emailValue) {
+            const existingEmail = await prisma.user.findFirst({
+                where: { email: { equals: emailValue, mode: 'insensitive' } },
+                select: { id: true, role: true, schoolId: true, firstName: true, lastName: true },
+            });
+            if (existingEmail && role === 'PARENT' && existingEmail.role === 'PARENT' && childIds.length) {
+                // The parent already has an account (a child at this or another school):
+                // link these children to it instead of making a second login.
+                await linkParentToLearners(auth.schoolId as string, existingEmail.id, childIds, 'add', { allowOtherSchool: true });
+                const names = await prisma.learnerProfile.findMany({
+                    where: { id: { in: childIds } },
+                    select: { user: { select: { firstName: true, lastName: true } } },
+                });
+                if (existingEmail.schoolId !== auth.schoolId) {
+                    await notifyParentLinked(
+                        auth.schoolId as string,
+                        existingEmail.id,
+                        names.map((n) => `${n.user.firstName} ${n.user.lastName}`).join(', '),
+                    );
+                }
+                await writeAuditLog({
+                    schoolId: auth.schoolId,
+                    userId: auth.userId,
+                    action: 'LINK_EXISTING_PARENT',
+                    entity: 'USER',
+                    entityId: existingEmail.id,
+                    details: { learnerProfileIds: childIds, otherSchool: existingEmail.schoolId !== auth.schoolId },
+                });
+                return NextResponse.json({
+                    id: existingEmail.id,
+                    firstName: existingEmail.firstName,
+                    lastName: existingEmail.lastName,
+                    email: emailValue,
+                    role: 'PARENT',
+                    linkedExisting: true,
+                    message: 'This parent already had an account, so the children were linked to it. They sign in with their existing password.',
+                });
+            }
+            if (existingEmail) {
+                return new NextResponse(
+                    role === 'PARENT' && existingEmail.role === 'PARENT'
+                        ? 'This parent already has an account. Choose the children to link and save again to link them.'
+                        : 'A user with this email already exists',
+                    { status: 409 },
+                );
             }
         }
 
@@ -217,22 +298,6 @@ export async function POST(req: Request) {
             role === 'TEACHER' ||
             role === 'HOD' ||
             (alsoTeaches && ['PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'].includes(role));
-
-        // Learners sign in with an ID number. A leftover email from the form
-        // (or a blank string) must not be stored, or the unique email index
-        // rejects the create.
-        const trimmedEmail = typeof email === 'string' ? email.trim() : '';
-        const emailValue = role === 'LEARNER' || !trimmedEmail ? null : trimmedEmail;
-
-        if (emailValue) {
-            const existingEmail = await prisma.user.findFirst({
-                where: { email: emailValue },
-                select: { id: true },
-            });
-            if (existingEmail) {
-                return new NextResponse('A user with this email already exists', { status: 409 });
-            }
-        }
 
         const user = await prisma.user.create({
             data: {
@@ -296,7 +361,12 @@ export async function POST(req: Request) {
             } else {
                 parentUserId = parentPlan.userId;
             }
-            await linkParentToLearners(auth.schoolId as string, parentUserId, [user.learnerProfile.id], 'add');
+            await linkParentToLearners(auth.schoolId as string, parentUserId, [user.learnerProfile.id], 'add', {
+                allowOtherSchool: parentPlan.kind === 'existing' && !!parentPlan.otherSchool,
+            });
+            if (parentPlan.kind === 'existing' && parentPlan.otherSchool) {
+                await notifyParentLinked(auth.schoolId as string, parentUserId, `${firstName} ${lastName}`);
+            }
             const p = await prisma.user.findUnique({
                 where: { id: parentUserId },
                 select: { id: true, email: true, firstName: true, lastName: true },
