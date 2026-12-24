@@ -55,15 +55,16 @@ export default function PrivacyPage() {
                 <Box component="section" sx={{ mb: 4 }}>
                     <Typography variant="h6" fontWeight="bold" gutterBottom>4. AI features</Typography>
                     <Typography paragraph>
-                        Schools on {BRAND.name} Pro can use AI to draft quizzes. It runs only when a teacher asks for a draft,
-                        and the teacher checks the quiz before learners see it. AI does not mark learners or make decisions
+                        Schools on {BRAND.name} Pro can use AI to draft quizzes, lesson plans, worksheets, homework and school
+                        notices. It runs only when a staff member asks for a draft, and they check it before anyone else sees it. AI does not mark learners or make decisions
                         about them.
                     </Typography>
                     <Typography paragraph>
                         The AI is Claude, provided by Anthropic, which processes the request for us outside South Africa.
-                        We send the subject, grade, the topic the teacher types and any lesson documents the teacher selects.
-                        We do not send learner names, ID numbers, marks or messages from school records. Teachers should not
-                        select documents that contain personal information about learners or parents.
+                        We send the subject, grade, the topic the teacher types and any lesson documents the teacher selects. For a notice we send what the
+                        staff member types about it.
+                        We do not send learner names, ID numbers, marks or messages from school records. Staff should not
+                        type or select anything that contains personal information about learners or parents.
                     </Typography>
                     <Typography paragraph>
                         Under its commercial terms, Anthropic does not train its AI models on this content. It deletes the

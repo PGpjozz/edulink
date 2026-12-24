@@ -45,6 +45,7 @@ import {
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useFeedback } from '@/app/components/ui/Feedback';
+import { useAiDrafts } from '@/app/components/useAiDrafts';
 import AiDraftDialog from './AiDraftDialog';
 
 type QuizSummary = {
@@ -104,8 +105,7 @@ export default function QuizManager() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
-    /** AI drafts left this month, or null when AI drafting is not set up. */
-    const [aiRemaining, setAiRemaining] = useState<number | null>(null);
+    const [aiRemaining, setAiRemaining] = useAiDrafts();
     const [aiOpen, setAiOpen] = useState(false);
 
     const fetchData = useCallback(async () => {
@@ -123,13 +123,6 @@ export default function QuizManager() {
     }, [toast]);
 
     useEffect(() => { fetchData(); }, [fetchData]);
-
-    useEffect(() => {
-        fetch('/api/school/quizzes/ai-draft')
-            .then((res) => (res.ok ? res.json() : null))
-            .then((json) => { if (json?.enabled) setAiRemaining(json.remaining); })
-            .catch(() => undefined);
-    }, []);
 
     const visible = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -238,7 +231,7 @@ export default function QuizManager() {
                     <Typography color="text.secondary">Create, edit and publish quizzes for the subjects you teach.</Typography>
                 </Box>
                 <Stack direction="row" gap={1.5} flexWrap="wrap">
-                    {aiRemaining !== null && (
+                    {typeof aiRemaining === 'number' && (
                         <Button variant="outlined" startIcon={<AutoAwesome />} onClick={() => setAiOpen(true)} sx={{ borderRadius: 2, px: 3 }}>
                             Draft with AI
                         </Button>

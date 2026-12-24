@@ -2,11 +2,14 @@
 
 import { useState } from 'react';
 import { Alert, Box, Button, MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { Schedule, Send } from '@mui/icons-material';
+import { AutoAwesome, Schedule, Send } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
+import AiNoticeDialog from '@/app/components/AiNoticeDialog';
+import { useAiDrafts } from '@/app/components/useAiDrafts';
 import AudiencePicker, { DEFAULT_TARGET } from '@/app/components/AudiencePicker';
 import ChannelPicker from '@/app/components/ChannelPicker';
 import { useFeedback } from '@/app/components/ui/Feedback';
+import { unfilledGaps } from '@/lib/ai-tools-input';
 import type { AudienceTarget } from '@/lib/audience-rules';
 import { ANNOUNCEMENT_KINDS, KIND_LABELS, usesWhatsApp, type AnnouncementKind, type Channel } from '@/lib/whatsapp/rules';
 
@@ -31,6 +34,9 @@ export default function AnnouncementForm({ afterPost = '/dashboard/announcements
     const [expiresAt, setExpiresAt] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [aiRemaining, setAiRemaining] = useAiDrafts();
+    const [aiOpen, setAiOpen] = useState(false);
+    const [fromAi, setFromAi] = useState(false);
 
     const send = async (confirmDuplicate = false): Promise<void> => {
         setLoading(true);
@@ -75,6 +81,11 @@ export default function AnnouncementForm({ afterPost = '/dashboard/announcements
             setError('Choose when to send it');
             return;
         }
+        const gaps = fromAi ? unfilledGaps(`${title}\n${content}`) : [];
+        if (gaps.length) {
+            setError(`Fill in or remove ${gaps.join(', ')} first`);
+            return;
+        }
         void send();
     };
 
@@ -83,6 +94,14 @@ export default function AnnouncementForm({ afterPost = '/dashboard/announcements
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <Box component="form" onSubmit={handleSubmit}>
                 <Stack spacing={2.5}>
+                    {typeof aiRemaining === 'number' && (
+                        <Button variant="outlined" startIcon={<AutoAwesome />} sx={{ alignSelf: 'flex-start' }} onClick={() => setAiOpen(true)}>
+                            Draft with AI
+                        </Button>
+                    )}
+                    {fromAi && (
+                        <Alert severity="warning">AI wrote this draft and can make mistakes. Check every detail, and fill in anything in [square brackets].</Alert>
+                    )}
                     <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}>
                         <TextField label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} sx={{ flex: 1 }} />
                         <TextField select label="Kind" value={kind} onChange={(e) => setKind(e.target.value as AnnouncementKind)} sx={{ minWidth: 180 }}>
@@ -140,6 +159,21 @@ export default function AnnouncementForm({ afterPost = '/dashboard/announcements
                     </Box>
                 </Stack>
             </Box>
+            {aiOpen && (
+                <AiNoticeDialog
+                    remaining={aiRemaining ?? 0}
+                    replaces={Boolean(title.trim() || content.trim())}
+                    onClose={() => setAiOpen(false)}
+                    onDraft={(draft, remaining) => {
+                        setAiOpen(false);
+                        setAiRemaining(remaining);
+                        setError('');
+                        setTitle(draft.title);
+                        setContent(draft.content);
+                        setFromAi(true);
+                    }}
+                />
+            )}
         </Paper>
     );
 }

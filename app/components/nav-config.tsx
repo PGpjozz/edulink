@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import {
     AppRegistration,
+    AutoAwesome,
     WhatsApp,
     Assignment,
     BarChart as BarChartIcon,
@@ -38,6 +39,8 @@ export type NavLink = {
     icon: ReactNode;
     path: string;
     badge?: 'alerts' | 'messages';
+    /** Shown only when the school can use AI (Pro). */
+    ai?: boolean;
     /** Extra words quick search should match. */
     keywords?: string;
 };
@@ -65,6 +68,7 @@ const TEACHING: NavLink[] = [
     { label: 'Report comments', icon: <RateReview />, path: '/dashboard/teacher/report-comments', keywords: 'reports' },
     { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior', keywords: 'merits demerits behavior' },
     { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/teacher/quizzes', keywords: 'tests' },
+    { label: 'Lesson materials', icon: <AutoAwesome />, path: '/dashboard/teacher/lesson-materials', ai: true, keywords: 'ai lesson plan worksheet homework memorandum' },
     { label: 'Meetings', icon: <Event />, path: '/dashboard/teacher/meetings', keywords: 'parent teacher' },
     { label: 'Books & assets', icon: <LibraryBooks />, path: '/dashboard/teacher/assets', keywords: 'textbooks issue lend return lost' },
 ];
@@ -138,9 +142,9 @@ function withoutDuplicates(sections: NavSection[]): NavSection[] {
         .filter((s) => s.items.length > 0);
 }
 
-export function getNavSections(activeRole: string, primaryRole: string, hasTeacherProfile: boolean): NavSection[] {
+export function getNavSections(activeRole: string, primaryRole: string, hasTeacherProfile: boolean, hasAi = false): NavSection[] {
     const navRole = roleForNav(activeRole as DashboardRole, primaryRole);
-    const teaching: NavSection = { title: 'My teaching', items: TEACHING };
+    const teaching: NavSection = { title: 'My teaching', items: TEACHING.filter((i) => hasAi || !i.ai) };
 
     switch (navRole) {
         case 'PROVIDER':

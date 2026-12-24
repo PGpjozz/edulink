@@ -518,7 +518,7 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                                         {proPrice && (
                                             <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 3 }}>
                                                 <Typography fontWeight={700}>Pro: add {proPrice} per learner, per month</Typography>
-                                                <Typography variant="body2" color="text.secondary">Teachers draft quizzes with AI from your school&apos;s own lesson documents, then check them before learners see them.</Typography>
+                                                <Typography variant="body2" color="text.secondary">Teachers draft quizzes, lesson plans, worksheets and homework with AI from your school&apos;s own lesson documents, and staff draft notices to parents. They check everything before anyone else sees it.</Typography>
                                             </Paper>
                                         )}
                                         <Button href="#contact" variant="contained" size="large" fullWidth>Book a demo</Button>

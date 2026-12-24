@@ -1,0 +1,95 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import type { z } from 'zod';
+import type { AiDocument } from './ai-documents';
+import { MAX_INPUT_TOKENS } from './ai-quiz-input';
+
+const MODEL = 'claude-opus-5-6';
+
+/** One thing to ask Claude for, and how to check the reply. */
+export type AiJob<Raw, Draft> = {
+    system: string;
+    prompt: string;
+    documents: AiDocument[];
+    effort: 'low' | 'medium';
+    schema: z.ZodType<Raw>;
+    /** Null means the reply can't be used. */
+    clean: (raw: Raw) => Draft | null;
+};
+
+export type AiResult<Draft> = {
+    /** Null when Claude replied but the reply can't be used. */
+    draft: Draft | null;
+    declined: boolean;
+    /** False when documents were attached but say little about the topic. */
+    documentsCoverTopic: boolean;
+    model: string;
+    inputTokens: number;
+    outputTokens: number;
+};
+
+/** Thrown before anything is billed when the chosen documents are too long. */
+export class DocumentsTooLongError extends Error {}
+
+const newClient = () => new Anthropic({ maxRetries: 1, timeout: 130_000 });
+
+type Question = Pick<AiJob<unknown, unknown>, 'system' | 'prompt' | 'documents'>;
+
+function promptParts({ system, prompt, documents }: Question) {
+    const blocks = documents.map((d): Anthropic.Beta.BetaRequestDocumentBlock => ({
+        type: 'document',
+        title: d.title,
+        source:
+            d.kind === 'pdf'
+                ? { type: 'base64', media_type: 'application/pdf', data: d.base64 }
+                : { type: 'text', media_type: 'text/plain', data: d.text },
+    }));
+    return {
+        model: MODEL,
+        system,
+        messages: [{ role: 'user' as const, content: [...blocks, { type: 'text' as const, text: prompt }] }],
+    };
+}
+
+/** Counting is free, so long documents are turned away before they cost anything. */
+export async function checkDocumentLength(job: Question, client = newClient()): Promise<void> {
+    if (!job.documents.length) return;
+    const { input_tokens } = await client.beta.messages.countTokens(promptParts(job));
+    if (input_tokens > MAX_INPUT_TOKENS) throw new DocumentsTooLongError();
+}
+
+/** Sends the job's prompt and documents. Throws when the request itself fails. */
+export async function runAiJob<Raw, Draft>(job: AiJob<Raw, Draft>, client = newClient()): Promise<AiResult<Draft>> {
+    // create() rather than parse(): parse() throws on a cut-off reply, which would lose the token counts.
+    const response = await client.beta.messages.create({
+        ...promptParts(job),
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        // If a safety check wrongly declines a topic (some biology, for example), another Claude model tries it.
+        fallbacks: 'default',
+        output_config: { effort: job.effort, format: betaZodOutputFormat(job.schema) },
+    });
+
+    const result: AiResult<Draft> = {
+        draft: null,
+        documentsCoverTopic: true,
+        declined: response.stop_reason === 'refusal',
+        model: response.model,
+        inputTokens: response.usage.input_tokens,
+        outputTokens: response.usage.output_tokens,
+    };
+    if (response.stop_reason !== 'end_turn') return result;
+
+    const text = response.content.findLast((b) => b.type === 'text')?.text ?? '';
+    try {
+        const parsed = job.schema.safeParse(JSON.parse(text));
+        if (parsed.success) {
+            result.draft = job.clean(parsed.data);
+            const missed = (parsed.data as { documentsCoverTopic?: boolean }).documentsCoverTopic === false;
+            result.documentsCoverTopic = !job.documents.length || !missed;
+        }
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+    }
+    return result;
+}
