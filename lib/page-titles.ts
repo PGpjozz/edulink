@@ -6,6 +6,7 @@ const PAGE_TITLES: Record<string, string> = {
     '/dashboard/teacher/gradebook': 'Gradebook',
     '/dashboard/teacher/behavior': 'Behaviour',
     '/dashboard/teacher/quizzes': 'Quizzes',
+    '/dashboard/teacher/lesson-materials': 'Lesson materials',
     '/dashboard/teacher/meetings': 'Meetings',
     '/dashboard/teacher/ai-assistant': 'Report comments',
     '/dashboard/teacher/report-comments': 'Report comments',

@@ -17,8 +17,10 @@ export const PRICE_PER_LEARNER = 12.5;
  * Change these two numbers to change the offer everywhere: invoices, the website and the app.
  */
 export const PRO_PRICE_PER_LEARNER = 5;
-/** Pro schools get one AI quiz draft a month for every this many learners. */
+/** Pro schools get one AI draft a month (for a quiz, lesson plan, worksheet or notice) for every this many learners. */
 export const PRO_LEARNERS_PER_DRAFT = 2;
+/** A test or exam paper reads and writes more than other drafts, so it uses this many. */
+export const DRAFTS_PER_ASSESSMENT = 2;
 
 export function proMonthlyFee(learnerCount: number): number {
     return Math.round(learnerCount * PRO_PRICE_PER_LEARNER * 100) / 100;

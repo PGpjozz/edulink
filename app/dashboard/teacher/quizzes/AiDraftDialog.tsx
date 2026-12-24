@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
-    Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, InputLabel, MenuItem, Select, Stack, TextField, Typography,
+    Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Select, Stack, TextField, Typography,
 } from '@mui/material';
 import { AutoAwesome } from '@mui/icons-material';
-import { lessonDocumentPath, MAX_AI_DOCUMENTS, MAX_AI_QUESTIONS, MAX_TOPIC_LENGTH, type AiDifficulty, type AiQuizDraft } from '@/lib/ai-quiz-input';
+import AiDocumentPicker from '@/app/components/AiDocumentPicker';
+import { draftsLeftText } from '@/app/components/useAiDrafts';
+import { MAX_AI_QUESTIONS, MAX_TOPIC_LENGTH, type AiDifficulty, type AiQuizDraft } from '@/lib/ai-quiz-input';
 
 type Props = {
     subjects: { id: string; name: string; grade: string }[];
@@ -14,8 +16,6 @@ type Props = {
     onDraft: (subjectId: string, draft: AiQuizDraft, remaining: number, documentsCoverTopic: boolean) => void;
 };
 
-type LessonDocument = { id: string; title: string; fileUrl: string };
-
 export default function AiDraftDialog({ subjects, remaining, onClose, onDraft }: Props) {
     const [subjectId, setSubjectId] = useState(subjects.length === 1 ? subjects[0].id : '');
     const [topic, setTopic] = useState('');
@@ -23,23 +23,10 @@ export default function AiDraftDialog({ subjects, remaining, onClose, onDraft }:
     const [difficulty, setDifficulty] = useState<AiDifficulty>('mixed');
     const [working, setWorking] = useState(false);
     const [error, setError] = useState('');
-    /** The subject's uploaded documents the AI can read; null while loading. */
-    const [documents, setDocuments] = useState<LessonDocument[] | null>(null);
     const [chosen, setChosen] = useState<string[]>([]);
-
-    useEffect(() => {
-        if (!subjectId) return;
-        let current = true;
-        fetch(`/api/subjects/${subjectId}/resources`)
-            .then((res) => (res.ok ? res.json() : []))
-            .then((rows: LessonDocument[]) => { if (current) setDocuments(rows.filter((r) => lessonDocumentPath(r.fileUrl))); })
-            .catch(() => { if (current) setDocuments([]); });
-        return () => { current = false; };
-    }, [subjectId]);
 
     const changeSubject = (id: string) => {
         setSubjectId(id);
-        setDocuments(null);
         setChosen([]);
     };
 
@@ -89,38 +76,7 @@ export default function AiDraftDialog({ subjects, remaining, onClose, onDraft }:
                         slotProps={{ htmlInput: { maxLength: MAX_TOPIC_LENGTH } }}
                     />
                     {subjectId && (
-                        <Box>
-                            <Typography variant="subtitle2">School documents to use (up to {MAX_AI_DOCUMENTS})</Typography>
-                            {documents === null && <CircularProgress size={18} sx={{ mt: 1 }} />}
-                            {documents?.length === 0 && (
-                                <Typography variant="body2" color="text.secondary">
-                                    No documents yet. Upload PDF, Word, PowerPoint or text files under Learning Resources on the subject page, and the AI can base the quiz on them.
-                                </Typography>
-                            )}
-                            {!!documents?.length && (
-                                <>
-                                    <Stack sx={{ maxHeight: 180, overflowY: 'auto' }}>
-                                        {documents.map((d) => (
-                                            <FormControlLabel
-                                                key={d.id}
-                                                label={d.title}
-                                                control={
-                                                    <Checkbox
-                                                        size="small"
-                                                        checked={chosen.includes(d.id)}
-                                                        disabled={working || (!chosen.includes(d.id) && chosen.length >= MAX_AI_DOCUMENTS)}
-                                                        onChange={(e) => setChosen(e.target.checked ? [...chosen, d.id] : chosen.filter((id) => id !== d.id))}
-                                                    />
-                                                }
-                                            />
-                                        ))}
-                                    </Stack>
-                                    <Typography variant="caption" color="text.secondary">
-                                        The documents you tick are sent to Claude, an outside AI service. Don&apos;t choose any with learners&apos; names, marks or details.
-                                    </Typography>
-                                </>
-                            )}
-                        </Box>
+                        <AiDocumentPicker key={subjectId} subjectId={subjectId} chosen={chosen} onChange={setChosen} disabled={working} />
                     )}
                     <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}>
                         <FormControl fullWidth disabled={working}>
@@ -141,7 +97,7 @@ export default function AiDraftDialog({ subjects, remaining, onClose, onDraft }:
                     <Typography variant="body2" color="text.secondary">
                         {working
                             ? 'Writing your quiz. This can take a minute or two.'
-                            : `AI can make mistakes, so check every question and answer before you publish. Your school has ${remaining} AI draft${remaining === 1 ? '' : 's'} left this month.`}
+                            : `AI can make mistakes, so check every question and answer before you publish. ${draftsLeftText(remaining)}`}
                     </Typography>
                 </Stack>
             </DialogContent>
