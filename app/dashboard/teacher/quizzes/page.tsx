@@ -30,6 +30,7 @@ import {
 } from '@mui/material';
 import {
     Add,
+    AutoAwesome,
     Close,
     ContentCopy,
     Delete,
@@ -44,6 +45,7 @@ import {
 } from '@mui/icons-material';
 import { useRouter } from 'next/navigation';
 import { useFeedback } from '@/app/components/ui/Feedback';
+import AiDraftDialog from './AiDraftDialog';
 
 type QuizSummary = {
     id: string;
@@ -68,6 +70,9 @@ type Draft = {
     timeLimit: string;
     questions: DraftQuestion[];
     attempts: number;
+    fromAi?: boolean;
+    /** The chosen school documents said little about the topic. */
+    documentsMissedTopic?: boolean;
 };
 
 const blankQuestion = (): DraftQuestion => ({
@@ -99,6 +104,9 @@ export default function QuizManager() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    /** AI drafts left this month, or null when AI drafting is not set up. */
+    const [aiRemaining, setAiRemaining] = useState<number | null>(null);
+    const [aiOpen, setAiOpen] = useState(false);
 
     const fetchData = useCallback(async () => {
         try {
@@ -115,6 +123,13 @@ export default function QuizManager() {
     }, [toast]);
 
     useEffect(() => { fetchData(); }, [fetchData]);
+
+    useEffect(() => {
+        fetch('/api/school/quizzes/ai-draft')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((json) => { if (json?.enabled) setAiRemaining(json.remaining); })
+            .catch(() => undefined);
+    }, []);
 
     const visible = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -222,9 +237,16 @@ export default function QuizManager() {
                     <Typography variant="h4" fontWeight="bold">Quizzes</Typography>
                     <Typography color="text.secondary">Create, edit and publish quizzes for the subjects you teach.</Typography>
                 </Box>
-                <Button variant="contained" startIcon={<Add />} onClick={() => { setError(''); setDraft(blankDraft()); }} sx={{ borderRadius: 2, px: 3 }}>
-                    New quiz
-                </Button>
+                <Stack direction="row" gap={1.5} flexWrap="wrap">
+                    {aiRemaining !== null && (
+                        <Button variant="outlined" startIcon={<AutoAwesome />} onClick={() => setAiOpen(true)} sx={{ borderRadius: 2, px: 3 }}>
+                            Draft with AI
+                        </Button>
+                    )}
+                    <Button variant="contained" startIcon={<Add />} onClick={() => { setError(''); setDraft(blankDraft()); }} sx={{ borderRadius: 2, px: 3 }}>
+                        New quiz
+                    </Button>
+                </Stack>
             </Box>
 
             <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} mb={3}>
@@ -292,6 +314,20 @@ export default function QuizManager() {
                 )}
             </Grid>
 
+            {aiOpen && (
+                <AiDraftDialog
+                    subjects={subjects}
+                    remaining={aiRemaining ?? 0}
+                    onClose={() => setAiOpen(false)}
+                    onDraft={(subjectId, ai, remaining, documentsCoverTopic) => {
+                        setAiOpen(false);
+                        setAiRemaining(remaining);
+                        setError('');
+                        setDraft({ ...blankDraft(), subjectId, title: ai.title, description: ai.description, questions: ai.questions, fromAi: true, documentsMissedTopic: !documentsCoverTopic });
+                    }}
+                />
+            )}
+
             <Dialog open={!!draft} onClose={() => !saving && setDraft(null)} maxWidth="md" fullWidth slotProps={{ paper: { sx: { borderRadius: 3 } } }}>
                 <DialogTitle sx={{ fontWeight: 'bold' }}>{draft?.id ? 'Edit quiz' : 'New quiz'}</DialogTitle>
                 {draft && (
@@ -300,6 +336,12 @@ export default function QuizManager() {
                             <Alert severity="info" icon={<Lock />} sx={{ mb: 2 }}>
                                 {draft.attempts} learner(s) have written this quiz, so you can fix wording, the title, description and time limit,
                                 but not add or remove questions or options, or change points or answers. Use Duplicate to make a new version.
+                            </Alert>
+                        )}
+                        {draft.fromAi && (
+                            <Alert severity="warning" sx={{ mb: 2 }}>
+                                AI wrote this draft and can make mistakes. Check every question and the ticked answer before you publish. It is not saved yet.
+                                {draft.documentsMissedTopic && ' The documents you chose say little about this topic, so the questions come from general knowledge of the curriculum.'}
                             </Alert>
                         )}
                         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

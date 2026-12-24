@@ -9,9 +9,10 @@
     "build": "prisma generate && node scripts/db-sync.mjs --allow-missing && node scripts/ensure-demo-accounts.mjs && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test scripts/smoke/production.test.ts scripts/smoke/timetable.test.ts scripts/smoke/grading.test.ts scripts/smoke/school-essentials.test.ts scripts/smoke/ux.test.ts scripts/smoke/excel.test.ts scripts/smoke/report.test.ts scripts/smoke/performance.test.ts scripts/smoke/fees.test.ts scripts/smoke/communication.test.ts scripts/smoke/whatsapp.test.ts"
+    "test": "tsx --test scripts/smoke/production.test.ts scripts/smoke/timetable.test.ts scripts/smoke/grading.test.ts scripts/smoke/school-essentials.test.ts scripts/smoke/ux.test.ts scripts/smoke/excel.test.ts scripts/smoke/report.test.ts scripts/smoke/performance.test.ts scripts/smoke/fees.test.ts scripts/smoke/communication.test.ts scripts/smoke/whatsapp.test.ts scripts/smoke/ai-quiz.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
@@ -28,6 +29,7 @@
     "date-fns": "^4.1.0",
     "exceljs": "^4.4.0",
     "framer-motion": "^12.24.10",
+    "jszip": "^3.10.2",
     "next": "16.1.1",
     "next-auth": "^4.24.13",
     "pg": "^8.13.1",
@@ -35,7 +37,8 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "recharts": "^3.6.0",
-    "ws": "^8.19.0"
+    "ws": "^8.19.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
