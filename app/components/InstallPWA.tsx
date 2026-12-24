@@ -3,23 +3,51 @@
 import { useState, useEffect } from 'react';
 import { Box, Button, Typography, IconButton, Paper, Slide } from '@mui/material';
 import { Close } from '@mui/icons-material';
-import { BRAND } from '@/lib/branding';
+
+const DISMISSED_KEY = 'brightcampus.installDismissedAt';
+const ASK_AGAIN_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+
+// Storage can be blocked (private mode), in which case the banner just shows again next time.
+function recentlyDismissed() {
+    try {
+        return Date.now() - Number(localStorage.getItem(DISMISSED_KEY)) < ASK_AGAIN_AFTER_MS;
+    } catch {
+        return false;
+    }
+}
+
+function rememberDismissed() {
+    try {
+        localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    } catch {}
+}
 
 export default function InstallPWA() {
     const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
     const [showBanner, setShowBanner] = useState(false);
 
     useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
         const handleBeforeInstallPrompt = (e: any) => {
             e.preventDefault();
+            if (recentlyDismissed()) return;
             setDeferredPrompt(e);
-            // Only show if the user hasn't seen it recently (could add localStorage logic)
-            setTimeout(() => setShowBanner(true), 3000);
+            clearTimeout(timer);
+            timer = setTimeout(() => setShowBanner(true), 3000);
+        };
+        // Installed from the browser's own menu.
+        const handleInstalled = () => {
+            clearTimeout(timer);
+            setShowBanner(false);
         };
 
         window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        window.addEventListener('appinstalled', handleInstalled);
 
         return () => {
+            clearTimeout(timer);
+            window.removeEventListener('appinstalled', handleInstalled);
             window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
         };
     }, []);
@@ -28,8 +56,13 @@ export default function InstallPWA() {
         if (!deferredPrompt) return;
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
-        console.log(`User response to the install prompt: ${outcome}`);
+        if (outcome === 'dismissed') rememberDismissed();
         setDeferredPrompt(null);
+        setShowBanner(false);
+    };
+
+    const handleClose = () => {
+        rememberDismissed();
         setShowBanner(false);
     };
 
@@ -54,7 +87,7 @@ export default function InstallPWA() {
             >
                 <Box
                     component="img"
-                    src={BRAND.logoIconUrl}
+                    src="/icon-192x192.png"
                     alt=""
                     sx={{ width: 40, height: 40, borderRadius: 1, bgcolor: 'white', objectFit: 'contain' }}
                 />
@@ -72,7 +105,7 @@ export default function InstallPWA() {
                     >
                         Install
                     </Button>
-                    <IconButton size="small" color="inherit" onClick={() => setShowBanner(false)} aria-label="Close">
+                    <IconButton size="small" color="inherit" onClick={handleClose} aria-label="Close">
                         <Close fontSize="small" />
                     </IconButton>
                 </Box>

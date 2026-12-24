@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { formatDate, formatMoney, formatRelativeDay, formatTime } from '../../lib/format';
 import { normaliseMark, parseClipboardGrid } from '../../app/components/useMarkGrid';
 
@@ -35,5 +36,26 @@ describe('mark entry', () => {
     it('reads a block pasted from Excel', () => {
         assert.deepEqual(parseClipboardGrid('12\t14\r\n15\t\r\n'), [['12', '14'], ['15', '']]);
         assert.deepEqual(parseClipboardGrid('7\n8\n9\n'), [['7'], ['8'], ['9']]);
+    });
+});
+
+describe('phone install', () => {
+    const file = (path: string) => readFileSync(new URL(`../../public${path}`, import.meta.url));
+
+    it('has a manifest whose icons are really the size they claim', () => {
+        const manifest = JSON.parse(file('/manifest.json').toString('utf8'));
+        assert.deepEqual(
+            manifest.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`),
+            ['192x192 any', '512x512 any', '512x512 maskable'],
+        );
+        for (const icon of manifest.icons) {
+            const png = file(icon.src);
+            assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes, icon.src);
+        }
+    });
+    it('never stores pages or school data on the phone', () => {
+        const sw = file('/sw.js').toString('utf8');
+        assert.doesNotMatch(sw, /cache\.put|\.add\(/);
+        assert.match(sw, /OFFLINE_FILES = \[OFFLINE_URL, '\/icon-192x192\.png'\]/);
     });
 });
