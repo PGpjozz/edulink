@@ -39,7 +39,7 @@ export async function GET() {
             learnerCount: learnerMap.get(school.id) ?? 0,
             latestBilling: school.billings[0] ?? null,
             effectiveMonthlyFee: getEffectiveMonthlyFee(
-                { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee },
+                { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee, proSince: school.proSince, proFreeUntil: school.proFreeUntil },
                 learnerMap.get(school.id) ?? 0,
             ),
         }));

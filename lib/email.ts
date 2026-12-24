@@ -146,6 +146,7 @@ export function subscriptionInvoiceEmailHtml(params: {
     baseAmount: number;
     extraLearners: number;
     extraAmount: number;
+    proAmount: number;
     totalAmount: number;
     payUrl: string;
     invoiceUrl: string;
@@ -161,6 +162,7 @@ export function subscriptionInvoiceEmailHtml(params: {
         <p>Your <strong>${params.schoolName}</strong> ${BRAND.name} subscription invoice for <strong>${period}</strong> is ready.</p>
         <p>Platform fee: <strong>R ${params.baseAmount.toFixed(2)}</strong></p>
         ${overage}
+        ${params.proAmount > 0 ? `<p>Pro (AI features): <strong>R ${params.proAmount.toFixed(2)}</strong></p>` : ''}
         <p><strong>Total due: R ${params.totalAmount.toFixed(2)}</strong></p>
         <p><a href="${params.payUrl}">Pay subscription</a> · <a href="${params.invoiceUrl}">View invoice</a></p>
     `);

@@ -22,6 +22,9 @@ import {
     PLAN_FEATURE_LABELS,
     TIER_PLANS,
     PRICE_PER_LEARNER,
+    PRO_PRICE_PER_LEARNER,
+    proMonthlyDrafts,
+    proMonthlyFee,
     getTierDefaultFee,
     type BillingTier,
     type PlanFeature,
@@ -44,6 +47,9 @@ type SchoolDetail = {
     signInUrl: string | null;
     subscriptionStatus: string;
     trialEndsAt: string | null;
+    proSince: string | null;
+    proFreeUntil: string | null;
+    proRequestedAt: string | null;
     health: { score: number; label: string; reasons: string[] };
     owner: { email: string; firstName: string; lastName: string } | null;
     principal: { email: string; firstName: string; lastName: string } | null;
@@ -100,6 +106,22 @@ export default function SchoolDetailDrawer({
         const data = await res.json().catch(() => ({}));
         if (!res.ok) return setError(data.error || 'Could not set the trial');
         setMessage(`Free until ${trialEnd}. No invoice is issued before then.`);
+        setReloadKey((k) => k + 1);
+        onUpdated();
+    };
+
+    const setPro = async (pro: boolean, proFreeMonth = false) => {
+        if (!schoolId) return;
+        setError('');
+        setMessage('');
+        const res = await fetch(`/api/provider/schools/${schoolId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pro, proFreeMonth }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return setError(data.error || 'Could not change Pro');
+        setMessage(!pro ? 'Pro is off.' : proFreeMonth ? 'Pro is on, free for the first month.' : 'Pro is on. It is added to the next invoice.');
         setReloadKey((k) => k + 1);
         onUpdated();
     };
@@ -327,7 +349,7 @@ export default function SchoolDetailDrawer({
                         </Grid>
 
                         <Typography variant="subtitle2" fontWeight={700} mt={3} mb={1}>
-                            Features (every school gets all)
+                            Features (every school)
                         </Typography>
                         <Box display="flex" gap={0.5} flexWrap="wrap" mb={2}>
                             {detail.tierPlan.features.map((f) => (
@@ -360,6 +382,27 @@ export default function SchoolDetailDrawer({
                         {!detail.signInUrl && (
                             <Alert severity="info" sx={{ mb: 2 }}>Set a subdomain (for example the school&apos;s short name) to get the school&apos;s own sign-in and admissions links.</Alert>
                         )}
+
+                        <Divider sx={{ my: 2 }} />
+
+                        <Typography variant="subtitle2" fontWeight={700} gutterBottom>Pro (AI features)</Typography>
+                        {detail.proRequestedAt && <Alert severity="info" sx={{ mb: 1 }}>This school asked for Pro on {new Date(detail.proRequestedAt).toLocaleDateString('en-ZA')}.</Alert>}
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            {detail.proSince ? `On since ${new Date(detail.proSince).toLocaleDateString('en-ZA')}. ` : 'Off. '}
+                            {detail.proFreeUntil && new Date(detail.proFreeUntil) > new Date() && `Free until ${new Date(detail.proFreeUntil).toLocaleDateString('en-ZA')}. `}
+                            {`R${PRO_PRICE_PER_LEARNER.toFixed(2)} per learner: R${proMonthlyFee(detail.learnerCount).toFixed(2)} a month now, with ${proMonthlyDrafts(detail.learnerCount)} AI drafts.`}
+                        </Typography>
+                        <Box display="flex" flexWrap="wrap" gap={1} mb={2}>
+                            {detail.proSince ? (
+                                <Button variant="outlined" onClick={() => setPro(false)}>Turn off Pro</Button>
+                            ) : (
+                                <>
+                                    <Button variant="outlined" onClick={() => setPro(true, true)}>Turn on, first month free</Button>
+                                    <Button variant="outlined" onClick={() => setPro(true)}>Turn on Pro</Button>
+                                </>
+                            )}
+                            {detail.proRequestedAt && <Button color="inherit" onClick={() => setPro(false)}>Decline</Button>}
+                        </Box>
 
                         <Divider sx={{ my: 2 }} />
 

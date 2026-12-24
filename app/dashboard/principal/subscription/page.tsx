@@ -46,11 +46,13 @@ type SubscriptionData = {
         pricePerLearner: number;
         features: { key: string; label: string }[];
     };
+    pro: { active: boolean; freeUntil: string | null; requested: boolean; pricePerLearner: number; monthlyFee: number; monthlyDrafts: number } | null;
     usage: { learnerCount: number };
     estimate: {
         baseAmount: number;
         extraLearners: number;
         extraAmount: number;
+        proAmount: number;
         totalAmount: number;
     };
     openBill: { id: string; totalAmount: number } | null;
@@ -63,6 +65,7 @@ export default function SchoolSubscription() {
     const [data, setData] = useState<SubscriptionData | null>(null);
     const [loading, setLoading] = useState(true);
     const [paying, setPaying] = useState<string | null>(null);
+    const [askingPro, setAskingPro] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [payfast, setPayfast] = useState<{ action: string; fields: Record<string, string> } | null>(null);
@@ -113,6 +116,24 @@ export default function SchoolSubscription() {
         }
     };
 
+    const askForPro = async () => {
+        setAskingPro(true);
+        setError('');
+        try {
+            const res = await fetch('/api/school/subscription/pro-request', { method: 'POST' });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setError(json.error || 'Could not send your request');
+                return;
+            }
+            setMessage('Your request was sent. BrightCampus will turn on Pro for your school.');
+            await fetchData();
+        } catch {
+            setError('Could not send your request');
+        } finally {
+            setAskingPro(false);
+        }
+    };
 
     if (payfast) {
         return <PayFastRedirect action={payfast.action} fields={payfast.fields} />;
@@ -130,7 +151,7 @@ export default function SchoolSubscription() {
         return <Alert severity="error">{error || 'Failed to load subscription'}</Alert>;
     }
 
-    const { school, pricing, usage, estimate, billings } = data;
+    const { school, pricing, pro, usage, estimate, billings } = data;
 
     const columns: GridColDef[] = [
         {
@@ -150,6 +171,12 @@ export default function SchoolSubscription() {
             headerName: 'Base',
             width: 100,
             valueFormatter: (v) => formatMoney(v),
+        },
+        {
+            field: 'proAmount',
+            headerName: 'Pro',
+            width: 100,
+            valueFormatter: (v) => (Number(v) > 0 ? formatMoney(v) : '—'),
         },
         {
             field: 'extraAmount',
@@ -239,7 +266,7 @@ export default function SchoolSubscription() {
                                 <Typography variant="h6" fontWeight="bold">
                                     Your price
                                 </Typography>
-                                <Chip label="All features included" color="primary" size="small" />
+                                <Chip label={pro?.active ? 'Pro' : 'Standard'} color="primary" size="small" />
                             </Box>
                             <Typography variant="h3" fontWeight="bold" gutterBottom>
                                 {formatMoney(pricing.effectiveMonthlyFee)}
@@ -252,6 +279,7 @@ export default function SchoolSubscription() {
                                 {pricing.perLearner
                                     ? `${usage.learnerCount} active learner${usage.learnerCount === 1 ? '' : 's'} × ${formatMoney(pricing.pricePerLearner)} per learner per month.`
                                     : 'A flat monthly fee agreed with BrightCampus.'}
+                                {pro?.active && !pro.freeUntil && ` Pro adds ${formatMoney(pro.monthlyFee)} (${formatMoney(pro.pricePerLearner)} per learner).`}
                             </Typography>
                             <Typography variant="caption" color="text.secondary" display="block" mb={2}>
                                 Learners who have left or been deactivated are not charged.
@@ -306,6 +334,11 @@ export default function SchoolSubscription() {
                                             secondary={formatMoney(estimate.baseAmount)}
                                         />
                                     </ListItem>
+                                    {estimate.proAmount > 0 && (
+                                        <ListItem disableGutters>
+                                            <ListItemText primary="Pro (AI features)" secondary={formatMoney(estimate.proAmount)} />
+                                        </ListItem>
+                                    )}
                                     <ListItem disableGutters>
                                         <ListItemText
                                             primary={<Typography fontWeight={700}>Estimated total</Typography>}
@@ -332,6 +365,38 @@ export default function SchoolSubscription() {
                         </CardContent>
                     </Card>
                 </Grid>
+
+                {pro && (
+                    <Grid size={{ xs: 12 }}>
+                        <Card>
+                            <CardContent>
+                                <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
+                                    <Box sx={{ maxWidth: 720 }}>
+                                        <Typography variant="h6" fontWeight="bold">BrightCampus Pro</Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            Teachers draft quizzes with AI, based on your school&apos;s own lesson documents.
+                                            {pro.active
+                                                ? ` Your teachers share ${pro.monthlyDrafts} AI drafts a month.${pro.freeUntil ? ` Pro is free until ${new Date(pro.freeUntil).toLocaleDateString('en-ZA')}, then ${formatMoney(pro.monthlyFee)} a month at your current size.` : ''}`
+                                                : ` ${formatMoney(pro.pricePerLearner)} more per learner a month: ${formatMoney(pro.monthlyFee)} for your ${usage.learnerCount} learners, with ${pro.monthlyDrafts} AI drafts a month to share.`}
+                                        </Typography>
+                                        {!pro.active && (
+                                            <Typography variant="caption" color="text.secondary">
+                                                It is added to your next monthly invoice after BrightCampus turns it on.
+                                            </Typography>
+                                        )}
+                                    </Box>
+                                    {pro.active ? (
+                                        <Chip label="On" color="success" />
+                                    ) : (
+                                        <Button variant="contained" onClick={askForPro} disabled={askingPro || pro.requested}>
+                                            {pro.requested ? 'Requested' : 'Ask for Pro'}
+                                        </Button>
+                                    )}
+                                </Box>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                )}
 
                 <Grid size={{ xs: 12 }}>
                     <Paper sx={{ p: 2 }}>

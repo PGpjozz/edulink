@@ -9,6 +9,7 @@ import {
 import {
     getEffectiveMonthlyFee,
     getTierDefaultFee,
+    proFreeMonthEnd,
     TIER_PLANS,
     type BillingTier,
 } from '@/lib/provider-pricing';
@@ -23,6 +24,10 @@ type SchoolPatch = {
     gradesOffered?: string[];
     /** YYYY-MM-DD: free until the end of this day. */
     trialEndsAt?: string | null;
+    /** true: turn Pro on, false: turn it off (also declines a request). */
+    pro?: boolean;
+    /** With pro: true, leaves Pro off invoices for the first month. */
+    proFreeMonth?: boolean;
 };
 
 function slugifySubdomain(value: string): string {
@@ -96,7 +101,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
             school: {
                 ...school,
                 effectiveMonthlyFee: getEffectiveMonthlyFee(
-                    { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee },
+                    { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee, proSince: school.proSince, proFreeUntil: school.proFreeUntil },
                     learnerCount,
                 ),
                 tierDefaultFee: getTierDefaultFee(school.tier as BillingTier),
@@ -129,7 +134,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             return NextResponse.json({ error: 'School not found' }, { status: 404 });
         }
 
-        const data: Omit<SchoolPatch, 'trialEndsAt'> & { subdomain?: string | null; trialEndsAt?: Date; subscriptionStatus?: 'TRIALING' } = {};
+        const data: Omit<SchoolPatch, 'trialEndsAt' | 'pro' | 'proFreeMonth'> & { proSince?: Date | null; proFreeUntil?: Date | null; proRequestedAt?: null; subdomain?: string | null; trialEndsAt?: Date; subscriptionStatus?: 'TRIALING' } = {};
 
         if (body.name !== undefined) data.name = body.name.trim();
         if (body.contactEmail !== undefined) data.contactEmail = body.contactEmail.trim();
@@ -175,6 +180,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             data.subscriptionStatus = 'TRIALING';
         }
 
+        if (body.pro !== undefined) {
+            if (typeof body.pro !== 'boolean') return NextResponse.json({ error: 'Invalid pro' }, { status: 400 });
+            // Turning it on twice changes nothing, so a second press can't restart the free month.
+            if (!body.pro) {
+                data.proSince = null;
+                data.proFreeUntil = null;
+            } else if (!existing.proSince) {
+                data.proSince = new Date();
+                data.proFreeUntil = body.proFreeMonth === true ? proFreeMonthEnd(data.proSince) : null;
+            }
+            data.proRequestedAt = null;
+        }
+
         const updated = await prisma.school.update({
             where: { id },
             data,
@@ -183,7 +201,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         await writeAuditLog({
             schoolId: id,
             userId: auth.userId,
-            action: body.isActive === false ? 'SUSPEND_SCHOOL' : body.isActive === true ? 'REACTIVATE_SCHOOL' : 'UPDATE_SCHOOL',
+            action: body.pro === true ? 'TURN_ON_PRO' : body.pro === false ? 'TURN_OFF_PRO' : body.isActive === false ? 'SUSPEND_SCHOOL' : body.isActive === true ? 'REACTIVATE_SCHOOL' : 'UPDATE_SCHOOL',
             entity: 'SCHOOL',
             entityId: id,
             details: data,

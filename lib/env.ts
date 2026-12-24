@@ -33,6 +33,11 @@ export function isPayFastConfigured(): boolean {
     );
 }
 
+/** AI features work only once a Claude API key is set. */
+export function isAiConfigured(): boolean {
+    return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+}
+
 /** Payment simulation is only allowed outside production. */
 export function isPaymentSimulationAllowed(): boolean {
     return !PRODUCTION && process.env.ALLOW_PAYMENT_SIMULATION !== 'false';

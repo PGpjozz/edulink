@@ -74,6 +74,12 @@ model School {
   subscriptionStatus   SubscriptionStatus @default(TRIALING)
   trialEndsAt          DateTime?
   currentPeriodEnd     DateTime?
+  /// When Pro (AI features, charged per learner) was turned on; null: not on Pro.
+  proSince             DateTime?
+  /// Pro is not billed on invoices issued before this moment (a free first month).
+  proFreeUntil         DateTime?
+  /// When the school asked for Pro; cleared once BrightCampus turns it on or off.
+  proRequestedAt       DateTime?
   departments    Department[]
   ownerId        String?       @unique
   owner          User?         @relation("SchoolOwner", fields: [ownerId], references: [id], onDelete: SetNull)
@@ -378,6 +384,8 @@ model Billing {
   learnerCount   Int?
   /// Price per learner used (rand).
   pricePerLearner Float?
+  /// The Pro part of totalAmount (rand); 0 when the school was not on Pro.
+  proAmount      Float         @default(0)
   
   status         BillingStatus @default(ACTIVE)
   invoiceUrl     String?
@@ -984,6 +992,21 @@ model ReportComment {
   @@unique([learnerId, subjectKey, term, year])
   @@index([schoolId, year, term])
   @@map("report_comments")
+}
+
+/// One AI request made by staff. Counted against the school's monthly limit; holds no prompt text.
+model AiUsage {
+  id           String   @id @default(uuid())
+  schoolId     String
+  userId       String
+  feature      String   // e.g. "QUIZ_DRAFT"
+  model        String?
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([schoolId, feature, createdAt])
+  @@map("ai_usage")
 }
 
 /// Which class a learner was in for a school year, kept when learners are promoted.

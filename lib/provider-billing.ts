@@ -55,6 +55,8 @@ export async function createBillForSchool(
             name: true,
             tier: true,
             monthlyFee: true,
+            proSince: true,
+            proFreeUntil: true,
             isActive: true,
             contactEmail: true,
             subscriptionStatus: true,
@@ -82,7 +84,7 @@ export async function createBillForSchool(
 
     const learnerCount = await getLearnerCount(schoolId);
     const bill = calculateSchoolBill(
-        { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee },
+        { tier: school.tier as BillingTier, monthlyFee: school.monthlyFee, proSince: school.proSince, proFreeUntil: school.proFreeUntil },
         learnerCount,
     );
 
@@ -94,6 +96,7 @@ export async function createBillForSchool(
             baseAmount: bill.baseAmount,
             extraLearners: bill.extraLearners,
             extraAmount: bill.extraAmount,
+            proAmount: bill.proAmount,
             totalAmount: bill.totalAmount,
             learnerCount: bill.perLearner ? learnerCount : null,
             pricePerLearner: bill.perLearner ? bill.pricePerLearner : null,
@@ -134,6 +137,7 @@ export async function createBillForSchool(
                     baseAmount: bill.baseAmount,
                     extraLearners: bill.extraLearners,
                     extraAmount: bill.extraAmount,
+                    proAmount: bill.proAmount,
                     totalAmount: bill.totalAmount,
                     payUrl: `${baseUrl}/dashboard/principal/subscription`,
                     invoiceUrl: `${baseUrl}/api/billing/${billing.id}/invoice`,

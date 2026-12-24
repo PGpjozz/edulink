@@ -5,6 +5,7 @@ import {
     tierHasFeature,
     type BillingTier,
     type PlanFeature,
+    type PricedSchool,
 } from '@/lib/provider-pricing';
 import { getLearnerCount } from '@/lib/provider-billing';
 
@@ -103,7 +104,7 @@ export async function requireSchoolFeature(
 }
 
 export function estimateNextInvoice(
-    school: { tier: BillingTier; monthlyFee: number },
+    school: PricedSchool,
     learnerCount: number,
 ) {
     return calculateSchoolBill(school, learnerCount);
