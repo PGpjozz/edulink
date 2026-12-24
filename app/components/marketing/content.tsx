@@ -56,7 +56,7 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
         items: [
             { icon: <RateReview />, title: 'Report cards and comments', desc: 'Term and full-year reports with teacher comments, ready to print or read on a phone.' },
             { icon: <BarChart />, title: 'SA-SAMS mark schedules', desc: 'Class and subject mark schedules with ID numbers, ready to capture in SA-SAMS or download to Excel.' },
-            { icon: <AutoAwesome />, title: 'Performance analytics', desc: 'Results by learner, class, subject and department, so principals and HODs see who needs help. Learners get an AI study advisor.' },
+            { icon: <AutoAwesome />, title: 'Performance analytics', desc: 'Results by learner, class, subject and department, so principals and HODs see who needs help. Learners get study tips based on their marks.' },
         ],
     },
     {
@@ -183,7 +183,14 @@ export const STEPS = [
     },
 ];
 
-export const FAQ = [
+/** The questions on the website. Pro is mentioned only once it can be bought. */
+export function faq(proPrice: string | null) {
+    return proPrice
+        ? FAQ.map((f, i) => (i === 0 ? { ...f, a: `R12,50 per learner per month for everything except AI. The optional Pro plan adds AI tools for teachers for ${proPrice} more per learner per month. You pay only for active learners: learners who have left are not charged.` } : f))
+        : FAQ;
+}
+
+const FAQ = [
     {
         q: 'How much does it cost?',
         a: 'R12,50 per learner per month, with every feature included. You pay only for active learners: learners who have left are not charged. There are no separate plans or feature limits.',

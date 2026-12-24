@@ -63,6 +63,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
               ? `<tr><td>Learner overage (${billing.extraLearners})</td><td>R ${billing.extraAmount.toFixed(2)}</td></tr>`
               : ''
       }
+      ${billing.proAmount > 0 ? `<tr><td>Pro (AI features)</td><td>R ${billing.proAmount.toFixed(2)}</td></tr>` : ''}
       <tr><td class="total">Total due</td><td class="total">R ${billing.totalAmount.toFixed(2)}</td></tr>
     </tbody>
   </table>

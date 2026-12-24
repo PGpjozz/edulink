@@ -14,7 +14,7 @@ import {
     Typography,
 } from '@mui/material';
 import Link from 'next/link';
-import { PLAN_FEATURE_LABELS, PRICE_PER_LEARNER, TIER_PLANS } from '@/lib/provider-pricing';
+import { PLAN_FEATURE_LABELS, PRICE_PER_LEARNER, PRO_PRICE_PER_LEARNER, TIER_PLANS } from '@/lib/provider-pricing';
 
 import { formatMoney, formatNumber } from '@/lib/format';
 type Overview = {
@@ -183,7 +183,7 @@ export default function ProviderOverviewPage() {
                             {formatMoney(PRICE_PER_LEARNER)} per active learner per month
                         </Typography>
                         <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-                            Every school gets every feature. A flat fee set on one school replaces the per-learner price for that school.
+                            Every school gets the features below. Pro (AI features) adds {formatMoney(PRO_PRICE_PER_LEARNER)} per learner. A flat fee set on one school replaces the standard price for that school, not Pro.
                         </Typography>
                         <Typography variant="caption">
                             {TIER_PLANS.SMALL.features.map((f) => PLAN_FEATURE_LABELS[f]).join(' · ')}

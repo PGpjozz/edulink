@@ -8,7 +8,6 @@ export type AiDifficulty = (typeof AI_DIFFICULTIES)[number];
 
 export const MAX_AI_QUESTIONS = 15;
 export const MAX_TOPIC_LENGTH = 500;
-export const DEFAULT_MONTHLY_LIMIT = 200;
 export const MAX_AI_DOCUMENTS = 3;
 /** Most text one draft may send, documents included. Keeps the cost of a single draft small. */
 export const MAX_INPUT_TOKENS = 100_000;
@@ -51,12 +50,6 @@ export function checkAiQuizRequest(body: unknown): { ok: true; request: AiQuizRe
     const resourceIds = [...new Set(ids)];
     if (resourceIds.length > MAX_AI_DOCUMENTS) return { ok: false, error: `Choose up to ${MAX_AI_DOCUMENTS} documents` };
     return { ok: true, request: { subjectId, topic, questionCount, difficulty, resourceIds } };
-}
-
-export function monthlyLimit(raw: string | undefined = process.env.AI_QUIZ_MONTHLY_LIMIT): number {
-    if (!raw?.trim()) return DEFAULT_MONTHLY_LIMIT;
-    const n = Number(raw);
-    return Number.isInteger(n) && n >= 0 ? n : DEFAULT_MONTHLY_LIMIT;
 }
 
 /** Midnight in South Africa (UTC+2, no daylight saving) on the first of the month. */

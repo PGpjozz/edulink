@@ -55,13 +55,13 @@ export async function GET() {
         ]);
 
         const [mrr, learnerCounts] = await Promise.all([
-            prisma.school.findMany({ where: { isActive: true }, select: { id: true, tier: true, monthlyFee: true } }),
+            prisma.school.findMany({ where: { isActive: true }, select: { id: true, tier: true, monthlyFee: true, proSince: true, proFreeUntil: true } }),
             prisma.user.groupBy({ by: ['schoolId'], where: { role: 'LEARNER', isActive: true, schoolId: { not: null } }, _count: true }),
         ]);
         const learnersBySchool = new Map(learnerCounts.map((r) => [r.schoolId!, r._count]));
         const estimatedMrr = mrr.reduce(
             (sum, s) =>
-                sum + getEffectiveMonthlyFee({ tier: s.tier as BillingTier, monthlyFee: s.monthlyFee }, learnersBySchool.get(s.id) ?? 0),
+                sum + getEffectiveMonthlyFee({ tier: s.tier as BillingTier, monthlyFee: s.monthlyFee, proSince: s.proSince, proFreeUntil: s.proFreeUntil }, learnersBySchool.get(s.id) ?? 0),
             0,
         );
 

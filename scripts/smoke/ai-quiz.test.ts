@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
 import JSZip from 'jszip';
-import { checkAiQuizRequest, cleanAiQuiz, lessonDocumentPath, monthlyLimit, monthStart } from '../../lib/ai-quiz-input';
+import { checkAiQuizRequest, cleanAiQuiz, lessonDocumentPath, monthStart } from '../../lib/ai-quiz-input';
 import { checkDocumentLength, DocumentsTooLongError, draftQuiz } from '../../lib/ai-quiz';
 import { toAiDocument, UnreadableDocumentError } from '../../lib/ai-documents';
 import { fileUrlFor } from '../../lib/uploads';
@@ -45,12 +45,6 @@ describe('AI quiz request', () => {
     it('starts the month at midnight in South Africa', () => {
         assert.equal(monthStart(new Date('2026-12-31T21:59:00Z')).toISOString(), '2026-11-30T22:00:00.000Z');
         assert.equal(monthStart(new Date('2026-12-31T22:00:00Z')).toISOString(), '2026-12-31T22:00:00.000Z');
-    });
-    it('reads the monthly limit, and allows 0', () => {
-        assert.equal(monthlyLimit(''), 200);
-        assert.equal(monthlyLimit('0'), 0);
-        assert.equal(monthlyLimit('50'), 50);
-        assert.equal(monthlyLimit('lots'), 200);
     });
 });
 

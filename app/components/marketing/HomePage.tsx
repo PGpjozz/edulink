@@ -32,7 +32,7 @@ import { CheckCircle, Close, DoneAll, ExpandMore, Menu as MenuIcon, WhatsApp } f
 import { getTheme } from '@/app/theme/theme';
 import { BRAND } from '@/lib/branding';
 import BrandLogo from '@/app/components/BrandLogo';
-import { AUDIENCES, COMMUNICATION, FAQ, FEATURE_GROUPS, NAV, SCREENS, STEPS, WHY, type Screen } from './content';
+import { AUDIENCES, COMMUNICATION, faq, FEATURE_GROUPS, NAV, SCREENS, STEPS, WHY, type Screen } from './content';
 
 // The public site keeps its own palette: the signed-in school theme (and dark
 // mode) would put light text on these light backgrounds.
@@ -270,9 +270,10 @@ function PriceCalculator({ price }: { price: number }) {
     );
 }
 
-export default function HomePage({ pricePerLearner }: { pricePerLearner: number }) {
+export default function HomePage({ pricePerLearner, proPricePerLearner }: { pricePerLearner: number; proPricePerLearner: number | null }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const price = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(pricePerLearner);
+    const proPrice = proPricePerLearner && new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(proPricePerLearner);
 
     return (
         <ThemeProvider theme={siteTheme}>
@@ -336,7 +337,7 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                         <Button href="#pricing" variant="outlined" size="large" sx={{ px: 4 }}>See pricing</Button>
                                     </Stack>
                                     <Stack direction="row" flexWrap="wrap" useFlexGap gap={2}>
-                                        {['Every feature included', 'WhatsApp on your own number', 'No app download needed', 'SA-SAMS mark schedules'].map((t) => (
+                                        {[proPrice ? 'One price per learner' : 'Every feature included', 'WhatsApp on your own number', 'No app download needed', 'SA-SAMS mark schedules'].map((t) => (
                                             <Stack key={t} direction="row" spacing={0.75} alignItems="center">
                                                 <CheckCircle sx={{ fontSize: 18, color: 'success.main' }} />
                                                 <Typography variant="body2" fontWeight={600}>{t}</Typography>
@@ -490,7 +491,7 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                     {/* Pricing */}
                     <Box id="pricing" sx={{ ...section, bgcolor: 'grey.50' }}>
                         <Container maxWidth="lg">
-                            <SectionTitle kicker="Pricing" title="One simple price" desc="No plans to compare, no features held back. You pay for the learners at your school, and that is it." />
+                            <SectionTitle kicker="Pricing" title="One simple price" desc={proPrice ? 'You pay for the learners at your school. AI tools for teachers are an optional extra.' : 'No plans to compare, no features held back. You pay for the learners at your school, and that is it.'} />
                             <Grid container spacing={3} alignItems="stretch">
                                 <Grid size={{ xs: 12, md: 5 }}>
                                     <Paper sx={{ p: { xs: 3, md: 4 }, height: '100%', borderRadius: 4, border: '2px solid', borderColor: 'primary.main' }}>
@@ -501,7 +502,7 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                         <Typography color="text.secondary" mb={3}>per active learner, per month</Typography>
                                         <Stack spacing={1.25} mb={3}>
                                             {[
-                                                'Every feature, for every school',
+                                                proPrice ? 'Everything your school needs day to day' : 'Every feature, for every school',
                                                 'Unlimited staff and parent accounts',
                                                 'Pay only for active learners',
                                                 'Help to set up your classes and learners',
@@ -514,6 +515,12 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                                                 </Stack>
                                             ))}
                                         </Stack>
+                                        {proPrice && (
+                                            <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 3 }}>
+                                                <Typography fontWeight={700}>Pro: add {proPrice} per learner, per month</Typography>
+                                                <Typography variant="body2" color="text.secondary">Teachers draft quizzes with AI from your school&apos;s own lesson documents, then check them before learners see them.</Typography>
+                                            </Paper>
+                                        )}
                                         <Button href="#contact" variant="contained" size="large" fullWidth>Book a demo</Button>
                                     </Paper>
                                 </Grid>
@@ -543,7 +550,7 @@ export default function HomePage({ pricePerLearner }: { pricePerLearner: number 
                     <Box id="faq" sx={section}>
                         <Container maxWidth="md">
                             <SectionTitle kicker="Questions" title="Frequently asked questions" />
-                            {FAQ.map((f, i) => (
+                            {faq(proPrice || null).map((f, i) => (
                                 <Accordion key={f.q} disableGutters elevation={0} defaultExpanded={i === 0} sx={{ border: '1px solid', borderColor: 'divider', '&:not(:last-of-type)': { borderBottom: 0 }, '&::before': { display: 'none' } }}>
                                     <AccordionSummary expandIcon={<ExpandMore />}>
                                         <Typography fontWeight={700} component="h3">{f.q}</Typography>

@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
 import HomePage from '@/app/components/marketing/HomePage';
-import { FAQ } from '@/app/components/marketing/content';
+import { faq } from '@/app/components/marketing/content';
 import { BRAND } from '@/lib/branding';
-import { PRICE_PER_LEARNER } from '@/lib/provider-pricing';
+import { PRICE_PER_LEARNER, PRO_PRICE_PER_LEARNER } from '@/lib/provider-pricing';
+import { isAiConfigured } from '@/lib/env';
 import { siteUrl } from '@/lib/site-url';
 
-const description = `School management for South African schools: attendance, homework, marks, reports, fees and parent updates on WhatsApp, in one app. R${PRICE_PER_LEARNER.toFixed(2).replace(".", ",")} per learner per month, every feature included.`;
+const rand = (n: number) => `R${n.toFixed(2).replace('.', ',')}`;
+/** Null until AI is set up, so the site doesn't sell Pro before it works. */
+const proPricePerLearner = isAiConfigured() ? PRO_PRICE_PER_LEARNER : null;
+
+const description = `School management for South African schools: attendance, homework, marks, reports, fees and parent updates on WhatsApp, in one app. ${rand(PRICE_PER_LEARNER)} per learner per month${proPricePerLearner ? ', with optional AI tools for teachers' : ', every feature included'}.`;
 
 export const metadata: Metadata = {
     title: `${BRAND.name}: school management for South African schools`,
@@ -44,13 +49,13 @@ export default function Home() {
         {
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
-            mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+            mainEntity: faq(proPricePerLearner && rand(proPricePerLearner)).map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
         },
     ];
     return (
         <>
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-            <HomePage pricePerLearner={PRICE_PER_LEARNER} />
+            <HomePage pricePerLearner={PRICE_PER_LEARNER} proPricePerLearner={proPricePerLearner} />
         </>
     );
 }

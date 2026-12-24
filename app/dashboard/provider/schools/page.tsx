@@ -95,6 +95,12 @@ export default function ProviderSchoolsPage() {
             width: 100,
         },
         {
+            field: 'pro',
+            headerName: 'Pro',
+            width: 100,
+            valueGetter: (_v, row) => (row.proSince ? 'On' : row.proRequestedAt ? 'Asked' : '—'),
+        },
+        {
             field: 'effectiveMonthlyFee',
             headerName: 'Fee/mo',
             width: 110,

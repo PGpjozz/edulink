@@ -7,7 +7,7 @@ import { canMessage, isMessagingRole } from '../../lib/messaging';
 import { capsLevel, currentSchoolTerm } from '../../lib/caps';
 import { createPasswordResetToken, verifyPasswordResetToken } from '../../lib/password-reset-token';
 import { canManageAdmissions, hasPermission } from '../../lib/permissions';
-import { calculateSchoolBill, getTierDefaultFee, getEffectiveMonthlyFee } from '../../lib/provider-pricing';
+import { calculateSchoolBill, getTierDefaultFee, getEffectiveMonthlyFee, proFreeMonthEnd, proMonthlyDrafts, proMonthlyFee, PRO_PRICE_PER_LEARNER } from '../../lib/provider-pricing';
 import { getTuitionFee } from '../../lib/subscription';
 import { createImpersonationToken, verifyImpersonationToken } from '../../lib/impersonation-token';
 import { isAuthorizedCronRequest } from '../../lib/cron-auth';
@@ -126,7 +126,7 @@ describe('Dashboard roles', () => {
 
 describe('Provider pricing', () => {
     it('bills R12.50 per active learner', () => {
-        const bill = calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0 }, 220);
+        const bill = calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0, proSince: null, proFreeUntil: null }, 220);
         assert.equal(bill.perLearner, true);
         assert.equal(bill.baseAmount, 2750);
         assert.equal(bill.totalAmount, 2750);
@@ -136,18 +136,43 @@ describe('Provider pricing', () => {
 
     it('fees saved by the old plans mean per learner', () => {
         for (const fee of [0, 1000, 2500, 5500, 12000]) {
-            assert.equal(getEffectiveMonthlyFee({ tier: 'SMALL', monthlyFee: fee }, 100), 1250);
+            assert.equal(getEffectiveMonthlyFee({ tier: 'SMALL', monthlyFee: fee, proSince: null, proFreeUntil: null }, 100), 1250);
         }
     });
 
     it('keeps a flat fee agreed with one school', () => {
-        const bill = calculateSchoolBill({ tier: 'LARGE', monthlyFee: 3000 }, 900);
+        const bill = calculateSchoolBill({ tier: 'LARGE', monthlyFee: 3000, proSince: null, proFreeUntil: null }, 900);
         assert.equal(bill.perLearner, false);
         assert.equal(bill.totalAmount, 3000);
     });
 
     it('rounds to cents', () => {
-        assert.equal(calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0 }, 3).totalAmount, 37.5);
+        assert.equal(calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0, proSince: null, proFreeUntil: null }, 3).totalAmount, 37.5);
+    });
+
+    it('adds Pro per learner, on top of a flat fee too', () => {
+        const proSince = new Date();
+        const bill = calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0, proSince, proFreeUntil: null }, 100);
+        assert.deepEqual([bill.baseAmount, bill.proAmount, bill.totalAmount], [1250, 100 * PRO_PRICE_PER_LEARNER, 1250 + 100 * PRO_PRICE_PER_LEARNER]);
+        assert.equal(getEffectiveMonthlyFee({ tier: 'LARGE', monthlyFee: 3000, proSince, proFreeUntil: null }, 900), 3000 + 900 * PRO_PRICE_PER_LEARNER);
+        assert.equal(calculateSchoolBill({ tier: 'SMALL', monthlyFee: 0, proSince: null, proFreeUntil: null }, 100).proAmount, 0);
+    });
+
+    it('leaves Pro off the bill until the free month ends', () => {
+        const proSince = new Date('2027-01-31T08:00:00Z');
+        const proFreeUntil = proFreeMonthEnd(proSince);
+        assert.equal(proFreeUntil.toISOString(), '2027-02-28T08:00:00.000Z');
+        const school = { tier: 'SMALL' as const, monthlyFee: 0, proSince, proFreeUntil };
+        assert.equal(calculateSchoolBill(school, 100, new Date('2027-02-01T00:00:00Z')).proAmount, 0);
+        assert.equal(calculateSchoolBill(school, 100, new Date('2027-03-01T00:00:00Z')).proAmount, proMonthlyFee(100));
+        assert.equal(proFreeMonthEnd(new Date('2026-12-24T08:00:00Z')).toISOString(), '2027-01-24T08:00:00.000Z');
+    });
+
+    it('covers the most a Pro school can cost in AI drafts', () => {
+        const MAX_RAND_PER_DRAFT = 9; // estimate for a draft at the input limit
+        for (const learners of [100, 101, 500, 1200]) {
+            assert.ok(proMonthlyDrafts(learners) * MAX_RAND_PER_DRAFT <= proMonthlyFee(learners));
+        }
     });
 });
 

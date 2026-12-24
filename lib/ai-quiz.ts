@@ -18,10 +18,6 @@ const QuizSchema = z.object({
     ),
 });
 
-export function isAiConfigured(): boolean {
-    return Boolean(process.env.ANTHROPIC_API_KEY?.trim());
-}
-
 export type AiQuizResult = {
     /** Null when Claude replied but the reply can't be used. */
     draft: AiQuizDraft | null;

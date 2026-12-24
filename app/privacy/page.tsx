@@ -20,7 +20,7 @@ export default function PrivacyPage() {
                     {BRAND.name} — {BRAND.tagline}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
-                    Version 2026-01 · Last updated June 2026
+                    Version 2026-01 · Last updated December 2026
                 </Typography>
 
                 <Box component="section" sx={{ mb: 4 }}>
@@ -53,7 +53,27 @@ export default function PrivacyPage() {
                 </Box>
 
                 <Box component="section" sx={{ mb: 4 }}>
-                    <Typography variant="h6" fontWeight="bold" gutterBottom>4. Security</Typography>
+                    <Typography variant="h6" fontWeight="bold" gutterBottom>4. AI features</Typography>
+                    <Typography paragraph>
+                        Schools on {BRAND.name} Pro can use AI to draft quizzes. It runs only when a teacher asks for a draft,
+                        and the teacher checks the quiz before learners see it. AI does not mark learners or make decisions
+                        about them.
+                    </Typography>
+                    <Typography paragraph>
+                        The AI is Claude, provided by Anthropic, which processes the request for us outside South Africa.
+                        We send the subject, grade, the topic the teacher types and any lesson documents the teacher selects.
+                        We do not send learner names, ID numbers, marks or messages from school records. Teachers should not
+                        select documents that contain personal information about learners or parents.
+                    </Typography>
+                    <Typography paragraph>
+                        Under its commercial terms, Anthropic does not train its AI models on this content. It deletes the
+                        content within 30 days, unless its safety systems flag it or the law requires it to be kept longer.
+                        We keep a record of which staff member used AI and when, but not what they asked for.
+                    </Typography>
+                </Box>
+
+                <Box component="section" sx={{ mb: 4 }}>
+                    <Typography variant="h6" fontWeight="bold" gutterBottom>5. Security</Typography>
                     <Typography paragraph>
                         Passwords are hashed. Access is role-based and scoped per school. Audit logs record
                         sensitive actions. Production deployments require strong secrets, PayFast for payments,
@@ -62,7 +82,7 @@ export default function PrivacyPage() {
                 </Box>
 
                 <Box component="section" sx={{ mb: 4 }}>
-                    <Typography variant="h6" fontWeight="bold" gutterBottom>5. Your rights</Typography>
+                    <Typography variant="h6" fontWeight="bold" gutterBottom>6. Your rights</Typography>
                     <Typography paragraph>
                         Under POPIA you may request access to, correction of, or deletion of your personal information.
                         Signed-in users can download a copy of their account data from{' '}
@@ -72,7 +92,7 @@ export default function PrivacyPage() {
                 </Box>
 
                 <Box component="section" sx={{ mb: 4 }}>
-                    <Typography variant="h6" fontWeight="bold" gutterBottom>6. Retention</Typography>
+                    <Typography variant="h6" fontWeight="bold" gutterBottom>7. Retention</Typography>
                     <Typography paragraph>
                         Schools determine retention periods for academic records in line with departmental requirements.
                         When a school leaves {BRAND.name}, data export can be arranged before account closure.

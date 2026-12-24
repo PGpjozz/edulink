@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { isPaymentSimulationAllowed } from '@/lib/env';
+import { isAiConfigured, isPaymentSimulationAllowed } from '@/lib/env';
 import {
     getEffectiveMonthlyFee,
     calculateSchoolBill,
     TIER_PLANS,
     PLAN_FEATURE_LABELS,
+    proMonthlyDrafts,
+    proMonthlyFee,
+    PRO_PRICE_PER_LEARNER,
     type BillingTier,
 } from '@/lib/provider-pricing';
 import { getLearnerCount, markSchoolPaid } from '@/lib/provider-billing';
@@ -42,9 +45,9 @@ export async function GET() {
         const learnerCount = await getLearnerCount(school.id);
         const tier = school.tier as BillingTier;
         const plan = TIER_PLANS[tier];
-        const bill = calculateSchoolBill({ tier, monthlyFee: school.monthlyFee }, learnerCount);
-        const effectiveMonthlyFee = getEffectiveMonthlyFee({ tier, monthlyFee: school.monthlyFee }, learnerCount);
-        const estimate = estimateNextInvoice({ tier, monthlyFee: school.monthlyFee }, learnerCount);
+        const bill = calculateSchoolBill({ tier, monthlyFee: school.monthlyFee, proSince: school.proSince, proFreeUntil: school.proFreeUntil }, learnerCount);
+        const effectiveMonthlyFee = getEffectiveMonthlyFee({ tier, monthlyFee: school.monthlyFee, proSince: school.proSince, proFreeUntil: school.proFreeUntil }, learnerCount);
+        const estimate = estimateNextInvoice({ tier, monthlyFee: school.monthlyFee, proSince: school.proSince, proFreeUntil: school.proFreeUntil }, learnerCount);
         const openBill = school.billings.find((b) => b.status === 'PAST_DUE') ?? null;
         const latestPaid = school.billings.find((b) => b.status === 'ACTIVE') ?? null;
 
@@ -78,11 +81,23 @@ export async function GET() {
                     label: PLAN_FEATURE_LABELS[f],
                 })),
             },
+            /** Null until AI is set up for BrightCampus, so schools are not offered something that can't work yet. */
+            pro: isAiConfigured() || school.proSince
+                ? {
+                      active: school.proSince !== null,
+                      freeUntil: school.proFreeUntil && school.proFreeUntil > new Date() ? school.proFreeUntil : null,
+                      requested: school.proRequestedAt !== null,
+                      pricePerLearner: PRO_PRICE_PER_LEARNER,
+                      monthlyFee: proMonthlyFee(learnerCount),
+                      monthlyDrafts: proMonthlyDrafts(learnerCount),
+                  }
+                : null,
             usage: { learnerCount },
             estimate: {
                 baseAmount: estimate.baseAmount,
                 extraLearners: estimate.extraLearners,
                 extraAmount: estimate.extraAmount,
+                proAmount: estimate.proAmount,
                 totalAmount: estimate.totalAmount,
             },
             openBill,
