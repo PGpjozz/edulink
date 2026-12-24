@@ -79,6 +79,10 @@ export default function PrivacyPage() {
                         sensitive actions. Production deployments require strong secrets, PayFast for payments,
                         and verified email for account recovery.
                     </Typography>
+                    <Typography paragraph>
+                        {BRAND.name} stores its database and runs its app on servers in the United States of America, using
+                        Neon and Vercel. Resend sends our emails.
+                    </Typography>
                 </Box>
 
                 <Box component="section" sx={{ mb: 4 }}>

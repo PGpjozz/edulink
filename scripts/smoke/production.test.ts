@@ -8,7 +8,8 @@ import { capsLevel, currentSchoolTerm } from '../../lib/caps';
 import { createPasswordResetToken, verifyPasswordResetToken } from '../../lib/password-reset-token';
 import { canManageAdmissions, hasPermission } from '../../lib/permissions';
 import { calculateSchoolBill, getTierDefaultFee, getEffectiveMonthlyFee, proFreeMonthEnd, proMonthlyDrafts, proMonthlyFee, PRO_PRICE_PER_LEARNER } from '../../lib/provider-pricing';
-import { getTuitionFee } from '../../lib/subscription';
+import { getTuitionFee, overdueStep, suspensionDate } from '../../lib/subscription';
+import { isLegalComplete } from '../../lib/legal';
 import { createImpersonationToken, verifyImpersonationToken } from '../../lib/impersonation-token';
 import { isAuthorizedCronRequest } from '../../lib/cron-auth';
 
@@ -218,5 +219,44 @@ describe('Cron authorization', () => {
         process.env.CRON_SECRET = 'short';
         assert.equal(isAuthorizedCronRequest(req('Bearer short')), false);
         delete process.env.CRON_SECRET;
+    });
+});
+
+describe('Suspension for unpaid invoices', () => {
+    const createdAt = new Date('2026-12-01T04:00:00Z');
+    const at = (iso: string) => new Date(iso);
+
+    it('warns 7 days before day 30, not earlier', () => {
+        assert.equal(overdueStep({ createdAt, suspensionWarnedAt: null }, at('2026-12-24T03:59:00Z')), 'wait');
+        assert.equal(overdueStep({ createdAt, suspensionWarnedAt: null }, at('2026-12-24T04:00:00Z')), 'warn');
+    });
+
+    it('never suspends without a warning, however old the invoice', () => {
+        assert.equal(overdueStep({ createdAt, suspensionWarnedAt: null }, at('2027-06-01T04:00:00Z')), 'warn');
+    });
+
+    it('suspends 7 days after the warning, and not before day 30', () => {
+        const suspensionWarnedAt = at('2026-12-24T04:00:00Z');
+        assert.equal(overdueStep({ createdAt, suspensionWarnedAt }, at('2026-12-31T03:59:00Z')), 'wait');
+        assert.equal(overdueStep({ createdAt, suspensionWarnedAt }, at('2026-12-31T04:00:00Z')), 'suspend');
+    });
+
+    it('gives the full notice when the warning goes out late', () => {
+        const suspensionWarnedAt = at('2027-02-01T04:00:00Z');
+        assert.equal(suspensionDate({ createdAt }, suspensionWarnedAt).toISOString(), '2027-02-08T04:00:00.000Z');
+        assert.equal(overdueStep({ createdAt, suspensionWarnedAt }, at('2027-02-07T04:00:00Z')), 'wait');
+    });
+});
+
+describe('Terms of use', () => {
+    const full = {
+        legalName: 'Test (Pty) Ltd', businessType: 'private company', registrationNumber: '1', placeOfRegistration: 'South Africa',
+        directors: 'A', address: 'B', phone: 'C', supportEmail: 'd@example.com', vatRegistered: false, effectiveDate: '1 January 2027',
+    };
+
+    it('stay hidden until every business detail is filled in', () => {
+        assert.equal(isLegalComplete(full), true);
+        assert.equal(isLegalComplete({ ...full, address: ' ' }), false);
+        assert.equal(isLegalComplete({ ...full, vatRegistered: null }), false);
     });
 });

@@ -20,6 +20,7 @@ import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useThemeContext } from '@/app/theme/ThemeContext';
 import { BRAND } from '@/lib/branding';
 import BrandLogo from '@/app/components/BrandLogo';
+import { TERMS_PUBLISHED } from '@/lib/legal';
 
 type PublicBranding = {
   schoolName: string;
@@ -280,8 +281,7 @@ function SignInPage() {
           <Divider sx={{ my: 2 }} />
           <Typography variant="body2" color="text.secondary" textAlign="center">
             <Link href="/privacy">Privacy policy</Link>
-            {' · '}
-            <Link href="/terms">Terms of use</Link>
+            {TERMS_PUBLISHED && <>{' · '}<Link href="/terms">Terms of use</Link></>}
           </Typography>
         </Box>
       </Box>
