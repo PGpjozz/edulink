@@ -374,10 +374,10 @@ export default function SchoolSubscription() {
                                     <Box sx={{ maxWidth: 720 }}>
                                         <Typography variant="h6" fontWeight="bold">BrightCampus Pro</Typography>
                                         <Typography variant="body2" color="text.secondary">
-                                            Teachers draft quizzes, lesson plans, worksheets and homework with AI, based on your school&apos;s own lesson documents. Staff can draft notices with it too.
+                                            Teachers draft quizzes, tests, exam papers, lesson plans, worksheets and homework with AI, based on your school&apos;s own lesson documents. Staff can draft notices with it too.
                                             {pro.active
-                                                ? ` Your staff share ${pro.monthlyDrafts} AI drafts a month.${pro.freeUntil ? ` Pro is free until ${new Date(pro.freeUntil).toLocaleDateString('en-ZA')}, then ${formatMoney(pro.monthlyFee)} a month at your current size.` : ''}`
-                                                : ` ${formatMoney(pro.pricePerLearner)} more per learner a month: ${formatMoney(pro.monthlyFee)} for your ${usage.learnerCount} learners, with ${pro.monthlyDrafts} AI drafts a month to share.`}
+                                                ? ` Your staff share ${pro.monthlyDrafts} AI drafts a month (a test or exam uses 2).${pro.freeUntil ? ` Pro is free until ${new Date(pro.freeUntil).toLocaleDateString('en-ZA')}, then ${formatMoney(pro.monthlyFee)} a month at your current size.` : ''}`
+                                                : ` ${formatMoney(pro.pricePerLearner)} more per learner a month: ${formatMoney(pro.monthlyFee)} for your ${usage.learnerCount} learners, with ${pro.monthlyDrafts} AI drafts a month to share (a test or exam uses 2).`}
                                         </Typography>
                                         {!pro.active && (
                                             <Typography variant="caption" color="text.secondary">

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAuth, readJson } from '@/lib/api-auth';
 import { AI_STAFF, aiDraftsLeft, aiUnavailable, respondWithDraft, subjectForAi } from '@/lib/ai-allowance';
-import { lessonJob, noticeJob, worksheetJob } from '@/lib/ai-tools';
+import { assessmentJob, lessonJob, noticeJob, worksheetJob } from '@/lib/ai-tools';
 import { checkAiToolRequest } from '@/lib/ai-tools-input';
 import { canManageAnnouncements } from '@/lib/permissions';
 
@@ -19,7 +19,7 @@ export async function GET() {
     }
 }
 
-/** POST { tool: LESSON_PLAN | WORKSHEET | NOTICE, ... }: returns a draft for the person to edit. Saves nothing. */
+/** POST { tool: LESSON_PLAN | WORKSHEET | ASSESSMENT | NOTICE, ... }: returns a draft for the person to edit. Saves nothing. */
 export async function POST(req: Request) {
     const auth = await requireAuth({ roles: AI_STAFF, requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -43,6 +43,10 @@ export async function POST(req: Request) {
         if (checked.tool === 'LESSON_PLAN') {
             const { request } = checked;
             return await respondWithDraft(auth, 'LESSON_PLAN', subject.files, (documents) => lessonJob({ ...request, ...subject, documents }));
+        }
+        if (checked.tool === 'ASSESSMENT') {
+            const { request } = checked;
+            return await respondWithDraft(auth, 'ASSESSMENT', subject.files, (documents) => assessmentJob({ ...request, ...subject, documents }));
         }
         const { request } = checked;
         return await respondWithDraft(auth, 'WORKSHEET', subject.files, (documents) => worksheetJob({ ...request, ...subject, documents }));

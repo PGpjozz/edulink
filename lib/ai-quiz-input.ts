@@ -1,7 +1,7 @@
 /** Checks and prompt text for AI quiz drafts. No database or network code, so it can be tested. */
 
 import { checkQuizInput, type CleanQuestion } from './quiz-input';
-import { fileExtension, isUploadedFileUrl, schoolOfPath } from './uploads';
+import { fileExtension, uploadedPath } from './uploads';
 
 export const AI_DIFFICULTIES = ['easy', 'mixed', 'challenging'] as const;
 export type AiDifficulty = (typeof AI_DIFFICULTIES)[number];
@@ -15,26 +15,20 @@ export const MAX_INPUT_TOKENS = 100_000;
 const READABLE = ['pdf', 'docx', 'pptx', 'txt'];
 
 /**
- * Storage path of a learning resource the AI may read, or null. Only files uploaded as
- * subject resources count: not web links, and never learners' hand-ins.
+ * Storage path of a subject document the AI may read, or null. Only files uploaded as
+ * subject resources or for teachers count: not web links, and never learners' hand-ins.
  */
 export function lessonDocumentPath(fileUrl: string): string | null {
-    if (!isUploadedFileUrl(fileUrl)) return null;
-    let path = '';
-    try {
-        path = decodeURIComponent(fileUrl.slice('/api/files?path='.length));
-    } catch {
-        return null;
-    }
-    const isResource = schoolOfPath(path) !== null && path.split('/')[2] === 'resource';
-    return isResource && READABLE.includes(fileExtension(path)) ? path : null;
+    const path = uploadedPath(fileUrl);
+    if (!path || !['resource', 'staffdoc'].includes(path.split('/')[2])) return null;
+    return READABLE.includes(fileExtension(path)) ? path : null;
 }
 
 export type SubjectRequest = { subjectId: string; topic: string; resourceIds: string[] };
 type Checked<T> = { ok: true; request: T } | { ok: false; error: string };
 
 /** What every AI draft for a subject needs: the subject, the topic and the documents to read. */
-export function checkSubjectRequest(b: Record<string, unknown>): Checked<SubjectRequest> {
+export function checkSubjectRequest(b: Record<string, unknown>, maxDocuments = MAX_AI_DOCUMENTS): Checked<SubjectRequest> {
     const subjectId = typeof b.subjectId === 'string' ? b.subjectId.trim() : '';
     if (!subjectId) return { ok: false, error: 'Choose a subject' };
     const topic = typeof b.topic === 'string' ? b.topic.trim() : '';
@@ -43,7 +37,7 @@ export function checkSubjectRequest(b: Record<string, unknown>): Checked<Subject
     const ids = b.resourceIds ?? [];
     if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === 'string')) return { ok: false, error: 'Invalid documents' };
     const resourceIds = [...new Set(ids)];
-    if (resourceIds.length > MAX_AI_DOCUMENTS) return { ok: false, error: `Choose up to ${MAX_AI_DOCUMENTS} documents` };
+    if (resourceIds.length > maxDocuments) return { ok: false, error: `Choose up to ${maxDocuments} documents` };
     return { ok: true, request: { subjectId, topic, resourceIds } };
 }
 

@@ -12,6 +12,8 @@ export type AiJob<Raw, Draft> = {
     prompt: string;
     documents: AiDocument[];
     effort: 'low' | 'medium';
+    /** Set for long papers, which need more room and time to write. */
+    long?: boolean;
     schema: z.ZodType<Raw>;
     /** Null means the reply can't be used. */
     clean: (raw: Raw) => Draft | null;
@@ -63,12 +65,13 @@ export async function runAiJob<Raw, Draft>(job: AiJob<Raw, Draft>, client = newC
     // create() rather than parse(): parse() throws on a cut-off reply, which would lose the token counts.
     const response = await client.beta.messages.create({
         ...promptParts(job),
-        max_tokens: 16000,
+        max_tokens: job.long ? 24000 : 16000,
         betas: ['server-side-fallback-2026-07-01'],
         // If a safety check wrongly declines a topic (some biology, for example), another Claude model tries it.
         fallbacks: 'default',
         output_config: { effort: job.effort, format: betaZodOutputFormat(job.schema) },
-    });
+        // A second try at a long paper would run past the 300 seconds the server allows.
+    }, job.long ? { timeout: 270_000, maxRetries: 0 } : undefined);
 
     const result: AiResult<Draft> = {
         draft: null,

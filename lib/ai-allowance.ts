@@ -7,14 +7,17 @@ import { loadLessonDocument, UnreadableDocumentError, type AiDocument } from './
 import { monthStart } from './ai-quiz-input';
 import { isAiConfigured } from './env';
 import { getLearnerCount } from './provider-billing';
-import { proMonthlyDrafts } from './provider-pricing';
+import { DRAFTS_PER_ASSESSMENT, proMonthlyDrafts } from './provider-pricing';
 import { canAccessSubject } from './staff-context';
 
 export const AI_STAFF = ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'];
-export type AiFeature = 'QUIZ_DRAFT' | 'LESSON_PLAN' | 'WORKSHEET' | 'NOTICE';
+export type AiFeature = 'QUIZ_DRAFT' | 'LESSON_PLAN' | 'WORKSHEET' | 'NOTICE' | 'ASSESSMENT';
 
 /** Every AI tool draws on the same monthly drafts, so this counts all of them. */
-const usedThisMonth = (schoolId: string) => prisma.aiUsage.count({ where: { schoolId, createdAt: { gte: monthStart() } } });
+async function usedThisMonth(schoolId: string): Promise<number> {
+    const used = await prisma.aiUsage.aggregate({ where: { schoolId, createdAt: { gte: monthStart() } }, _sum: { drafts: true } });
+    return used._sum.drafts ?? 0;
+}
 
 async function isOnPro(schoolId: string) {
     const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { proSince: true } });
@@ -53,7 +56,7 @@ export async function subjectForAi(
     return { subjectName: subject.name, grade: subject.grade, files };
 }
 
-/** Uses one of the school's monthly drafts to run a job. The draft is given back when the AI service fails. */
+/** Uses the school's monthly drafts to run a job. They are given back when the AI service fails. */
 export async function respondWithDraft<Raw, Draft>(
     auth: AuthContext,
     feature: AiFeature,
@@ -61,16 +64,21 @@ export async function respondWithDraft<Raw, Draft>(
     makeJob: (documents: AiDocument[]) => AiJob<Raw, Draft>
 ): Promise<NextResponse> {
     const schoolId = auth.schoolId as string;
+    const drafts = feature === 'ASSESSMENT' ? DRAFTS_PER_ASSESSMENT : 1;
     const limit = proMonthlyDrafts(await getLearnerCount(schoolId));
 
     // Take a place first and then count, so requests at the same moment can't pass the limit together.
-    const usage = await prisma.aiUsage.create({ data: { schoolId, userId: auth.userId, feature }, select: { id: true } });
+    const usage = await prisma.aiUsage.create({ data: { schoolId, userId: auth.userId, feature, drafts }, select: { id: true } });
     const releasePlace = () => prisma.aiUsage.delete({ where: { id: usage.id } });
 
     const used = await usedThisMonth(schoolId);
     if (used > limit) {
         await releasePlace();
-        return NextResponse.json({ error: `Your school has used its ${limit} AI drafts for this month` }, { status: 429 });
+        const left = Math.max(0, limit - used + drafts);
+        const error = drafts > 1 && left > 0
+            ? `This needs ${drafts} AI drafts and your school has ${left} left this month`
+            : `Your school has used its ${limit} AI drafts for this month`;
+        return NextResponse.json({ error }, { status: 429 });
     }
 
     let result: AiResult<Draft>;

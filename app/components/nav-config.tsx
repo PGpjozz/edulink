@@ -68,7 +68,7 @@ const TEACHING: NavLink[] = [
     { label: 'Report comments', icon: <RateReview />, path: '/dashboard/teacher/report-comments', keywords: 'reports' },
     { label: 'Behaviour', icon: <EmojiEventsIcon />, path: '/dashboard/teacher/behavior', keywords: 'merits demerits behavior' },
     { label: 'Quizzes', icon: <QuestionAnswer />, path: '/dashboard/teacher/quizzes', keywords: 'tests' },
-    { label: 'Lesson materials', icon: <AutoAwesome />, path: '/dashboard/teacher/lesson-materials', ai: true, keywords: 'ai lesson plan worksheet homework memorandum' },
+    { label: 'Lesson materials', icon: <AutoAwesome />, path: '/dashboard/teacher/lesson-materials', ai: true, keywords: 'ai lesson plan worksheet homework memorandum test exam paper assessment' },
     { label: 'Meetings', icon: <Event />, path: '/dashboard/teacher/meetings', keywords: 'parent teacher' },
     { label: 'Books & assets', icon: <LibraryBooks />, path: '/dashboard/teacher/assets', keywords: 'textbooks issue lend return lost' },
 ];

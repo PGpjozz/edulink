@@ -7,7 +7,7 @@ import { canMessage, isMessagingRole } from '../../lib/messaging';
 import { capsLevel, currentSchoolTerm } from '../../lib/caps';
 import { createPasswordResetToken, verifyPasswordResetToken } from '../../lib/password-reset-token';
 import { canManageAdmissions, hasPermission } from '../../lib/permissions';
-import { calculateSchoolBill, getTierDefaultFee, getEffectiveMonthlyFee, proFreeMonthEnd, proMonthlyDrafts, proMonthlyFee, PRO_PRICE_PER_LEARNER } from '../../lib/provider-pricing';
+import { calculateSchoolBill, getTierDefaultFee, getEffectiveMonthlyFee, proFreeMonthEnd, proMonthlyDrafts, proMonthlyFee, DRAFTS_PER_ASSESSMENT, PRO_PRICE_PER_LEARNER } from '../../lib/provider-pricing';
 import { getTuitionFee } from '../../lib/subscription';
 import { createImpersonationToken, verifyImpersonationToken } from '../../lib/impersonation-token';
 import { isAuthorizedCronRequest } from '../../lib/cron-auth';
@@ -171,6 +171,8 @@ describe('Provider pricing', () => {
     it('covers the most a Pro school can cost in AI drafts', () => {
         const MAX_RAND_PER_DRAFT = 9; // estimate for a draft at the input limit
         for (const learners of [100, 101, 500, 1200]) {
+            // The most a test or exam can use: 100 000 tokens read at $4 and 24 000 written at $20 a million, at R18 to the dollar.
+            assert.ok(Math.floor(proMonthlyDrafts(learners) / DRAFTS_PER_ASSESSMENT) * (0.4 + 0.48) * 18 <= proMonthlyFee(learners));
             assert.ok(proMonthlyDrafts(learners) * MAX_RAND_PER_DRAFT <= proMonthlyFee(learners));
         }
     });

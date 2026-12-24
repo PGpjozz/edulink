@@ -3,8 +3,8 @@ import type { AiJob } from './ai-client';
 import type { AiDocument } from './ai-documents';
 import type { AiDifficulty } from './ai-quiz-input';
 import {
-    cleanLessonPlan, cleanNotice, cleanWorksheet, LESSON_SYSTEM_PROMPT, lessonPrompt, NOTICE_SYSTEM_PROMPT, WORKSHEET_SYSTEM_PROMPT, worksheetPrompt,
-    type LessonPlanDraft, type NoticeDraft, type WorksheetDraft,
+    ASSESSMENT_SYSTEM_PROMPT, assessmentPrompt, cleanAssessment, cleanLessonPlan, cleanNotice, cleanWorksheet, LESSON_SYSTEM_PROMPT, lessonPrompt, NOTICE_SYSTEM_PROMPT, WORKSHEET_SYSTEM_PROMPT, worksheetPrompt,
+    type LessonPlanDraft, type NoticeDraft, type PaperDraft,
 } from './ai-tools-input';
 
 const LessonSchema = z.object({
@@ -24,16 +24,29 @@ const LessonSchema = z.object({
     homework: z.string(),
 });
 
+const question = {
+    text: z.string(),
+    options: z.array(z.string()),
+    marks: z.number(),
+    answer: z.string().describe('For the memorandum'),
+};
+
+const AssessmentSchema = z.object({
+    documentsCoverTopic: z.boolean(),
+    title: z.string(),
+    instructions: z.string().describe('Instructions to learners for the whole paper, one per line'),
+    sections: z.array(z.object({
+        title: z.string(),
+        instructions: z.string().describe('Empty when the section needs none'),
+        questions: z.array(z.object({ ...question, level: z.string().describe('CAPS cognitive level') })),
+    })),
+});
+
 const WorksheetSchema = z.object({
     documentsCoverTopic: z.boolean(),
     title: z.string(),
     instructions: z.string().describe('One or two sentences to learners'),
-    questions: z.array(z.object({
-        text: z.string(),
-        options: z.array(z.string()),
-        marks: z.number(),
-        answer: z.string().describe('For the memorandum'),
-    })),
+    questions: z.array(z.object(question)),
 });
 
 const NoticeSchema = z.object({ title: z.string().describe('At most ten words'), content: z.string() });
@@ -46,7 +59,7 @@ export function lessonJob(input: SubjectInput & { minutes: number }): AiJob<z.in
 
 export function worksheetJob(
     input: SubjectInput & { questionCount: number; difficulty: AiDifficulty; forHome: boolean }
-): AiJob<z.infer<typeof WorksheetSchema>, WorksheetDraft> {
+): AiJob<z.infer<typeof WorksheetSchema>, PaperDraft> {
     return {
         system: WORKSHEET_SYSTEM_PROMPT,
         prompt: worksheetPrompt(input),
@@ -54,6 +67,20 @@ export function worksheetJob(
         effort: 'medium',
         schema: WorksheetSchema,
         clean: (raw) => cleanWorksheet(raw, input.questionCount),
+    };
+}
+
+export function assessmentJob(
+    input: SubjectInput & { exam: boolean; marks: number; minutes: number }
+): AiJob<z.infer<typeof AssessmentSchema>, PaperDraft> {
+    return {
+        system: ASSESSMENT_SYSTEM_PROMPT,
+        prompt: assessmentPrompt(input),
+        documents: input.documents,
+        effort: 'medium',
+        long: true,
+        schema: AssessmentSchema,
+        clean: cleanAssessment,
     };
 }
 

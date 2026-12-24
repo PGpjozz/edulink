@@ -1,11 +1,11 @@
-/** Lays out AI lesson plans and worksheets as Word documents. */
+/** Lays out AI lesson plans, worksheets, tests and exam papers as Word documents. */
 
-import type { LessonPlanDraft, WorksheetDraft } from './ai-tools-input';
+import { marksByLevel, questionNumber, sectionMarks, totalMarks, type LessonPlanDraft, type PaperDraft, type PaperSection } from './ai-tools-input';
 import type { DocxParagraph } from './docx';
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 const marks = (n: number) => `(${n} mark${n === 1 ? '' : 's'})`;
-export const totalMarks = (sheet: WorksheetDraft) => sheet.questions.reduce((sum, q) => sum + q.marks, 0);
+const sectionHeading = (s: PaperSection, i: number): DocxParagraph => ({ text: `Question ${i + 1}: ${s.title}  ${marks(sectionMarks(s))}`, style: 'heading' });
 
 export function lessonPlanDocument(plan: LessonPlanDraft, subject: string): DocxParagraph[] {
     return [
@@ -15,29 +15,40 @@ export function lessonPlanDocument(plan: LessonPlanDraft, subject: string): Docx
     ];
 }
 
-/** The learners' copy. It never holds the answers. */
-export function worksheetDocument(sheet: WorksheetDraft, subject: string, answerLines: boolean): DocxParagraph[] {
+/** The learners' copy. It never holds the answers or cognitive levels. details is the line under the title, such as subject and time. */
+export function learnersDocument(paper: PaperDraft, details: string, answerLines: boolean): DocxParagraph[] {
     const out: DocxParagraph[] = [
-        { text: sheet.title, style: 'title' },
-        { text: `${subject}    Total: ${totalMarks(sheet)} marks` },
+        { text: paper.title, style: 'title' },
+        { text: `${details}    Total: ${totalMarks(paper)} marks` },
         { text: 'Name: ______________________________    Class: __________    Date: ______________' },
     ];
-    if (sheet.instructions.trim()) out.push({ text: sheet.instructions });
-    sheet.questions.forEach((q, i) => {
-        out.push({ text: `${i + 1}. ${q.text}  ${marks(q.marks)}` });
-        if (q.options.length) out.push({ text: q.options.map((o, n) => `${letter(n)}. ${o}`).join('\n'), indent: true });
-        else if (answerLines) out.push({ text: Array(Math.min(8, q.marks + 1)).fill('_'.repeat(75)).join('\n'), indent: true });
+    if (paper.instructions.trim()) out.push({ text: paper.instructions });
+    paper.sections.forEach((s, si) => {
+        if (s.title) out.push(sectionHeading(s, si));
+        if (s.instructions.trim()) out.push({ text: s.instructions });
+        s.questions.forEach((q, qi) => {
+            out.push({ text: `${questionNumber(paper, si, qi)}${s.title ? '' : '.'} ${q.text}  ${marks(q.marks)}` });
+            if (q.options.length) out.push({ text: q.options.map((o, n) => `${letter(n)}. ${o}`).join('\n'), indent: true });
+            else if (answerLines) out.push({ text: Array(Math.min(8, q.marks + 1)).fill('_'.repeat(75)).join('\n'), indent: true });
+        });
     });
     return out;
 }
 
-export function memorandumDocument(sheet: WorksheetDraft, subject: string): DocxParagraph[] {
+export function memorandumDocument(paper: PaperDraft, details: string): DocxParagraph[] {
+    const levels = marksByLevel(paper);
     return [
-        { text: `Memorandum: ${sheet.title}`, style: 'title' },
-        { text: `${subject}    Total: ${totalMarks(sheet)} marks    For teachers only` },
-        ...sheet.questions.flatMap((q, i): DocxParagraph[] => [
-            { text: `${i + 1}. ${q.text}  ${marks(q.marks)}`, bold: true },
-            { text: q.answer, indent: true },
+        { text: `Memorandum: ${paper.title}`, style: 'title' },
+        { text: `${details}    Total: ${totalMarks(paper)} marks    For teachers only` },
+        ...paper.sections.flatMap((s, si): DocxParagraph[] => [
+            ...(s.title ? [sectionHeading(s, si)] : []),
+            ...s.questions.flatMap((q, qi): DocxParagraph[] => [
+                { text: `${questionNumber(paper, si, qi)}${s.title ? '' : '.'} ${q.text}  ${marks(q.marks)}`, bold: true },
+                { text: q.level ? `${q.answer}\nLevel: ${q.level}` : q.answer, indent: true },
+            ]),
         ]),
+        ...(levels.length
+            ? [{ text: 'Marks for each cognitive level', style: 'heading' as const }, { text: levels.map((l) => `${l.level}: ${l.marks} of ${totalMarks(paper)}`).join('\n') }]
+            : []),
     ];
 }

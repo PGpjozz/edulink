@@ -13,6 +13,7 @@ const KIND_ROLES: Record<UploadKind, (role: string) => boolean> = {
     handin: (r) => r === 'LEARNER',
     homework: (r) => r === 'LEARNER',
     resource: (r) => ['TEACHER', 'HOD'].includes(r) || canManageSchool(r),
+    staffdoc: (r) => ['TEACHER', 'HOD'].includes(r) || canManageSchool(r),
     logo: (r) => canManageSchool(r),
     // Files attached to a message: anyone who can send messages.
     message: () => true,
