@@ -1,6 +1,29 @@
 /** Subscription lifecycle helpers for SaaS billing. */
 
 export const TRIAL_DAYS = 14;
+/** An invoice unpaid for this many days can suspend the school. */
+export const SUSPENSION_DAYS = 30;
+/** The school is emailed at least this many days before it is suspended (promised in the terms of use). */
+export const SUSPENSION_NOTICE_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The first moment an unpaid invoice may suspend its school, if the warning goes out at warnedAt. */
+export function suspensionDate(bill: { createdAt: Date }, warnedAt: Date): Date {
+    return new Date(Math.max(
+        bill.createdAt.getTime() + SUSPENSION_DAYS * DAY_MS,
+        warnedAt.getTime() + SUSPENSION_NOTICE_DAYS * DAY_MS,
+    ));
+}
+
+/** What the daily billing run should do about an unpaid invoice. A school is never suspended without a warning first. */
+export function overdueStep(bill: { createdAt: Date; suspensionWarnedAt: Date | null }, now: Date): 'wait' | 'warn' | 'suspend' {
+    if (!bill.suspensionWarnedAt) {
+        const warnFrom = bill.createdAt.getTime() + (SUSPENSION_DAYS - SUSPENSION_NOTICE_DAYS) * DAY_MS;
+        return now.getTime() >= warnFrom ? 'warn' : 'wait';
+    }
+    return now >= suspensionDate(bill, bill.suspensionWarnedAt) ? 'suspend' : 'wait';
+}
 export const DEFAULT_TUITION_FEE = 1500;
 /** Legacy schema default before pricing unification — treat as "use tier default" for SaaS. */
 export const LEGACY_UNSET_SAAS_FEE = 1000;

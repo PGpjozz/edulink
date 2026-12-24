@@ -389,6 +389,8 @@ model Billing {
   
   status         BillingStatus @default(ACTIVE)
   invoiceUrl     String?
+  /// When the school was emailed that this unpaid invoice will suspend it.
+  suspensionWarnedAt DateTime?
 
   payfastCheckouts PayFastCheckout[]
 

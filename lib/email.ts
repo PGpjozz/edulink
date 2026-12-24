@@ -138,6 +138,24 @@ export function billingReminderEmailHtml(params: {
     `);
 }
 
+export function suspensionWarningEmailHtml(params: {
+    schoolName: string;
+    amount: number;
+    invoiceDate: Date;
+    suspendOn: Date;
+    payUrl: string;
+}) {
+    const day = (d: Date) => d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+    return emailLayout(`
+        <p>Hello,</p>
+        <p>The ${BRAND.name} invoice of ${day(params.invoiceDate)} for <strong>${params.schoolName}</strong> has not been paid.</p>
+        <p><strong>Amount due:</strong> R ${params.amount.toFixed(2)}</p>
+        <p>If it is still unpaid on <strong>${day(params.suspendOn)}</strong>, the school will be suspended. Staff, parents and learners will then not be able to sign in. No information will be deleted.</p>
+        <p><a href="${params.payUrl}">View the invoice</a></p>
+        <p>If you have already paid, or think the invoice is wrong, please contact us before that date.</p>
+    `);
+}
+
 export function subscriptionInvoiceEmailHtml(params: {
     schoolName: string;
     contactName: string;
