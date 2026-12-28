@@ -2,6 +2,7 @@
  * File uploads (hand-ins, homework, class resources) stored privately in
  * Vercel Blob. Files are served back through /api/files, which checks that the
  * person asking belongs to the same school, so learner work is never public.
+ * Files attached to a message open only for the sender and the recipient (lib/message-files.ts).
  */
 
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // Vercel functions accept bodies up to ~4.5 MB
@@ -76,8 +77,8 @@ export function blobPath(schoolId: string, kind: UploadKind, fileName: string, r
 
 /** The school a stored file belongs to, from its path (null if the path is not one of ours). */
 export function schoolOfPath(pathname: string): string | null {
-    const m = /^schools\/([^/]+)\/(handin|homework|resource|logo|staffdoc)\/[A-Za-z0-9-]+\/[^/]+$/.exec(pathname);
-    return m ? m[1] : null;
+    const m = /^schools\/([^/]+)\/([^/]+)\/[A-Za-z0-9-]+\/[^/]+$/.exec(pathname);
+    return m && (UPLOAD_KINDS as readonly string[]).includes(m[2]) ? m[1] : null;
 }
 
 /** Storage path behind an uploaded file's URL, or null for outside links. */
@@ -94,6 +95,11 @@ export function uploadedPath(fileUrl: string): string | null {
 /** Past papers, memorandums and other files that learners and parents may never open. */
 export function isStaffOnlyPath(pathname: string): boolean {
     return schoolOfPath(pathname) !== null && pathname.split('/')[2] === 'staffdoc';
+}
+
+/** Files attached to a message: only the people in that conversation may open them. */
+export function isMessagePath(pathname: string): boolean {
+    return schoolOfPath(pathname) !== null && pathname.split('/')[2] === 'message';
 }
 
 /** App URL that serves a stored file. */
@@ -113,7 +119,7 @@ export function uploadsConfigured(): boolean {
 /**
  * A link a user may attach: a normal web address (http/https) or a file
  * uploaded to this school. Anything else (javascript:, data:, other schools'
- * files) is refused.
+ * files, files from a private message) is refused.
  */
 export function checkFileLink(raw: unknown, schoolId: string): { ok: true; url: string } | { ok: false; error: string } {
     const url = typeof raw === 'string' ? raw.trim() : '';
@@ -126,7 +132,11 @@ export function checkFileLink(raw: unknown, schoolId: string): { ok: true; url: 
         } catch {
             return { ok: false, error: 'Invalid file link' };
         }
-        return schoolOfPath(path) === schoolId ? { ok: true, url } : { ok: false, error: 'That file belongs to another school' };
+        const school = schoolOfPath(path);
+        if (!school) return { ok: false, error: 'Invalid file link' };
+        if (school !== schoolId) return { ok: false, error: 'That file belongs to another school' };
+        if (isMessagePath(path)) return { ok: false, error: 'That file was sent in a private message. Upload it here instead.' };
+        return { ok: true, url };
     }
     try {
         const parsed = new URL(url);

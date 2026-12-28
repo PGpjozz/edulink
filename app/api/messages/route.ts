@@ -8,19 +8,19 @@ import { haveTalked, messagingDirectory } from '@/lib/directory';
 import { canManageSchool, isStaffRole } from '@/lib/permissions';
 import { getStaffContext } from '@/lib/staff-context';
 import { canTarget, classNamesFor, describeTarget, parseTarget, resolveAudience } from '@/lib/audience';
-import { checkFileLink } from '@/lib/uploads';
+import { checkMessageAttachment } from '@/lib/message-files';
 import { parseChannel, usesInApp, usesWhatsApp, type Channel } from '@/lib/whatsapp/rules';
 import { kickDispatch, queueMessagesForWhatsApp, SKIP_REASONS, whatsappAvailable, type SkipReason } from '@/lib/whatsapp/service';
 
 type Attachment = { kind: 'image' | 'document' | 'link'; name: string; url: string };
 
-/** Up to 5 files uploaded to this school (or web links), as { name, url }. */
-function parseAttachments(raw: unknown, schoolId: string): { ok: true; list: Attachment[] } | { ok: false; error: string } {
+/** Up to 5 files the sender uploaded (or web links), as { name, url }. */
+function parseAttachments(raw: unknown, schoolId: string, userId: string): { ok: true; list: Attachment[] } | { ok: false; error: string } {
     if (raw == null) return { ok: true, list: [] };
     if (!Array.isArray(raw) || raw.length > 5) return { ok: false, error: 'Attach at most 5 files' };
     const list: Attachment[] = [];
     for (const item of raw as { name?: unknown; url?: unknown }[]) {
-        const link = checkFileLink(item?.url, schoolId);
+        const link = checkMessageAttachment(item?.url, schoolId, userId);
         if (!link.ok) return { ok: false, error: link.error };
         const name = String(item?.name ?? 'Attachment').slice(0, 200);
         const kind = link.url.startsWith('/api/files') ? (/\.(png|jpe?g|gif|webp|heic)$/i.test(name) ? 'image' : 'document') : 'link';
@@ -110,7 +110,7 @@ export async function POST(req: Request) {
         const subject = String(body.subject ?? '').trim().slice(0, 200) || 'General';
         const schoolId = auth.schoolId as string;
 
-        const files = parseAttachments(body.attachments, schoolId);
+        const files = parseAttachments(body.attachments, schoolId, auth.userId);
         if (!files.ok) return new NextResponse(files.error, { status: 400 });
         const attachments = files.list;
 
@@ -235,7 +235,15 @@ export async function POST(req: Request) {
 
         if (!body.confirmDuplicate) {
             const dup = await prisma.message.findFirst({
-                where: { schoolId, senderId: auth.userId, recipientId, content, createdAt: { gte: new Date(Date.now() - 30_000) } },
+                where: {
+                    schoolId,
+                    senderId: auth.userId,
+                    recipientId,
+                    content,
+                    // Two different files sent one after the other, without text, are not a duplicate.
+                    ...(attachments.length ? { attachments: { equals: attachments } } : {}),
+                    createdAt: { gte: new Date(Date.now() - 30_000) },
+                },
                 select: { id: true },
             });
             if (dup) return NextResponse.json({ error: 'You just sent this message.', duplicate: true }, { status: 409 });

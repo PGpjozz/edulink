@@ -4,6 +4,7 @@ import { put } from '@vercel/blob';
 import { requireAuth, writeAuditLog } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { messageFileFolder } from '@/lib/message-files';
 import { blobPath, checkUpload, fileUrlFor, UPLOAD_KINDS, uploadsConfigured, type UploadKind } from '@/lib/uploads';
 
 export const runtime = 'nodejs';
@@ -64,7 +65,8 @@ export async function POST(req: Request) {
     if (!check.ok) return new NextResponse(check.error, { status: 400 });
 
     try {
-        const pathname = blobPath(auth.schoolId as string, kind, file.name, randomUUID());
+        const folder = kind === 'message' ? messageFileFolder(auth.userId) : randomUUID();
+        const pathname = blobPath(auth.schoolId as string, kind, file.name, folder);
         const blob = await put(pathname, file, {
             access: 'private',
             contentType: check.contentType,
