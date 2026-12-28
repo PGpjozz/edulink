@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
-import { canManageUsers } from '@/lib/permissions';
+import { canManageUsers, canResetPasswordOf } from '@/lib/permissions';
 
 export async function PATCH(
     req: Request,
@@ -31,6 +31,7 @@ export async function PATCH(
             select: {
                 id: true,
                 role: true,
+                email: true,
                 learnerProfile: { select: { id: true } },
                 teacherProfile: {
                     select: {
@@ -48,6 +49,11 @@ export async function PATCH(
         const firstName = body.firstName?.trim();
         const lastName = body.lastName?.trim();
         const email = typeof body.email === 'string' ? body.email.trim() : undefined;
+        // Whoever controls the email can use "Forgot password?", so it follows the same rule as a reset.
+        const emailChanges = user.role !== 'LEARNER' && email !== undefined && email !== (user.email ?? '');
+        if (emailChanges && !canResetPasswordOf(auth.role, user.role)) {
+            return new NextResponse('Only someone in the same or a more senior role can change this email', { status: 403 });
+        }
         const canAlsoTeach = ['PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER', 'HOD'].includes(user.role);
 
         if (typeof body.alsoTeaches === 'boolean' && canAlsoTeach) {

@@ -24,6 +24,7 @@ import AddUserModal from '../../AddUserModal';
 import LearnerMultiSelect, { useSchoolLearners } from '../../_components/LearnerMultiSelect';
 import { useUrlQuickFilter } from '@/app/components/useUrlQuickFilter';
 import type { ClassOption, UserData } from '../../_components/types';
+import { useResetPassword } from '../../_components/useResetPassword';
 import ExcelDownloadButton from '@/app/components/ExcelDownloadButton';
 
 
@@ -56,6 +57,8 @@ export default function PrincipalUsersPage() {
     const [linkIds, setLinkIds] = useState<string[]>([]);
     const [linkError, setLinkError] = useState('');
     const { learners, loading: learnersLoading } = useSchoolLearners(!!linking);
+
+    const { canReset, resetPassword, resetting, resetDialog } = useResetPassword();
 
     const fetchUsers = () => {
         setLoading(true);
@@ -159,12 +162,15 @@ export default function PrincipalUsersPage() {
         {
             field: 'actions',
             headerName: 'Actions',
-            width: 200,
+            width: 340,
             renderCell: (params) => (
                 <Box display="flex" gap={1} alignItems="center" height="100%">
                     <Button size="small" variant="outlined" onClick={() => openEdit(params.row)}>Edit</Button>
                     {params.row.role === 'PARENT' && (
                         <Button size="small" variant="outlined" onClick={() => openLink(params.row)}>Children</Button>
+                    )}
+                    {canReset(params.row) && (
+                        <Button size="small" variant="outlined" disabled={resetting} onClick={() => resetPassword(params.row)}>Reset password</Button>
                     )}
                 </Box>
             ),
@@ -178,7 +184,7 @@ export default function PrincipalUsersPage() {
             <Box display="flex" justifyContent="space-between" mb={2}>
                 <Box>
                     <Typography variant="h6">School Users</Typography>
-                    <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, link parents to their children, or deactivate an account.</Typography>
+                    <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, link parents to their children, reset a forgotten password, or deactivate an account.</Typography>
                 </Box>
                 <Box display="flex" gap={1} alignItems="flex-start" flexWrap="wrap" justifyContent="flex-end">
                     <ExcelDownloadButton query={{ type: 'people' }} label="Download everyone" />
@@ -186,7 +192,7 @@ export default function PrincipalUsersPage() {
                 </Box>
             </Box>
             <Box sx={{ height: 480, width: '100%' }}>
-                <DataGrid rows={users} columns={userColumns} loading={loading} disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No people yet. Use Import to add learners, parents and staff from a spreadsheet.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
+                <DataGrid rows={users} columns={userColumns} loading={loading} showToolbar disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No people yet. Use Import to add learners, parents and staff from a spreadsheet.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
             </Box>
             <Dialog open={!!linking} onClose={() => setLinking(null)} maxWidth="sm" fullWidth>
                 <DialogTitle>Children of {linking?.firstName} {linking?.lastName}</DialogTitle>
@@ -204,6 +210,8 @@ export default function PrincipalUsersPage() {
             </Dialog>
 
             <AddUserModal open={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} onSuccess={fetchUsers} />
+
+            {resetDialog}
 
             <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth="xs" fullWidth>
                 <DialogTitle>Edit {editing?.role === 'LEARNER' ? 'learner' : 'staff'}</DialogTitle>

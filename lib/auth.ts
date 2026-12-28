@@ -209,6 +209,16 @@ export const authOptions: NextAuthOptions = {
                 }
             }
 
+            // After a password change the page asks for a fresh session. Read the flag from the
+            // database, never from the browser, so it can't be used to skip the change.
+            if (trigger === 'update' && token.id) {
+                const current = await prisma.user.findUnique({
+                    where: { id: token.id as string },
+                    select: { mustChangePassword: true },
+                });
+                if (current) token.mustChangePassword = current.mustChangePassword;
+            }
+
             // A parent with children at more than one school switches between those schools.
             if (trigger === 'update' && typeof session?.schoolId === 'string' && token.id && token.primaryRole === 'PARENT') {
                 const allowed = await parentSchoolIds(token.id as string);
