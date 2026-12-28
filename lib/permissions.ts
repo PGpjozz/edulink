@@ -69,6 +69,26 @@ export function canManageUsers(auth: Pick<AuthContext, 'role' | 'permissions'>):
     return canManageSchool(auth.role) || hasPermission(auth, 'MANAGE_USERS');
 }
 
+const ROLE_RANK: Record<string, number> = {
+    SCHOOL_OWNER: 4,
+    PRINCIPAL: 3,
+    SCHOOL_ADMIN: 2,
+    HOD: 1,
+    TEACHER: 1,
+    PARENT: 0,
+    LEARNER: 0,
+};
+
+/**
+ * Whether staff in one role may reset the password (or change the sign-in email) of someone in
+ * another. Never for a more senior role: that would let an admin sign in as the principal.
+ * Callers still check canManageUsers and that both people are at the same school.
+ */
+export function canResetPasswordOf(actorRole: string, targetRole: string): boolean {
+    const target = ROLE_RANK[targetRole];
+    return isStaffRole(actorRole) && target !== undefined && ROLE_RANK[actorRole] >= target;
+}
+
 export function canManageClasses(auth: Pick<AuthContext, 'role' | 'permissions'>): boolean {
     return canManageSchool(auth.role) || hasPermission(auth, 'MANAGE_CLASSES');
 }

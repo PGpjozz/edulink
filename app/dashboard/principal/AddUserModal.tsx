@@ -22,7 +22,7 @@ import { Refresh as RefreshIcon } from '@mui/icons-material';
 import { validateSaId } from '@/lib/sa-id';
 import LearnerMultiSelect, { useSchoolLearners } from './_components/LearnerMultiSelect';
 import CredentialsDialog, { type Credential } from './_components/CredentialsDialog';
-import { generateFriendlyPassword } from './_components/passwords';
+import { generateFriendlyPassword } from '@/lib/friendly-password';
 
 interface AddUserModalProps {
     open: boolean;

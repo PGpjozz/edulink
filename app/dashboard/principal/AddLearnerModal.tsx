@@ -21,7 +21,7 @@ import {
 } from '@mui/material';
 import { Refresh as RefreshIcon } from '@mui/icons-material';
 import { validateSaId } from '@/lib/sa-id';
-import { generateFriendlyPassword } from './_components/passwords';
+import { generateFriendlyPassword } from '@/lib/friendly-password';
 import CredentialsDialog, { type Credential } from './_components/CredentialsDialog';
 
 interface AddLearnerModalProps {
