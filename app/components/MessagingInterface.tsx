@@ -61,6 +61,7 @@ import { useFeedback } from '@/app/components/ui/Feedback';
 import ChannelPicker, { useWhatsAppAvailable, WHATSAPP_GREEN } from '@/app/components/ChannelPicker';
 import type { AudienceTarget } from '@/lib/audience-rules';
 import type { Channel } from '@/lib/whatsapp/rules';
+import { ACCEPT_ATTR, checkUpload } from '@/lib/uploads';
 
 type Attachment = { kind: string; name: string; url?: string; mediaId?: string; mimeType?: string };
 
@@ -332,7 +333,18 @@ export default function MessagingInterface() {
         return msg;
     };
 
+    // The chat that is open now, for uploads that finish after the person has switched to another one.
+    const openChat = useRef(selectedUserId);
+    useEffect(() => { openChat.current = selectedUserId; }, [selectedUserId]);
+
     const uploadFile = async (file: File) => {
+        const check = checkUpload(file);
+        if (!check.ok) {
+            toast(check.error, { severity: 'error' });
+            if (fileInput.current) fileInput.current.value = '';
+            return;
+        }
+        const chat = selectedUserId;
         setUploading(true);
         try {
             const form = new FormData();
@@ -341,7 +353,7 @@ export default function MessagingInterface() {
             const res = await fetch('/api/uploads', { method: 'POST', body: form });
             if (!res.ok) throw new Error((await res.text()) || 'Upload failed');
             const d = await res.json();
-            setFiles((prev) => [...prev, { name: d.name, url: d.url }].slice(0, 5));
+            if (openChat.current === chat) setFiles((prev) => [...prev, { name: d.name, url: d.url }].slice(0, 5));
         } catch (err) {
             toast(err instanceof Error ? err.message : 'Upload failed', { severity: 'error' });
         } finally {
@@ -351,7 +363,7 @@ export default function MessagingInterface() {
     };
 
     const handleSendMessage = async () => {
-        if ((!newMessage.trim() && !files.length) || !selectedUserId) return;
+        if ((!newMessage.trim() && !files.length) || !selectedUserId || sending || uploading) return;
         setSending(true);
         try {
             const msg = await send(selectedUserId, newMessage.trim(), undefined, threadWhatsApp ? channel : 'IN_APP', files);
@@ -613,6 +625,7 @@ export default function MessagingInterface() {
                                                 ref={fileInput}
                                                 type="file"
                                                 hidden
+                                                accept={ACCEPT_ATTR}
                                                 onChange={(e) => {
                                                     const f = e.target.files?.[0];
                                                     if (f) void uploadFile(f);
