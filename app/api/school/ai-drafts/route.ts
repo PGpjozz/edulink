@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireAuth, readJson } from '@/lib/api-auth';
 import { AI_STAFF, aiDraftsLeft, aiUnavailable, respondWithDraft, subjectForAi } from '@/lib/ai-allowance';
 import { assessmentJob, lessonJob, noticeJob, worksheetJob } from '@/lib/ai-tools';
+import { chatJob } from '@/lib/ai-chat';
+import { checkChatRequest } from '@/lib/ai-chat-input';
 import { checkAiToolRequest } from '@/lib/ai-tools-input';
 import { canManageAnnouncements } from '@/lib/permissions';
 
@@ -19,7 +21,7 @@ export async function GET() {
     }
 }
 
-/** POST { tool: LESSON_PLAN | WORKSHEET | ASSESSMENT | NOTICE, ... }: returns a draft for the person to edit. Saves nothing. */
+/** POST { tool: LESSON_PLAN | WORKSHEET | ASSESSMENT | NOTICE | CHAT, ... }: returns a draft for the person to edit, or the answer in a chat. Saves nothing but the count. */
 export async function POST(req: Request) {
     const auth = await requireAuth({ roles: AI_STAFF, requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -29,6 +31,18 @@ export async function POST(req: Request) {
     try {
         const unavailable = await aiUnavailable(auth.schoolId as string);
         if (unavailable) return unavailable;
+
+        if ((body as { tool?: unknown } | null)?.tool === 'CHAT') {
+            const chat = checkChatRequest(body);
+            if (!chat.ok) return NextResponse.json({ error: chat.error }, { status: 400 });
+            const { messages, subjectId, resourceIds } = chat.request;
+            const subject = subjectId ? await subjectForAi(auth, { subjectId, resourceIds }) : null;
+            if (subject instanceof NextResponse) return subject;
+            return await respondWithDraft(auth, 'CHAT', subject?.files ?? [], (documents) =>
+                chatJob({ messages, role: auth.role, teaches: auth.hasTeacherProfile, subject, documents })
+            );
+        }
+
         const checked = checkAiToolRequest(body);
         if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
 

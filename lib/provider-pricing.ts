@@ -17,10 +17,14 @@ export const PRICE_PER_LEARNER = 12.5;
  * Change these two numbers to change the offer everywhere: invoices, the website and the app.
  */
 export const PRO_PRICE_PER_LEARNER = 5;
-/** Pro schools get one AI draft a month (for a quiz, lesson plan, worksheet or notice) for every this many learners. */
+/** Pro schools get one AI draft a month (for a quiz, lesson plan, worksheet, notice or some chat questions) for every this many learners. */
 export const PRO_LEARNERS_PER_DRAFT = 2;
 /** A test or exam paper reads and writes more than other drafts, so it uses this many. */
 export const DRAFTS_PER_ASSESSMENT = 2;
+/** This many Ask BrightCampus questions use one draft. A question about documents costs more to answer and uses a whole one. */
+export const CHAT_QUESTIONS_PER_DRAFT = 5;
+
+export const CHAT_COST_TEXT = `${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1 AI draft. A question about documents uses 1.`;
 
 export function proMonthlyFee(learnerCount: number): number {
     return Math.round(learnerCount * PRO_PRICE_PER_LEARNER * 100) / 100;

@@ -10,10 +10,17 @@ const MODEL = 'claude-opus-5-6';
 export type AiJob<Raw, Draft> = {
     system: string;
     prompt: string;
+    /** Chats only: the messages after the prompt, ending with the question to answer. */
+    conversation?: { role: 'user' | 'assistant'; content: string }[];
     documents: AiDocument[];
     effort: 'low' | 'medium';
     /** Set for long papers, which need more room and time to write. */
     long?: boolean;
+    /** Lower limits for jobs that should cost less than a draft. */
+    maxTokens?: number;
+    maxInputTokens?: number;
+    /** Set when the next request will likely repeat the instructions and documents: Claude then reads them again at a lower price. */
+    reuse?: boolean;
     schema: z.ZodType<Raw>;
     /** Null means the reply can't be used. */
     clean: (raw: Raw) => Draft | null;
@@ -35,12 +42,14 @@ export class DocumentsTooLongError extends Error {}
 
 const newClient = () => new Anthropic({ maxRetries: 1, timeout: 130_000 });
 
-type Question = Pick<AiJob<unknown, unknown>, 'system' | 'prompt' | 'documents'>;
+type Question = Pick<AiJob<unknown, unknown>, 'system' | 'prompt' | 'conversation' | 'documents' | 'maxInputTokens' | 'reuse'>;
 
-function promptParts({ system, prompt, documents }: Question) {
-    const blocks = documents.map((d): Anthropic.Beta.BetaRequestDocumentBlock => ({
+function promptParts({ system, prompt, conversation = [], documents, reuse }: Question) {
+    const cached = reuse ? { cache_control: { type: 'ephemeral' as const } } : {};
+    const blocks = documents.map((d, i): Anthropic.Beta.BetaRequestDocumentBlock => ({
         type: 'document',
         title: d.title,
+        ...(i === documents.length - 1 ? cached : {}),
         source:
             d.kind === 'pdf'
                 ? { type: 'base64', media_type: 'application/pdf', data: d.base64 }
@@ -48,8 +57,8 @@ function promptParts({ system, prompt, documents }: Question) {
     }));
     return {
         model: MODEL,
-        system,
-        messages: [{ role: 'user' as const, content: [...blocks, { type: 'text' as const, text: prompt }] }],
+        system: [{ type: 'text' as const, text: system, ...cached }],
+        messages: [{ role: 'user' as const, content: [...blocks, { type: 'text' as const, text: prompt }] }, ...conversation],
     };
 }
 
@@ -57,7 +66,7 @@ function promptParts({ system, prompt, documents }: Question) {
 export async function checkDocumentLength(job: Question, client = newClient()): Promise<void> {
     if (!job.documents.length) return;
     const { input_tokens } = await client.beta.messages.countTokens(promptParts(job));
-    if (input_tokens > MAX_INPUT_TOKENS) throw new DocumentsTooLongError();
+    if (input_tokens > (job.maxInputTokens ?? MAX_INPUT_TOKENS)) throw new DocumentsTooLongError();
 }
 
 /** Sends the job's prompt and documents. Throws when the request itself fails. */
@@ -65,7 +74,7 @@ export async function runAiJob<Raw, Draft>(job: AiJob<Raw, Draft>, client = newC
     // create() rather than parse(): parse() throws on a cut-off reply, which would lose the token counts.
     const response = await client.beta.messages.create({
         ...promptParts(job),
-        max_tokens: job.long ? 24000 : 16000,
+        max_tokens: job.maxTokens ?? (job.long ? 24000 : 16000),
         betas: ['server-side-fallback-2026-07-01'],
         // If a safety check wrongly declines a topic (some biology, for example), another Claude model tries it.
         fallbacks: 'default',
@@ -78,7 +87,7 @@ export async function runAiJob<Raw, Draft>(job: AiJob<Raw, Draft>, client = newC
         documentsCoverTopic: true,
         declined: response.stop_reason === 'refusal',
         model: response.model,
-        inputTokens: response.usage.input_tokens,
+        inputTokens: response.usage.input_tokens + (response.usage.cache_creation_input_tokens ?? 0) + (response.usage.cache_read_input_tokens ?? 0),
         outputTokens: response.usage.output_tokens,
     };
     if (response.stop_reason !== 'end_turn') return result;
