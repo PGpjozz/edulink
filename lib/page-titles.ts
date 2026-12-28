@@ -39,6 +39,7 @@ const PAGE_TITLES: Record<string, string> = {
     '/dashboard/principal/fees': 'School fees',
     '/dashboard/parent/billing': 'School fees',
     '/dashboard/principal/settings': 'Settings',
+    '/dashboard/ask': 'Ask BrightCampus',
     '/dashboard/messages': 'Messages',
     '/dashboard/announcements': 'Announcements',
     '/dashboard/announcements/new': 'New announcement',

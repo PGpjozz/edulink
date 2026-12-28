@@ -31,6 +31,7 @@ import {
     Summarize,
     Insights,
     LibraryBooks,
+    ContactSupport,
 } from '@mui/icons-material';
 import { type DashboardRole, roleForNav } from '@/lib/dashboard-roles';
 
@@ -52,6 +53,7 @@ export type NavSection = {
 };
 
 const L = {
+    ask: { label: 'Ask BrightCampus', icon: <ContactSupport />, path: '/dashboard/ask', ai: true, keywords: 'ai chat help how to question topic' },
     messages: { label: 'Messages', icon: <Message />, path: '/dashboard/messages', badge: 'messages', keywords: 'chat inbox' },
     announcements: { label: 'Announcements', icon: <Notifications />, path: '/dashboard/announcements', keywords: 'notice news' },
     performance: { label: 'Performance', icon: <BarChartIcon />, path: '/dashboard/performance', keywords: 'analytics results marks trends compare history pass rate' },
@@ -60,6 +62,7 @@ const L = {
 } satisfies Record<string, NavLink>;
 
 const TEACHING: NavLink[] = [
+    L.ask,
     { label: 'My subjects', icon: <Book />, path: '/dashboard/teacher', keywords: 'classroom assessments' },
     { label: 'My learners', icon: <Insights />, path: '/dashboard/teacher/learners', keywords: 'pupils students top performing at risk class list' },
     { label: 'Gradebook', icon: <MenuBookIcon />, path: '/dashboard/teacher/gradebook', keywords: 'marks grades' },
@@ -78,6 +81,7 @@ function adminSections(): NavSection[] {
         {
             items: [
                 { label: 'Overview', icon: <Dashboard />, path: '/dashboard/principal', keywords: 'home setup' },
+                L.ask,
                 L.performance,
                 { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics finance behaviour' },
             ],
@@ -143,8 +147,13 @@ function withoutDuplicates(sections: NavSection[]): NavSection[] {
 }
 
 export function getNavSections(activeRole: string, primaryRole: string, hasTeacherProfile: boolean, hasAi = false): NavSection[] {
+    const sections = allSections(activeRole, primaryRole, hasTeacherProfile);
+    return hasAi ? sections : sections.map((s) => ({ ...s, items: s.items.filter((i) => !i.ai) }));
+}
+
+function allSections(activeRole: string, primaryRole: string, hasTeacherProfile: boolean): NavSection[] {
     const navRole = roleForNav(activeRole as DashboardRole, primaryRole);
-    const teaching: NavSection = { title: 'My teaching', items: TEACHING.filter((i) => hasAi || !i.ai) };
+    const teaching: NavSection = { title: 'My teaching', items: TEACHING };
 
     switch (navRole) {
         case 'PROVIDER':
@@ -182,6 +191,7 @@ export function getNavSections(activeRole: string, primaryRole: string, hasTeach
                     title: 'Department',
                     items: [
                         { label: 'Department', icon: <Dashboard />, path: '/dashboard/hod' },
+                        L.ask,
                         L.performance,
                         { label: 'Department analytics', icon: <BarChartIcon />, path: '/dashboard/hod/analytics' },
                     ],

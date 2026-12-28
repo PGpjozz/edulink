@@ -56,20 +56,21 @@ export default function PrivacyPage() {
                     <Typography variant="h6" fontWeight="bold" gutterBottom>4. AI features</Typography>
                     <Typography paragraph>
                         Schools on {BRAND.name} Pro can use AI to draft quizzes, tests, exam papers, lesson plans, worksheets, homework and school
-                        notices. It runs only when a staff member asks for a draft, and they check it before anyone else sees it. AI does not mark learners or make decisions
+                        notices, and staff can ask an AI chat for help with a lesson topic or with the app. It runs only when a staff member asks, and they check a draft before anyone else sees it. AI does not mark learners or make decisions
                         about them.
                     </Typography>
                     <Typography paragraph>
                         The AI is Claude, provided by Anthropic, which processes the request for us outside South Africa.
                         We send the subject, grade, the topic the teacher types and any lesson documents, past papers or textbook pages the teacher selects. For a notice we send what the
-                        staff member types about it.
+                        staff member types about it. For the chat we send their role, the subject and documents they choose, and the messages in that chat.
+                        The chat cannot look up school records.
                         We do not send learner names, ID numbers, marks or messages from school records. Staff should not
                         type or select anything that contains personal information about learners or parents.
                     </Typography>
                     <Typography paragraph>
                         Under its commercial terms, Anthropic does not train its AI models on this content. It deletes the
                         content within 30 days, unless its safety systems flag it or the law requires it to be kept longer.
-                        We keep a record of which staff member used AI and when, but not what they asked for.
+                        We keep a record of which staff member used AI and when, but not what they asked for or the chat itself.
                     </Typography>
                 </Box>
 
