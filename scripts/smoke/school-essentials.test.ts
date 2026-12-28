@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { checkYearTerms, parseTermCalendar, termForDate, termRange } from '../../lib/terms';
 import { assessmentTerm } from '../../lib/grading';
 import { draftComment } from '../../lib/report-comments';
-import { checkFileLink, checkUpload, schoolOfPath, blobPath, fileUrlFor } from '../../lib/uploads';
+import { checkFileLink, checkUpload, schoolOfPath, blobPath, fileUrlFor, UPLOAD_KINDS } from '../../lib/uploads';
+import { checkMessageAttachment, messageFileFolder } from '../../lib/message-files';
 
 const cal = parseTermCalendar({
     '2026': [
@@ -89,6 +90,24 @@ describe('uploads and links', () => {
         assert.equal(checkFileLink('javascript:alert(1)', 'school-a').ok, false);
         assert.equal(checkFileLink('data:text/html,hi', 'school-a').ok, false);
         assert.equal(checkFileLink('/api/files?path=%E0%A4%A', 'school-a').ok, false);
+    });
+    it('recognises the path of every kind of upload', () => {
+        for (const kind of UPLOAD_KINDS) assert.equal(schoolOfPath(blobPath('school-a', kind, 'x.pdf', 'abc-1')), 'school-a', kind);
+        assert.equal(schoolOfPath('schools/school-a/other/abc-1/x.pdf'), null);
+    });
+    it('lets people attach only message files they uploaded themselves', () => {
+        const mine = fileUrlFor(blobPath('school-a', 'message', 'Letter home.pdf', messageFileFolder('teacher-1')));
+        assert.deepEqual(checkMessageAttachment(mine, 'school-a', 'teacher-1'), { ok: true, url: mine });
+        assert.equal(checkMessageAttachment(mine, 'school-a', 'learner-1').ok, false);
+        assert.equal(checkMessageAttachment(mine, 'school-b', 'teacher-1').ok, false);
+        assert.equal(checkMessageAttachment(fileUrlFor(blobPath('school-a', 'handin', 'x.pdf', 'abc-1')), 'school-a', 'teacher-1').ok, false);
+        assert.equal(checkMessageAttachment('https://drive.google.com/file/1', 'school-a', 'teacher-1').ok, true);
+        assert.equal(checkMessageAttachment('javascript:alert(1)', 'school-a', 'teacher-1').ok, false);
+        // the same link spelled another way is stored in the one spelling the access check looks for
+        const loose = mine.replaceAll('%2F', '/');
+        assert.deepEqual(checkMessageAttachment(loose, 'school-a', 'teacher-1'), { ok: true, url: mine });
+        // a private message file cannot be reused as homework, a resource or a logo
+        assert.equal(checkFileLink(mine, 'school-a').ok, false);
     });
 });
 
