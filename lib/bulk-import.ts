@@ -9,7 +9,7 @@ import { prisma } from './prisma';
 import { normalizeSaId, validateSaId } from './sa-id';
 import { linkParentToLearners } from './parent-links';
 import { checkLearnerCapacity } from './school-subscription';
-import { generateFriendlyPassword } from '@/app/dashboard/principal/_components/passwords';
+import { generateFriendlyPassword } from './friendly-password';
 
 export const LEARNER_COLUMNS = [
     'first_name',

@@ -23,6 +23,8 @@ export interface UserData {
     childLearnerProfileIds?: string[];
     children?: string[];
     parents?: string[];
+    /** A parent whose account belongs to another school but who has a child here. */
+    otherSchool?: boolean;
 }
 
 export type ClassOption = { id: string; name: string; grade: string };

@@ -39,6 +39,7 @@ import { useFeedback } from '@/app/components/ui/Feedback';
 import { useExcelDownload } from '@/app/components/useExcelDownload';
 import { formatDate, formatMoney } from '@/lib/format';
 import type { LearnerOverviewRow } from '@/lib/learner-overview';
+import { useResetPassword } from '../../_components/useResetPassword';
 import type { ClassOption } from '../../_components/types';
 
 type Row = LearnerOverviewRow;
@@ -60,6 +61,7 @@ const QUICK: { key: Quick; label: string; test: (r: Row) => boolean }[] = [
 const gradeOrder = (g: string) => (g === 'R' ? 0 : Number(g) || 99);
 const pct = (n: number | null) => (n === null ? '—' : `${n.toLocaleString('en-ZA', { maximumFractionDigits: 1 })}%`);
 const fullName = (r: Row) => `${r.firstName} ${r.lastName}`;
+const asPerson = (r: Row) => ({ id: r.userId, firstName: r.firstName, lastName: r.lastName, role: 'LEARNER', isActive: r.isActive });
 const mean = (xs: (number | null)[]) => {
     const v = xs.filter((x): x is number => x !== null);
     return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
@@ -93,6 +95,7 @@ function GridTools() {
 export default function PrincipalLearnersPage() {
     const { toast, confirm } = useFeedback();
     const excel = useExcelDownload();
+    const { canReset, resetPassword, resetting, resetDialog } = useResetPassword();
     const [rows, setRows] = useState<Row[]>([]);
     const [classes, setClasses] = useState<ClassOption[]>([]);
     const [loading, setLoading] = useState(true);
@@ -626,9 +629,12 @@ export default function PrincipalLearnersPage() {
                         onClose={() => setOpenRow(null)}
                         onMove={(id) => runBulk({ learnerIds: [openRow.id], action: 'move', classId: id }, `${fullName(openRow)} moved`)}
                         onActive={(active) => setActive([openRow.id], active)}
+                        resetting={resetting}
+                        onResetPassword={canReset(asPerson(openRow)) ? () => resetPassword(asPerson(openRow)) : undefined}
                     />
                 )}
             </Drawer>
+            {resetDialog}
         </Box>
     );
 }
@@ -643,7 +649,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function LearnerDetails({
-    row, classes, busy, error, onClose, onMove, onActive,
+    row, classes, busy, error, onClose, onMove, onActive, resetting, onResetPassword,
 }: {
     row: Row;
     classes: ClassOption[];
@@ -652,6 +658,8 @@ function LearnerDetails({
     onClose: () => void;
     onMove: (classId: string | null) => void;
     onActive: (active: boolean) => void;
+    resetting: boolean;
+    onResetPassword?: () => void;
 }) {
     const [moveTo, setMoveTo] = useState(row.classId ?? '');
     const sameGrade = classes.filter((c) => c.grade === row.grade);
@@ -717,7 +725,10 @@ function LearnerDetails({
                 <Button variant="contained" disabled={busy || !moveTo || moveTo === row.classId} onClick={() => onMove(moveTo)}>Move</Button>
             </Box>
 
-            <Box mt={3}>
+            <Box mt={3} display="flex" gap={1} flexWrap="wrap">
+                {onResetPassword && (
+                    <Button variant="outlined" disabled={busy || resetting} onClick={onResetPassword}>Reset password</Button>
+                )}
                 {row.isActive ? (
                     <Button color="error" variant="outlined" disabled={busy} onClick={() => onActive(false)}>Deactivate learner</Button>
                 ) : (

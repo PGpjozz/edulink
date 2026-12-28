@@ -26,7 +26,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Account has no password set' }, { status: 400 });
     }
 
-    if (!auth.mustChangePassword) {
+    // A temporary password was just typed at sign-in, so it isn't asked for again. Both must agree: a
+    // session from before a reset (or after the change) still has to give the current password.
+    if (auth.mustChangePassword && user.mustChangePassword) {
+        if (await bcrypt.compare(newPassword, user.password)) {
+            return NextResponse.json({ error: 'Choose a password that is different from the temporary one' }, { status: 400 });
+        }
+    } else {
         if (!currentPassword) {
             return NextResponse.json({ error: 'Current password required' }, { status: 400 });
         }
