@@ -17,6 +17,7 @@ import {
     Typography,
 } from '@mui/material';
 import { Class, Book, Person, Search, ArrowForward, ChildCare } from '@mui/icons-material';
+import { useAiDrafts } from '@/app/components/useAiDrafts';
 import { flatNav, getNavSections } from '@/app/components/nav-config';
 
 const OPEN_EVENT = 'quicksearch:open';
@@ -102,12 +103,14 @@ export default function QuickSearch() {
         };
     }, [q]);
 
+    const [aiDrafts] = useAiDrafts(Boolean(session?.user?.hasTeacherProfile));
+    const hasAi = typeof aiDrafts === 'number';
     const pages = useMemo(() => {
         if (!session) return [];
         const primary = session.user.primaryRole ?? session.user.role;
         const active = session.user.activeRole ?? primary;
-        return flatNav(getNavSections(active, primary, Boolean(session.user.hasTeacherProfile)));
-    }, [session]);
+        return flatNav(getNavSections(active, primary, Boolean(session.user.hasTeacherProfile), hasAi));
+    }, [session, hasAi]);
 
     const rows: Row[] = useMemo(() => {
         const words = q.toLowerCase().split(/\s+/).filter(Boolean);

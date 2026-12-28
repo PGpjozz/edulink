@@ -35,7 +35,7 @@ export const ALLOWED_UPLOADS: Record<string, string> = {
 /** Types a browser may show inline; everything else downloads. */
 export const INLINE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain']);
 
-export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo', 'message'] as const;
+export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo', 'message', 'staffdoc'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 export const ACCEPT_ATTR = Object.keys(ALLOWED_UPLOADS)
@@ -76,8 +76,24 @@ export function blobPath(schoolId: string, kind: UploadKind, fileName: string, r
 
 /** The school a stored file belongs to, from its path (null if the path is not one of ours). */
 export function schoolOfPath(pathname: string): string | null {
-    const m = /^schools\/([^/]+)\/(handin|homework|resource|logo)\/[A-Za-z0-9-]+\/[^/]+$/.exec(pathname);
+    const m = /^schools\/([^/]+)\/(handin|homework|resource|logo|staffdoc)\/[A-Za-z0-9-]+\/[^/]+$/.exec(pathname);
     return m ? m[1] : null;
+}
+
+/** Storage path behind an uploaded file's URL, or null for outside links. */
+export function uploadedPath(fileUrl: string): string | null {
+    if (!isUploadedFileUrl(fileUrl)) return null;
+    try {
+        const path = decodeURIComponent(fileUrl.slice('/api/files?path='.length));
+        return schoolOfPath(path) ? path : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Past papers, memorandums and other files that learners and parents may never open. */
+export function isStaffOnlyPath(pathname: string): boolean {
+    return schoolOfPath(pathname) !== null && pathname.split('/')[2] === 'staffdoc';
 }
 
 /** App URL that serves a stored file. */

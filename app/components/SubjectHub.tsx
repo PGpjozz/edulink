@@ -23,7 +23,9 @@ import {
     Alert
 } from '@mui/material';
 
-import FileOrLinkInput from './FileOrLinkInput';
+import FileOrLinkInput, { useUploadsEnabled } from './FileOrLinkInput';
+import TeacherDocumentDialog from './TeacherDocumentDialog';
+import { useFeedback } from './ui/Feedback';
 
 const HAND_IN_TYPES = ['ASSIGNMENT', 'PROJECT', 'PRACTICAL'];
 import {
@@ -31,6 +33,7 @@ import {
     InsertDriveFile,
     Download,
     Delete,
+    Lock,
     Assignment,
     CheckCircle,
     Error as ErrorIcon
@@ -52,6 +55,10 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
     const [newTitle, setNewTitle] = useState('');
     const [newFileUrl, setNewFileUrl] = useState('');
     const [uploading, setUploading] = useState(false);
+    const [teacherUploadOpen, setTeacherUploadOpen] = useState(false);
+    const uploadsEnabled = useUploadsEnabled();
+    const { toast, confirm } = useFeedback();
+    const canUpload = role === 'TEACHER' || role === 'PRINCIPAL';
 
     const fetchData = async () => {
         setLoading(true);
@@ -101,6 +108,19 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
         }
     };
 
+    const handleDeleteResource = async (resource: { id: string; title: string }) => {
+        const ok = await confirm({
+            title: `Delete "${resource.title}"?`,
+            message: 'The document is removed for everyone and links to it stop working. This cannot be undone.',
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!ok) return;
+        const res = await fetch(`/api/subjects/${subjectId}/resources?resourceId=${resource.id}`, { method: 'DELETE' });
+        if (res.ok) fetchData();
+        else toast((await res.text()) || 'Could not delete the document', { severity: 'error' });
+    };
+
     // Submission State
     const [submittingAssessment, setSubmittingAssessment] = useState<any>(null);
     const [submissionFile, setSubmissionFile] = useState('');
@@ -148,15 +168,17 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                     <Paper sx={{ p: 3, borderRadius: 2, height: '100%' }}>
                         <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                             <Typography variant="h6" fontWeight="bold">Learning Resources</Typography>
-                            {(role === 'TEACHER' || role === 'PRINCIPAL') && (
-                                <Button
-                                    size="small"
-                                    startIcon={<CloudUpload />}
-                                    variant="contained"
-                                    onClick={() => setUploadOpen(true)}
-                                >
-                                    Upload
-                                </Button>
+                            {canUpload && (
+                                <Box display="flex" gap={1} flexWrap="wrap" justifyContent="flex-end">
+                                    {uploadsEnabled && (
+                                        <Button size="small" startIcon={<Lock />} variant="outlined" onClick={() => setTeacherUploadOpen(true)}>
+                                            Teachers only
+                                        </Button>
+                                    )}
+                                    <Button size="small" startIcon={<CloudUpload />} variant="contained" onClick={() => setUploadOpen(true)}>
+                                        Share with learners
+                                    </Button>
+                                </Box>
                             )}
                         </Box>
                         <Divider sx={{ mb: 2 }} />
@@ -165,15 +187,23 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                                 <ListItem
                                     key={res.id}
                                     secondaryAction={
+                                        <>
+                                        {canUpload && (
+                                            <IconButton aria-label={`Delete ${res.title}`} onClick={() => handleDeleteResource(res)}>
+                                                <Delete />
+                                            </IconButton>
+                                        )}
                                         <IconButton edge="end" component="a" href={res.fileUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${res.title ?? "resource"}`}>
                                             <Download />
                                         </IconButton>
+                                        </>
                                     }
                                 >
-                                    <ListItemIcon><InsertDriveFile /></ListItemIcon>
+                                    <ListItemIcon>{res.staffOnly ? <Lock /> : <InsertDriveFile />}</ListItemIcon>
                                     <ListItemText
                                         primary={res.title}
-                                        secondary={formatDate(res.createdAt)}
+                                        secondary={`${formatDate(res.createdAt)}${res.staffOnly ? ' · Teachers only' : ''}`}
+                                        sx={{ pr: canUpload ? 5 : 0 }}
                                     />
                                 </ListItem>
                             ))}
@@ -248,9 +278,17 @@ export default function SubjectHub({ subjectId, role }: SubjectHubProps) {
                 </Grid>
             </Grid>
 
+            {teacherUploadOpen && (
+                <TeacherDocumentDialog
+                    subjectId={subjectId}
+                    onClose={() => setTeacherUploadOpen(false)}
+                    onSaved={() => { setTeacherUploadOpen(false); fetchData(); }}
+                />
+            )}
+
             {/* Upload Dialog */}
             <Dialog open={uploadOpen} onClose={() => setUploadOpen(false)} fullWidth maxWidth="xs">
-                <DialogTitle>Share Resource</DialogTitle>
+                <DialogTitle>Share with learners</DialogTitle>
                 <DialogContent>
                     <Box mt={2} display="flex" flexDirection="column" gap={2}>
                         <TextField
