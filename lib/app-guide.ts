@@ -59,7 +59,7 @@ export const APP_GUIDE: GuidePage[] = [
     // Everyone
     { path: '/dashboard/performance', name: 'Performance', who: EVERYONE, notes: 'Results by grade, class, subject, teacher and learner, with who needs support. Filter by year, term, grade, class and subject, and Download Excel.' },
     { path: '/dashboard/announcements', name: 'Announcements', who: EVERYONE, notes: '"Post announcement" sends a notice to the whole school or to chosen grades or classes, now or later, in the app and on WhatsApp if the school connected it. "Draft with AI" writes a first version.' },
-    { path: '/dashboard/messages', name: 'Messages', who: EVERYONE, notes: 'Private messages to parents, learners and colleagues, or to a whole class or grade. "Attach a file" in an open chat sends up to 5 files with a message; only the sender and the person who gets it can open them.' },
+    { path: '/dashboard/messages', name: 'Messages', who: EVERYONE, notes: 'Private messages to parents, learners and colleagues, or to a whole class or grade. "Attach a file" in an open chat sends up to 5 files (4 MB each) with a message; only the sender and the person who gets it can open them.' },
     { path: '/dashboard/staff-reports', name: 'Staff reports', who: EVERYONE, notes: 'New report sends a weekly or term report, incident, concern or request to the HOD or principal, who can reply and mark it resolved.' },
 ];
 
