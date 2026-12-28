@@ -1,70 +1,48 @@
-const CACHE_NAME = 'brightcampus-cache-v2';
-const STATIC_ASSETS = [
-    '/',
-    '/manifest.json',
-    '/icon-512x512.png',
-    '/offline.html'
-];
+// BrightCampus service worker.
+//
+// It does one thing: show /offline.html when a page can't be reached.
+// Pages, API replies and Next.js data requests hold learners' private details, and
+// phones are often shared, so they are never stored here. Only the files listed below are.
+const CACHE_NAME = 'brightcampus-offline-v3';
+const OFFLINE_URL = '/offline.html';
+const OFFLINE_FILES = [OFFLINE_URL, '/icon-192x192.png'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => {
-            console.log('[SW] Caching static assets');
-            return cache.addAll(STATIC_ASSETS);
-        })
+        caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.addAll(OFFLINE_FILES.map((url) => new Request(url, { cache: 'reload' }))))
+            .then(() => self.skipWaiting()),
     );
-    self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((cacheNames) => {
-            return Promise.all(
-                cacheNames.map((cacheName) => {
-                    if (cacheName !== CACHE_NAME) {
-                        console.log('[SW] Deleting old cache:', cacheName);
-                        return caches.delete(cacheName);
-                    }
-                })
-            );
-        })
+        (async () => {
+            // Also removes caches left by earlier versions, which could hold private data.
+            const names = await caches.keys();
+            await Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)));
+            if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
+            await self.clients.claim();
+        })(),
     );
-    self.clients.claim();
 });
+
+async function pageOrOffline(event) {
+    try {
+        return (await event.preloadResponse) || (await fetch(event.request));
+    } catch {
+        return (await caches.match(OFFLINE_URL)) || Response.error();
+    }
+}
 
 self.addEventListener('fetch', (event) => {
-    const { request } = event;
-    const url = new URL(request.url);
+    const { pathname } = new URL(event.request.url);
 
-    // Network First Strategy for API and dynamic pages
-    if (request.mode === 'navigate' || url.pathname.startsWith('/api/')) {
-        event.respondWith(
-            fetch(request)
-                .catch(() => {
-                    return caches.match(request).then((response) => {
-                        if (response) return response;
-                        if (request.mode === 'navigate') {
-                            return caches.match('/offline.html');
-                        }
-                    });
-                })
-        );
-        return;
+    if (event.request.mode === 'navigate') {
+        event.respondWith(pageOrOffline(event));
+    } else if (OFFLINE_FILES.includes(pathname)) {
+        event.respondWith(fetch(event.request).catch(async () => (await caches.match(pathname)) || Response.error()));
     }
-
-    // Cache First Strategy for static assets
-    event.respondWith(
-        caches.match(request).then((response) => {
-            return response || fetch(request).then((fetchResponse) => {
-                return caches.open(CACHE_NAME).then((cache) => {
-                    // Only cache successful GET requests
-                    if (request.method === 'GET' && fetchResponse.status === 200) {
-                        cache.put(request, fetchResponse.clone());
-                    }
-                    return fetchResponse;
-                });
-            });
-        })
-    );
+    // Everything else goes to the network as if there were no service worker.
 });
-

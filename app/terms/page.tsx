@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Box, Container, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { BRAND } from '@/lib/branding';
 import { LEGAL, TERMS_PUBLISHED } from '@/lib/legal';
-import { PRICE_PER_LEARNER, PRO_LEARNERS_PER_DRAFT, PRO_PRICE_PER_LEARNER } from '@/lib/provider-pricing';
+import { DRAFTS_PER_ASSESSMENT, PRICE_PER_LEARNER, PRO_LEARNERS_PER_DRAFT, PRO_PRICE_PER_LEARNER } from '@/lib/provider-pricing';
 import { SUSPENSION_DAYS, SUSPENSION_NOTICE_DAYS, TRIAL_DAYS } from '@/lib/subscription';
 import BrandLogo from '@/app/components/BrandLogo';
 
@@ -104,7 +104,7 @@ export default function TermsPage() {
                         head={['Plan', 'Price per active learner, per month', 'What it covers']}
                         rows={[
                             [BRAND.name, rand(PRICE_PER_LEARNER), 'Every feature except AI'],
-                            ['Pro (optional)', `${rand(PRO_PRICE_PER_LEARNER)} extra`, `AI quiz drafts for teachers: each month, one draft for every ${PRO_LEARNERS_PER_DRAFT} active learners`],
+                            ['Pro (optional)', `${rand(PRO_PRICE_PER_LEARNER)} extra`, `AI drafts of quizzes, tests, exam papers, lesson plans, worksheets, homework and notices: each month, one draft for every ${PRO_LEARNERS_PER_DRAFT} active learners. A test or exam paper counts as ${DRAFTS_PER_ASSESSMENT} drafts.`],
                         ]}
                     />
                     <List items={[
@@ -159,7 +159,7 @@ export default function TermsPage() {
                             ['Neon', 'Stores the database', 'Always'],
                             ['Resend', 'Sends emails', 'Always'],
                             ['PayFast', 'Processes subscription payments', 'When a school pays online'],
-                            ['Anthropic', 'Drafts quizzes with AI', 'Only on Pro, when a teacher asks'],
+                            ['Anthropic', 'Writes AI drafts', 'Only on Pro, when a staff member asks'],
                         ]}
                     />
                 </Section>
@@ -175,10 +175,11 @@ export default function TermsPage() {
 
                 <Section title="9. AI on the Pro plan">
                     <List items={[
-                        <>AI drafts can contain mistakes. <strong>A teacher must check and correct every quiz before learners see it.</strong></>,
+                        <>AI drafts can contain mistakes, also in memorandums and mark allocations. <strong>A staff member must check and correct every draft before learners or parents see it.</strong></>,
                         'AI does not mark learners or make decisions about them.',
-                        'Teachers must not select documents or type text that contains personal information about learners or parents.',
-                        'The school must have the right to use the documents its teachers select.',
+                        'Staff must not type or select anything that contains personal information about learners or parents.',
+                        <><strong>Staff may upload past papers, textbook pages and other documents, or use them with AI, only if the school has the right or the permission to do so.</strong> Textbooks are usually protected by copyright. The school is responsible for getting any permission it needs.</>,
+                        'As far as the law allows, the school may use, change and share its AI drafts for its own work. We do not claim any rights in them. The school must check that a draft does not copy someone else’s work too closely.',
                         'The privacy policy explains what we send to Anthropic and how long it is kept.',
                     ]} />
                 </Section>
@@ -194,6 +195,7 @@ export default function TermsPage() {
                         'copy, resell or rebuild the service',
                     ]} />
                     <P>We may remove content or block an account that breaks these rules. We will tell the school why, unless the law prevents it. Where the harm is not urgent, we will first ask the school to deal with it.</P>
+                    <P>If you believe something on {BRAND.name} uses your work without permission, email {email} and tell us what it is and where you saw it.</P>
                 </Section>
 
                 <Section title="11. Who owns what">

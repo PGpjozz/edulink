@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { get } from '@vercel/blob';
 import { requireAuth } from '@/lib/api-auth';
-import { fileExtension, INLINE_TYPES, schoolOfPath, uploadsConfigured } from '@/lib/uploads';
+import { isStaffRole } from '@/lib/permissions';
+import { fileExtension, INLINE_TYPES, isStaffOnlyPath, schoolOfPath, uploadsConfigured } from '@/lib/uploads';
 
 export const runtime = 'nodejs';
 
-/** Serves an uploaded file to signed-in users of the same school. */
+/** Serves an uploaded file to signed-in users of the same school. Teacher-only files need a staff account. */
 export async function GET(req: Request) {
     const auth = await requireAuth({ requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
@@ -16,6 +17,7 @@ export async function GET(req: Request) {
     const school = schoolOfPath(path);
     if (!school) return new NextResponse('Not found', { status: 404 });
     if (school !== auth.schoolId) return new NextResponse('Forbidden', { status: 403 });
+    if (isStaffOnlyPath(path) && !isStaffRole(auth.role)) return new NextResponse('Forbidden', { status: 403 });
 
     try {
         const result = await get(path, { access: 'private' });

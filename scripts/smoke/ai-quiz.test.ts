@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
 import JSZip from 'jszip';
 import { checkAiQuizRequest, cleanAiQuiz, lessonDocumentPath, monthStart } from '../../lib/ai-quiz-input';
-import { checkDocumentLength, DocumentsTooLongError, draftQuiz } from '../../lib/ai-quiz';
+import { checkDocumentLength, DocumentsTooLongError, runAiJob } from '../../lib/ai-client';
+import { quizJob } from '../../lib/ai-quiz';
 import { toAiDocument, UnreadableDocumentError } from '../../lib/ai-documents';
 import { fileUrlFor } from '../../lib/uploads';
 
@@ -13,6 +14,8 @@ const question = (text = 'What is 2 + 2?') => ({
 });
 const quiz = { documentsCoverTopic: false, title: 'Adding', description: 'Adding small numbers', questions: [question(), question('What is 1 + 3?')] };
 const input = { subjectName: 'Mathematics', grade: '4', topic: 'Adding', questionCount: 2, difficulty: 'easy' as const, documents: [] };
+
+const draftQuiz = (from: Parameters<typeof quizJob>[0], client: Anthropic) => runAiJob(quizJob(from), client);
 
 /** A real SDK client whose network call is answered here, so the request it builds can be checked. */
 function fakeClient(reply: { stop_reason: string; text?: string; count?: number }) {
@@ -115,7 +118,7 @@ describe('school documents', () => {
     it('sends the documents, and says when they miss the topic', async () => {
         const { client, sent } = fakeClient({ stop_reason: 'end_turn', text: JSON.stringify(quiz), count: 100_001 });
         const withDocs = { ...input, documents: [{ title: 'Notes', kind: 'text' as const, text: 'Adding is counting on.' }, { title: 'Book', kind: 'pdf' as const, base64: 'JVBERi0=' }] };
-        await assert.rejects(checkDocumentLength(withDocs, client), DocumentsTooLongError);
+        await assert.rejects(checkDocumentLength(quizJob(withDocs), client), DocumentsTooLongError);
         const result = await draftQuiz(withDocs, client);
         assert.equal(result.documentsCoverTopic, false);
         const content = (sent[1].messages as { content: { type: string }[] }[])[0].content;
