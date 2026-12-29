@@ -5,9 +5,7 @@ export type BillingTier = 'SMALL' | 'MEDIUM' | 'LARGE';
 export type PlanFeature =
     | 'admissions'
     | 'finance'
-    | 'sms_alerts'
-    | 'advanced_analytics'
-    | 'api_access';
+    | 'advanced_analytics';
 
 /** BrightCampus price: per active learner, per month (rand). Every school gets every feature except Pro. */
 export const PRICE_PER_LEARNER = 12.5;
@@ -45,7 +43,7 @@ export function proMonthlyDrafts(learnerCount: number): number {
 /** What pricing needs to know about a school. proSince is null when the school is not on Pro. */
 export type PricedSchool = { tier: BillingTier; monthlyFee: number; proSince: Date | null; proFreeUntil: Date | null };
 
-const ALL_FEATURES: PlanFeature[] = ['admissions', 'finance', 'sms_alerts', 'advanced_analytics', 'api_access'];
+const ALL_FEATURES: PlanFeature[] = ['admissions', 'finance', 'advanced_analytics'];
 
 /**
  * Tiers are now only a size label for the provider's own records. Pricing is
@@ -130,7 +128,5 @@ export function tierHasFeature(tier: BillingTier, feature: PlanFeature): boolean
 export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
     admissions: 'Online admissions',
     finance: 'Fee management & invoicing',
-    sms_alerts: 'SMS absence alerts',
     advanced_analytics: 'Advanced analytics',
-    api_access: 'API access',
 };
