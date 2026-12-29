@@ -37,6 +37,9 @@ function ApplyFormInner() {
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [parentFirstName, setParentFirstName] = useState('');
+  const [parentLastName, setParentLastName] = useState('');
+  const [parentPhone, setParentPhone] = useState('');
   const [email, setEmail] = useState('');
   const [grade, setGrade] = useState('');
   const [idNumber, setIdNumber] = useState('');
@@ -66,20 +69,25 @@ function ApplyFormInner() {
           schoolId: school.id,
           firstName,
           lastName,
+          parentFirstName,
+          parentLastName,
+          parentPhone,
           email,
           grade,
           idNumber: idNumber || undefined,
           notes,
         }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof data === 'string' ? data : 'Application failed');
+        setError((await res.text()) || 'Your application was not sent. Please try again.');
         return;
       }
-      setSuccess(`Thank you! Your application to ${school.name} was submitted. We will email you at ${email}.`);
+      setSuccess(`Thank you! Your application to ${school.name} was submitted. The school will contact you${email ? ` at ${email}` : ` on ${parentPhone}`}.`);
       setFirstName('');
       setLastName('');
+      setParentFirstName('');
+      setParentLastName('');
+      setParentPhone('');
       setEmail('');
       setGrade('');
       setIdNumber('');
@@ -123,7 +131,7 @@ function ApplyFormInner() {
           </Typography>
         </Box>
         <Typography variant="body2" color="text.secondary" textAlign="center" sx={{ mb: 3 }}>
-          Submit an online application. Our admissions team will review and contact you by email.
+          Submit an online application. Our admissions team will review it and contact you.
         </Typography>
         <Typography variant="caption" color="text.secondary" display="block" textAlign="center" sx={{ mb: 3 }}>
           Powered by {BRAND.name}
@@ -134,15 +142,18 @@ function ApplyFormInner() {
 
         {!success && (
           <Box component="form" onSubmit={handleSubmit}>
-            <TextField fullWidth label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required sx={{ mb: 2 }} />
-            <TextField fullWidth label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} required sx={{ mb: 2 }} />
-            <TextField fullWidth label="Parent / guardian email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required sx={{ mb: 2 }} />
+            <TextField fullWidth label="Learner first name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required sx={{ mb: 2 }} />
+            <TextField fullWidth label="Learner last name" value={lastName} onChange={(e) => setLastName(e.target.value)} required sx={{ mb: 2 }} />
             <TextField fullWidth select label="Grade applying for" value={grade} onChange={(e) => setGrade(e.target.value)} required sx={{ mb: 2 }}>
               {school.gradesOffered.map((g) => (
                 <MenuItem key={g} value={g}>Grade {g}</MenuItem>
               ))}
             </TextField>
-            <TextField fullWidth label="Learner SA ID (optional)" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} helperText="13-digit ID if available" sx={{ mb: 2 }} />
+            <TextField fullWidth label="Learner SA ID or passport number (optional)" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} sx={{ mb: 2 }} />
+            <TextField fullWidth label="Parent or guardian first name" value={parentFirstName} onChange={(e) => setParentFirstName(e.target.value)} required sx={{ mb: 2 }} />
+            <TextField fullWidth label="Parent or guardian last name" value={parentLastName} onChange={(e) => setParentLastName(e.target.value)} required sx={{ mb: 2 }} />
+            <TextField fullWidth label="Parent or guardian cellphone" type="tel" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} required={!email} sx={{ mb: 2 }} />
+            <TextField fullWidth label="Parent or guardian email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required={!parentPhone} helperText="Leave empty if you have no email" sx={{ mb: 2 }} />
             <TextField fullWidth label="Additional notes" multiline rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} sx={{ mb: 3 }} />
             <Button type="submit" fullWidth variant="contained" size="large" disabled={submitting}>
               {submitting ? <CircularProgress size={24} color="inherit" /> : 'Submit application'}

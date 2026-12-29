@@ -1,10 +1,13 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { closedYearMessage } from '@/lib/closed-year';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
-import { notifyParent } from '@/lib/notifications-delivery';
-import { sendWhatsAppAlert } from '@/lib/whatsapp/service';
+import { deliverAttendanceAlerts, newlyAbsentOrLate, type AttendanceAlert } from '@/lib/attendance-alerts';
+import { formatDate } from '@/lib/format';
 import { canAccessClass } from '@/lib/staff-context';
+
+/** Leaves time for the alerts sent after the response. */
+export const maxDuration = 60;
 
 type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -166,86 +169,45 @@ export async function POST(req: Request) {
             return new NextResponse('Invalid learners for class', { status: 400 });
         }
 
-        // Transaction: Delete existing records for this class/date, then create new ones
-        // WhatsApp alerts go out after the attendance is saved (only if the school switched them on).
-        const waAlerts: { parentIds: string[]; heading: string; details: string }[] = [];
-        await prisma.$transaction(async (tx: TxClient) => {
-            await tx.attendance.deleteMany({
-                where: {
-                    learner: { classId },
-                    date: {
-                        gte: range.start,
-                        lt: range.end
-                    }
-                }
-            });
-
+        // Only the register itself is saved in the transaction. Emails and WhatsApps go out afterwards, so a slow
+        // email service can never undo the register or keep the teacher waiting.
+        const alerts = await prisma.$transaction(async (tx: TxClient) => {
+            // One save at a time per class and day: a double tap must not alert parents twice.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${classId}:${date}`}))`;
+            const sameDay = { learner: { classId }, date: { gte: range.start, lt: range.end } };
+            const before = await tx.attendance.findMany({ where: sameDay, select: { learnerId: true, status: true } });
+            await tx.attendance.deleteMany({ where: sameDay });
             await tx.attendance.createMany({
-                data: records.map((r: any) => ({
-                    learnerId: r.learnerId,
-                    date: range.start,
-                    status: r.status,
-                    reason: r.reason
-                }))
+                data: records.map((r: any) => ({ learnerId: r.learnerId, date: range.start, status: r.status, reason: r.reason })),
             });
 
-            // Trigger Notifications for ABSENT or LATE
-            const alertRecords = records.filter((r: any) => r.status === 'ABSENT' || r.status === 'LATE');
-
-            if (alertRecords.length > 0) {
-                const learners = await tx.learnerProfile.findMany({
-                    where: { id: { in: alertRecords.map((r: any) => r.learnerId) } },
-                    include: { user: { select: { firstName: true, lastName: true } } }
-                });
-
-                for (const r of alertRecords) {
-                    const learner = learners.find(l => l.id === r.learnerId);
-                    if (!learner || !learner.parentIds.length) continue;
-
-                    const title = `Attendance Alert: ${learner.user.firstName}`;
-                    const message = `${learner.user.firstName} was marked ${r.status.toLowerCase()} for today (${range.start.toLocaleDateString()}). ${r.reason ? `Reason: ${r.reason}` : ''}`;
-
-                    waAlerts.push({
-                        parentIds: learner.parentIds,
-                        heading: `${learner.user.firstName} ${learner.user.lastName} marked ${r.status.toLowerCase()}`,
-                        details: message,
-                    });
-
-                    // Create notifications for all linked parents
-                    await tx.notification.createMany({
-                        data: learner.parentIds.map(parentId => ({
-                            userId: parentId,
-                            title,
-                            message,
-                            type: 'ATTENDANCE',
-                            link: '/dashboard/parent/notifications'
-                        }))
-                    });
-
-                    // SIMULATE SMS SENDING (SaaS Feature)
-                    const parentUsers = await tx.user.findMany({
-                        where: { id: { in: learner.parentIds } },
-                        select: { firstName: true, lastName: true, phoneNumber: true, email: true },
-                    });
-
-                    const baseUrl = process.env.NEXTAUTH_URL ?? 'http://localhost:3000';
-                    for (const p of parentUsers) {
-                        await notifyParent({
-                            parentName: `${p.firstName} ${p.lastName}`,
-                            phoneNumber: p.phoneNumber,
-                            email: p.email,
-                            title,
-                            message,
-                            link: `${baseUrl}/dashboard/parent/notifications`,
-                        });
-                    }
-                }
-            }
+            const changed = newlyAbsentOrLate(records as { learnerId: string; status: string; reason?: string }[], before);
+            if (!changed.length) return [];
+            const learners = await tx.learnerProfile.findMany({
+                where: { id: { in: changed.map((r) => r.learnerId) } },
+                select: { id: true, parentIds: true, user: { select: { firstName: true, lastName: true } } },
+            });
+            const byId = new Map(learners.map((l) => [l.id, l]));
+            const out: AttendanceAlert[] = changed.flatMap((r) => {
+                const l = byId.get(r.learnerId);
+                if (!l?.parentIds.length) return [];
+                const status = r.status.toLowerCase();
+                return [{
+                    parentIds: l.parentIds,
+                    title: `Attendance Alert: ${l.user.firstName}`,
+                    heading: `${l.user.firstName} ${l.user.lastName} marked ${status}`,
+                    message: `${l.user.firstName} was marked ${status} on ${formatDate(range.start)}.${r.reason ? ` Reason: ${r.reason}` : ''}`,
+                }];
+            });
+            await tx.notification.createMany({
+                data: out.flatMap((a) => a.parentIds.map((userId) => ({
+                    userId, title: a.title, message: a.message, type: 'ATTENDANCE' as const, link: '/dashboard/parent/notifications',
+                }))),
+            });
+            return out;
         });
 
-        for (const a of waAlerts) {
-            await sendWhatsAppAlert({ schoolId: auth.schoolId as string, parentIds: a.parentIds, kind: 'attendance', heading: a.heading, details: a.details });
-        }
+        if (alerts.length) after(() => deliverAttendanceAlerts(auth.schoolId as string, alerts));
 
         await writeAuditLog({
             schoolId: auth.schoolId,

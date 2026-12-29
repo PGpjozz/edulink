@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { officialId } from '@/lib/sign-in-id';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
 import { canManageSchool } from '@/lib/permissions';
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
         // The class list for that year: after year end, the recorded list.
         const klass = { ...found, learners: await classLearnersForYear(schoolId, found.id, year) };
 
-        const base = (l: (typeof klass.learners)[number]) => [l.user.lastName, l.user.firstName, l.user.idNumber ?? ''];
+        const base = (l: (typeof klass.learners)[number]) => [l.user.lastName, l.user.firstName, officialId(l.user.idNumber)];
         const baseCols = ['Surname', 'First name', 'ID number'];
 
         if (subjectId) {

@@ -17,6 +17,7 @@ import {
     CircularProgress,
     Alert,
     Dialog,
+    MenuItem,
     DialogActions,
     DialogContent,
     DialogContentText,
@@ -33,13 +34,25 @@ import {
 import { DataGrid, GridColDef } from '@mui/x-data-grid';
 import { useFeedback } from '@/app/components/ui/Feedback';
 import { formatDate } from '@/lib/format';
+import { parseLearnerId } from '@/lib/sign-in-id';
+import CredentialsDialog, { type Credential } from '../_components/CredentialsDialog';
 import EmptyState from '@/app/components/ui/EmptyState';
+
+/** Applications that still need a decision. */
+const OPEN = ['PENDING', 'REVIEWING'];
 
 export default function AdmissionsManager() {
     const [applications, setApplications] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [actioning, setActioning] = useState<string | null>(null);
-    const [askId, setAskId] = useState<{ id: string; name: string } | null>(null);
+    const [approving, setApproving] = useState<any | null>(null);
+    const [approveError, setApproveError] = useState('');
+    const [parentFirst, setParentFirst] = useState('');
+    const [parentLast, setParentLast] = useState('');
+    const [classId, setClassId] = useState('');
+    const [classes, setClasses] = useState<{ id: string; name: string; grade: string }[]>([]);
+    const [created, setCreated] = useState<Credential[] | null>(null);
+    const [notice, setNotice] = useState('');
     const [idInput, setIdInput] = useState('');
     const [subdomain, setSubdomain] = useState<string | null>(null);
     const { toast, confirm } = useFeedback();
@@ -59,26 +72,55 @@ export default function AdmissionsManager() {
 
     useEffect(() => {
         fetchApplications();
+        fetch('/api/classes')
+            .then((r) => (r.ok ? r.json() : []))
+            .then((d) => setClasses(Array.isArray(d) ? d.map((c) => ({ id: c.id, name: c.name, grade: String(c.grade) })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []))
+            .catch(() => {});
         fetch('/api/school/branding')
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => setSubdomain(d?.subdomain ?? null))
             .catch(() => {});
     }, []);
 
-    const send = async (id: string, status: string, idNumber?: string) => {
+    const send = async (id: string, status: string, approval?: { idNumber: string; classId: string; parentFirstName: string; parentLastName: string }) => {
         setActioning(id);
         try {
             const res = await fetch('/api/school/applications', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, status, idNumber }),
+                body: JSON.stringify({ id, status, ...approval }),
             });
             if (!res.ok) {
-                toast((await res.text()) || 'That did not work. Please try again.', { severity: 'error' });
-            } else {
-                toast(status === 'APPROVED' ? 'Application approved. The learner account was created.' : 'Application rejected.');
-                fetchApplications();
+                const text = await res.text();
+                let message = text;
+                try { message = JSON.parse(text).error ?? text; } catch { /* plain text */ }
+                if (approval) setApproveError(message || 'That did not work. Please try again.');
+                else toast(message || 'That did not work. Please try again.', { severity: 'error' });
+                return;
             }
+            if (status === 'APPROVED') {
+                const data = await res.json();
+                const items: Credential[] = [{
+                    who: `Learner: ${approving?.firstName} ${approving?.lastName}${data.learner.className ? ` (${data.learner.className})` : ''}`,
+                    login: data.learner.login,
+                    password: data.learner.password,
+                    note: data.learner.className ? undefined : 'Not in a class yet: this grade has no classes.',
+                }];
+                if (data.parent) {
+                    items.push({
+                        who: `Parent: ${data.parent.name}`,
+                        login: data.parent.login,
+                        password: data.parent.password ?? undefined,
+                        note: data.parent.password ? undefined : 'Existing account: this child now also shows when they sign in.',
+                    });
+                }
+                setNotice([data.parentNote, data.emailed ? null : 'These details were not emailed. Please give them to the family.'].filter(Boolean).join(' '));
+                setApproving(null);
+                setCreated(items);
+            } else {
+                toast('Application rejected.');
+            }
+            fetchApplications();
         } catch {
             toast('Could not reach the server. Check your connection and try again.', { severity: 'error' });
         } finally {
@@ -99,27 +141,29 @@ export default function AdmissionsManager() {
             if (ok) await send(id, status);
             return;
         }
-        if (!app?.idNumber) {
-            setIdInput('');
-            setAskId({ id, name });
-            return;
-        }
-        await send(id, status, app.idNumber);
+        if (!app) return;
+        const first = classes.find((c) => c.grade === app.grade);
+        setIdInput(app.idNumber ?? '');
+        setParentFirst(app.parentFirstName ?? '');
+        setParentLast(app.parentLastName ?? '');
+        setClassId(first?.id ?? '');
+        setApproveError('');
+        setApproving(app);
     };
 
-    const idValid = /^\d{13}$/.test(idInput.trim());
+    const idCheck = parseLearnerId(idInput);
+    const gradeClasses = classes.filter((c) => c.grade === approving?.grade);
 
     const columns: GridColDef[] = [
-        { field: 'createdAt', headerName: 'Applied', width: 120, valueFormatter: (value) => formatDate(value) },
-        { field: 'firstName', headerName: 'First name', width: 130 },
-        { field: 'lastName', headerName: 'Surname', width: 130 },
-        { field: 'email', headerName: 'Email', width: 200 },
-        { field: 'grade', headerName: 'Grade', width: 100 },
-        { field: 'idNumber', headerName: 'SA ID', width: 130 },
+        { field: 'createdAt', headerName: 'Applied', width: 110, valueFormatter: (value) => formatDate(value) },
+        { field: 'learner', headerName: 'Learner', flex: 1, minWidth: 120, valueGetter: (_v, row) => `${row?.firstName} ${row?.lastName}` },
+        { field: 'grade', headerName: 'Grade', width: 70 },
+        { field: 'parent', headerName: 'Parent', flex: 1, minWidth: 110, valueGetter: (_v, row) => [row?.parentFirstName, row?.parentLastName].filter(Boolean).join(' ') || '—' },
+        { field: 'contact', headerName: 'Contact', flex: 1.2, minWidth: 130, valueGetter: (_v, row) => [row?.parentPhone, row?.email].filter(Boolean).join(', ') || '—' },
         {
             field: 'status',
             headerName: 'Status',
-            width: 120,
+            width: 110,
             renderCell: (params) => (
                 <Chip
                     label={params.value}
@@ -131,14 +175,15 @@ export default function AdmissionsManager() {
         {
             field: 'actions',
             headerName: 'Decision',
-            flex: 1,
+            width: 180,
+            sortable: false,
             renderCell: (params) => (
                 <Box display="flex" gap={1}>
                     <Button
                         size="small"
                         variant="contained"
                         color="success"
-                        disabled={params.row.status !== 'PENDING' || actioning === params.row.id}
+                        disabled={!OPEN.includes(params.row.status) || actioning === params.row.id}
                         onClick={() => handleAction(params.row.id, 'APPROVED')}
                     >
                         Approve
@@ -147,7 +192,7 @@ export default function AdmissionsManager() {
                         size="small"
                         variant="outlined"
                         color="error"
-                        disabled={params.row.status !== 'PENDING' || actioning === params.row.id}
+                        disabled={!OPEN.includes(params.row.status) || actioning === params.row.id}
                         onClick={() => handleAction(params.row.id, 'REJECTED')}
                     >
                         Reject
@@ -174,6 +219,7 @@ export default function AdmissionsManager() {
                         Open your public application form
                     </Button>
                 )}
+                <Button size="small" sx={{ mt: 1, ml: 1 }} href="/dashboard/principal/settings#grades">Choose the grades on the form</Button>
             </Box>
 
             <Grid container spacing={3} mb={4}>
@@ -182,7 +228,7 @@ export default function AdmissionsManager() {
                         <CardContent>
                             <Typography variant="subtitle2" color="text.secondary">New applications</Typography>
                             <Typography variant="h4" fontWeight="bold">
-                                {applications.filter(a => a.status === 'PENDING').length}
+                                {applications.filter(a => OPEN.includes(a.status)).length}
                             </Typography>
                         </CardContent>
                     </Card>
@@ -193,7 +239,7 @@ export default function AdmissionsManager() {
                             <Typography variant="subtitle2" color="text.secondary">Reviewed</Typography>
                             <Typography variant="h4" fontWeight="bold">
                                 {applications.length > 0
-                                    ? Math.round((applications.filter(a => a.status !== 'PENDING').length / applications.length) * 100)
+                                    ? Math.round((applications.filter(a => !OPEN.includes(a.status)).length / applications.length) * 100)
                                     : 0}%
                             </Typography>
                         </CardContent>
@@ -219,39 +265,61 @@ export default function AdmissionsManager() {
                 </Paper>
             )}
 
-            <Dialog open={!!askId} onClose={() => setAskId(null)} maxWidth="xs" fullWidth>
-                <DialogTitle>Approve {askId?.name}</DialogTitle>
+            <Dialog open={!!approving} onClose={() => setApproving(null)} maxWidth="xs" fullWidth>
+                <DialogTitle>Approve {approving?.firstName} {approving?.lastName}</DialogTitle>
                 <DialogContent>
-                    <DialogContentText mb={2}>
-                        The application has no ID number. Enter the learner&apos;s 13-digit SA ID number: they use it to sign in.
+                    {approveError && <Alert severity="error" sx={{ mb: 2 }}>{approveError}</Alert>}
+                    <DialogContentText mb={1}>
+                        This creates the learner&apos;s account in Grade {approving?.grade} and links their parent. A parent who already has an account keeps it.
                     </DialogContentText>
                     <TextField
-                        autoFocus
+                        margin="dense"
                         fullWidth
-                        label="SA ID number"
+                        label="Learner's SA ID or passport number"
                         value={idInput}
-                        onChange={(e) => setIdInput(e.target.value.replace(/\D/g, '').slice(0, 13))}
-                        inputProps={{ inputMode: 'numeric' }}
-                        error={idInput.length > 0 && !idValid}
-                        helperText={idInput.length > 0 && !idValid ? `${idInput.length} of 13 digits` : ' '}
+                        onChange={(e) => setIdInput(e.target.value)}
+                        error={!idCheck.ok}
+                        helperText={idCheck.ok ? 'They sign in with it. Leave empty if there is none: they get a learner number.' : idCheck.error}
                     />
+                    <TextField
+                        margin="dense"
+                        select
+                        fullWidth
+                        label="Class"
+                        value={classId}
+                        onChange={(e) => setClassId(e.target.value)}
+                        disabled={gradeClasses.length === 0}
+                        helperText={gradeClasses.length === 0 ? `There are no Grade ${approving?.grade} classes yet. You can choose the class later.` : ' '}
+                    >
+                        {gradeClasses.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+                    </TextField>
+                    <Box display="flex" gap={2}>
+                        <TextField margin="dense" fullWidth label="Parent first name" value={parentFirst} onChange={(e) => setParentFirst(e.target.value)} />
+                        <TextField margin="dense" fullWidth label="Parent last name" value={parentLast} onChange={(e) => setParentLast(e.target.value)} />
+                    </Box>
+                    <Typography variant="caption" color="text.secondary">
+                        {approving?.email ? `The parent signs in with ${approving.email}.` : `The parent signs in with their cellphone number, ${approving?.parentPhone ?? ''}.`}
+                    </Typography>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setAskId(null)}>Cancel</Button>
+                    <Button onClick={() => setApproving(null)}>Cancel</Button>
                     <Button
                         variant="contained"
                         color="success"
-                        disabled={!idValid}
+                        disabled={!idCheck.ok || !parentFirst.trim() || !parentLast.trim() || actioning === approving?.id}
                         onClick={() => {
-                            const target = askId;
-                            setAskId(null);
-                            if (target) send(target.id, 'APPROVED', idInput.trim());
+                            setApproveError('');
+                            send(approving.id, 'APPROVED', { idNumber: idInput.trim(), classId, parentFirstName: parentFirst.trim(), parentLastName: parentLast.trim() });
                         }}
                     >
                         Approve
                     </Button>
                 </DialogActions>
             </Dialog>
+
+            {created && (
+                <CredentialsDialog open title="Application approved" items={created} notice={notice} onClose={() => setCreated(null)} />
+            )}
         </Container>
     );
 }

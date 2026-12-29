@@ -11,8 +11,10 @@ export interface UserData {
     id: string;
     firstName: string;
     lastName: string;
-    email: string;
+    email: string | null;
+    /** Also what people without an email sign in with (lib/sign-in-id.ts). */
     idNumber?: string | null;
+    phoneNumber?: string | null;
     role: string;
     isActive: boolean;
     teacherProfileId?: string | null;

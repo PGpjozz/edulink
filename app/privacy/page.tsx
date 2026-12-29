@@ -36,7 +36,7 @@ export default function PrivacyPage() {
                     <Typography variant="h6" fontWeight="bold" gutterBottom>2. What we collect</Typography>
                     <Typography component="ul" sx={{ pl: 3 }}>
                         <li>Name, email, phone number, and role (staff, parent, learner)</li>
-                        <li>South African ID number (learners only, for secure sign-in)</li>
+                        <li>South African ID or passport number (learners only, for secure sign-in)</li>
                         <li>Academic records: grades, attendance, homework, behaviour, assessments</li>
                         <li>Messages between parents and school staff</li>
                         <li>Billing and payment references (processed via PayFast)</li>

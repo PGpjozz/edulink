@@ -89,7 +89,7 @@ function SignInPage() {
             ? 'Too many sign-in attempts. Please wait 15 minutes and try again.'
             : raw.includes('suspended') || raw.includes('inactive')
               ? 'This school is suspended. Contact BrightCampus to restore access.'
-              : 'Invalid email or password',
+              : 'That sign-in name or password is not right. Ask your school to reset it if you are stuck.',
         );
       } else {
         router.push('/dashboard');
@@ -178,7 +178,7 @@ function SignInPage() {
             Sign in
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Use your school email, ID number, and password
+            Sign in with your email, ID or learner number, or cellphone number
           </Typography>
 
           {error && (
@@ -190,7 +190,7 @@ function SignInPage() {
           <Box component="form" onSubmit={handleSubmit}>
             <TextField
               fullWidth
-              label="Email or ID number"
+              label="Email, ID or cellphone number"
               type="text"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}

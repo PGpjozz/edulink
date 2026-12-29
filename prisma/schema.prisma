@@ -113,7 +113,7 @@ model User {
   
   firstName      String
   lastName       String
-  idNumber       String?       // For learners login
+  idNumber       String?       // Sign-in name without an email: learners' ID or learner number, parents' cellphone (lib/sign-in-id.ts)
   phoneNumber    String?
   
   isActive       Boolean       @default(true)
@@ -666,9 +666,12 @@ model Application {
   
   firstName      String
   lastName       String
-  email          String
+  email          String?       // The parent's, not the learner's
+  parentFirstName String?
+  parentLastName  String?
+  parentPhone     String?
   grade          String        // Grade they are applying for
-  idNumber       String?       // SA ID (optional at apply, required on approval)
+  idNumber       String?       // SA ID or passport number, when given
   status         ApplicationStatus @default(PENDING)
   
   notes          String?

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageUsers, canResetPasswordOf } from '@/lib/permissions';
+import { parseLearnerId, phoneLogin } from '@/lib/sign-in-id';
 
 export async function PATCH(
     req: Request,
@@ -20,6 +21,10 @@ export async function PATCH(
             firstName?: string;
             lastName?: string;
             email?: string | null;
+            /** Learners: their SA ID or passport number. They sign in with it. */
+            idNumber?: string;
+            /** Parents without an email: the cellphone number they sign in with. */
+            phone?: string;
             isActive?: boolean;
             classId?: string | null;
             alsoTeaches?: boolean;
@@ -32,6 +37,7 @@ export async function PATCH(
                 id: true,
                 role: true,
                 email: true,
+                idNumber: true,
                 learnerProfile: { select: { id: true } },
                 teacherProfile: {
                     select: {
@@ -53,6 +59,27 @@ export async function PATCH(
         const emailChanges = user.role !== 'LEARNER' && email !== undefined && email !== (user.email ?? '');
         if (emailChanges && !canResetPasswordOf(auth.role, user.role)) {
             return new NextResponse('Only someone in the same or a more senior role can change this email', { status: 403 });
+        }
+        let signInId: string | undefined;
+        if (user.role === 'LEARNER' && body.idNumber?.trim() && body.idNumber.trim() !== user.idNumber) {
+            const id = parseLearnerId(body.idNumber);
+            if (!id.ok) return new NextResponse(id.error, { status: 400 });
+            signInId = id.id ?? undefined;
+        }
+        const usesPhone = user.role === 'PARENT' && !(email ?? user.email);
+        if (usesPhone && (body.phone !== undefined || emailChanges)) {
+            const login = phoneLogin(body.phone) ?? (body.phone === undefined ? user.idNumber : null);
+            if (!login) return new NextResponse('Enter an email or a full cellphone number', { status: 400 });
+            if (login !== user.idNumber) signInId = login;
+        }
+        if (signInId) {
+            if (!canResetPasswordOf(auth.role, user.role)) {
+                return new NextResponse('Only someone in the same or a more senior role can change how this person signs in', { status: 403 });
+            }
+            const taken = await prisma.user.findUnique({ where: { idNumber: signInId }, select: { id: true } });
+            if (taken && taken.id !== user.id) {
+                return new NextResponse(user.role === 'PARENT' ? 'Someone already signs in with this cellphone number' : 'Someone already has this ID number', { status: 409 });
+            }
         }
         const canAlsoTeach = ['PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER', 'HOD'].includes(user.role);
 
@@ -97,6 +124,8 @@ export async function PATCH(
                 ...(firstName ? { firstName } : {}),
                 ...(lastName ? { lastName } : {}),
                 ...(user.role !== 'LEARNER' && email !== undefined ? { email: email || null } : {}),
+                ...(signInId ? { idNumber: signInId } : {}),
+                ...(usesPhone && body.phone?.trim() ? { phoneNumber: body.phone.trim() } : {}),
                 ...(typeof body.isActive === 'boolean' ? { isActive: body.isActive } : {}),
             },
             select: { id: true, firstName: true, lastName: true, email: true, role: true, isActive: true },
@@ -108,7 +137,7 @@ export async function PATCH(
             action: 'UPDATE_USER',
             entity: 'USER',
             entityId: user.id,
-            details: { role: user.role, isActive: updated.isActive },
+            details: { role: user.role, isActive: updated.isActive, ...(signInId ? { signInChanged: true } : {}) },
         });
 
         return NextResponse.json(updated);

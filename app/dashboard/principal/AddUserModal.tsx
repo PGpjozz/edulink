@@ -19,7 +19,7 @@ import {
     Typography
 } from '@mui/material';
 import { Refresh as RefreshIcon } from '@mui/icons-material';
-import { validateSaId } from '@/lib/sa-id';
+import { isLearnerNumber, parseLearnerId, phoneLogin } from '@/lib/sign-in-id';
 import LearnerMultiSelect, { useSchoolLearners } from './_components/LearnerMultiSelect';
 import CredentialsDialog, { type Credential } from './_components/CredentialsDialog';
 import { generateFriendlyPassword } from '@/lib/friendly-password';
@@ -48,6 +48,7 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
     const [email, setEmail] = useState('');
     const [role, setRole] = useState('TEACHER');
     const [idNumber, setIdNumber] = useState('');
+    const [phone, setPhone] = useState('');
     const [grade, setGrade] = useState('');
     const [childIds, setChildIds] = useState<string[]>([]);
     const [password, setPassword] = useState('');
@@ -76,7 +77,7 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
     }, [grade, grades]);
 
     const reset = () => {
-        setFirstName(''); setLastName(''); setEmail(''); setIdNumber('');
+        setFirstName(''); setLastName(''); setEmail(''); setIdNumber(''); setPhone('');
         setChildIds([]); setClassId(''); setPassword(generateFriendlyPassword()); setError('');
     };
 
@@ -93,12 +94,18 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
         }
 
         if (role === 'LEARNER') {
-            const check = validateSaId(idNumber);
-            if (!check.valid) {
-                setError(check.error || 'Enter a valid 13-digit ID number');
+            const check = parseLearnerId(idNumber);
+            if (!check.ok) {
+                setError(check.error);
                 setLoading(false);
                 return;
             }
+        }
+
+        if (role === 'PARENT' && !email.trim() && !phoneLogin(phone)) {
+            setError('Enter an email or a full cellphone number');
+            setLoading(false);
+            return;
         }
 
         if (role === 'LEARNER' && !classId) {
@@ -116,7 +123,8 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                     lastName,
                     email: role === 'LEARNER' ? undefined : (email || undefined),
                     role,
-                    idNumber: idNumber || undefined,
+                    idNumber: role === 'LEARNER' ? idNumber.trim() : undefined,
+                    phone: role === 'PARENT' ? phone.trim() : undefined,
                     password: finalPassword,
                     grade: role === 'LEARNER' ? grade : undefined,
                     classId: role === 'LEARNER' ? classId : undefined,
@@ -137,13 +145,20 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                 throw new Error(display || 'Failed to create user');
             }
 
+            const data = await res.json();
             const label = ROLE_LABELS[role] ?? role;
             const children = learners.filter((l) => childIds.includes(l.profileId)).map((l) => l.name);
             setCreated([{
                 who: `${label}: ${firstName.trim()} ${lastName.trim()}`,
-                login: role === 'LEARNER' ? idNumber.replace(/\D/g, '') : email.trim(),
-                password: finalPassword,
-                note: role === 'PARENT' && children.length ? `Linked to ${children.join(', ')}` : undefined,
+                login: (role === 'LEARNER' ? data.idNumber : data.email ?? data.idNumber) ?? '',
+                password: data.linkedExisting ? undefined : finalPassword,
+                note: data.linkedExisting
+                    ? data.message
+                    : role === 'PARENT' && children.length
+                      ? `Linked to ${children.join(', ')}`
+                      : isLearnerNumber(data.idNumber)
+                        ? 'This is their learner number. You can add an ID later with Edit.'
+                        : undefined,
             }]);
             onSuccess();
         } catch (err: any) {
@@ -229,9 +244,22 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                                 label="Email Address"
                                 type="email"
                                 fullWidth
-                                required
+                                required={role !== 'PARENT'}
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
+                                helperText={role === 'PARENT' ? 'No email? Leave it empty and fill in the cellphone number.' : undefined}
+                            />
+                        )}
+                        {role === 'PARENT' && (
+                            <TextField
+                                margin="dense"
+                                label="Cellphone"
+                                type="tel"
+                                fullWidth
+                                required={!email.trim()}
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                helperText={email.trim() ? 'Optional.' : 'Without an email, the parent signs in with this number.'}
                             />
                         )}
 
@@ -241,11 +269,9 @@ export default function AddUserModal({ open, onClose, onSuccess }: AddUserModalP
                                     margin="dense"
                                     label="ID Number"
                                     fullWidth
-                                    required
                                     value={idNumber}
                                     onChange={(e) => setIdNumber(e.target.value)}
-                                    inputProps={{ inputMode: 'numeric' }}
-                                    helperText="13-digit South African ID number. Learners sign in with it."
+                                    helperText="SA ID or passport number. Learners sign in with it. Leave empty if there is none: they get a learner number."
                                 />
                                 {grades.length === 0 && (
                                     <Alert severity="warning" sx={{ mt: 1 }}>
