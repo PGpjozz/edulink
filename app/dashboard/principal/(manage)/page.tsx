@@ -95,7 +95,7 @@ export default function PrincipalOverviewPage() {
                             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsClassModalOpen(true)}>Add class</Button>
                             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsUserModalOpen(true)}>Add user</Button>
                             <Button variant="outlined" onClick={() => router.push('/dashboard/announcements/new')}>Announcement</Button>
-                            <Button variant="outlined" onClick={() => router.push('/dashboard/principal/analytics')}>Analytics</Button>
+                            <Button variant="outlined" onClick={() => router.push('/dashboard/principal/analytics')}>Data hub</Button>
                             <Button variant="outlined" onClick={() => router.push('/dashboard/principal/behavior')}>Behaviour</Button>
                         </Stack>
                     </ContentPanel>

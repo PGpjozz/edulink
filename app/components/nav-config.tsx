@@ -83,7 +83,7 @@ function adminSections(): NavSection[] {
                 { label: 'Overview', icon: <Dashboard />, path: '/dashboard/principal', keywords: 'home setup' },
                 L.ask,
                 L.performance,
-                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics finance behaviour' },
+                { label: 'Data hub', icon: <BarChartIcon />, path: '/dashboard/principal/analytics', keywords: 'analytics finance behaviour attendance at risk registers missing marks follow up' },
             ],
         },
         {
