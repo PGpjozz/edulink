@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
     Alert,
     Box,
@@ -102,12 +103,14 @@ export default function PrincipalLearnersPage() {
     const [loadError, setLoadError] = useState('');
     const [view, setView] = useState<'learners' | 'classes'>('learners');
 
-    const [search, setSearch] = useState('');
+    // Quick search and the Data hub link here with ?q=name or ?show=noParent.
+    const params = useSearchParams();
+    const [search, setSearch] = useState(params.get('q') ?? '');
     const [grade, setGrade] = useState('');
     const [classId, setClassId] = useState('');
     const [gender, setGender] = useState('');
     const [status, setStatus] = useState<'active' | 'inactive' | 'all'>('active');
-    const [quick, setQuick] = useState<Quick>('all');
+    const [quick, setQuick] = useState<Quick>(QUICK.find((x) => x.key === params.get('show'))?.key ?? 'all');
 
     const [selection, setSelection] = useState<GridRowSelectionModel>({ type: 'include', ids: new Set() });
     const [moveOpen, setMoveOpen] = useState(false);
