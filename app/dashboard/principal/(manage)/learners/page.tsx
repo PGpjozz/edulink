@@ -10,6 +10,7 @@ import {
     Dialog,
     DialogActions,
     DialogContent,
+    DialogContentText,
     DialogTitle,
     Divider,
     Drawer,
@@ -40,6 +41,7 @@ import { useFeedback } from '@/app/components/ui/Feedback';
 import { useExcelDownload } from '@/app/components/useExcelDownload';
 import { formatDate, formatMoney } from '@/lib/format';
 import type { LearnerOverviewRow } from '@/lib/learner-overview';
+import OpenLoansWarning, { findOpenLoans } from '@/app/components/OpenLoansWarning';
 import { useResetPassword } from '../../_components/useResetPassword';
 import type { ClassOption } from '../../_components/types';
 
@@ -217,9 +219,15 @@ export default function PrincipalLearnersPage() {
 
     const setActive = async (ids: string[], active: boolean) => {
         if (!active) {
+            const openLoans = await findOpenLoans(ids);
             const ok = await confirm({
                 title: `Deactivate ${plural(ids.length)}?`,
-                message: 'They will not be able to sign in, and they leave class lists and registers. Their marks and records are kept, and you can switch them back on later.',
+                message: (
+                    <>
+                        <DialogContentText>They will not be able to sign in, and they leave class lists and registers. Their marks and records are kept, and you can switch them back on later.</DialogContentText>
+                        <OpenLoansWarning loans={openLoans} />
+                    </>
+                ),
                 confirmLabel: 'Deactivate',
                 danger: true,
             });

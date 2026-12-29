@@ -34,7 +34,7 @@ export const APP_GUIDE: GuidePage[] = [
     { path: '/dashboard/principal/whatsapp', name: 'WhatsApp', who: ADMINS, notes: 'Connect the school\'s own WhatsApp Business number, manage message templates, monthly limits and automatic alerts, and record which parents agreed to WhatsApp. WhatsApp only goes to parents who agreed.' },
     { path: '/dashboard/principal/fees', name: 'School fees', who: ADMINS, notes: 'Set the Fee structure per grade, Create invoices, then click a learner to see their statement, record a payment or add a charge. Payments cover the oldest unpaid fees first. Send fee reminders tells the parents of learners who owe. Banking details for statements are under Payment details.' },
     { path: '/dashboard/principal/year-end', name: 'Year end', who: ADMINS, notes: 'Moves learners to next year\'s classes, sets who repeats and who leaves. Capture all marks and comments and create next year\'s classes first. Undo is on the same page.' },
-    { path: '/dashboard/principal/assets', name: 'Library & assets', who: ADMINS, notes: 'The school\'s books and equipment, booking requests, and what is on loan to learners.' },
+    { path: '/dashboard/principal/assets', name: 'Library & assets', who: ADMINS, notes: 'The school\'s books and equipment, booking requests, and what is on loan to learners. "Left school" there shows items still out with learners who have left; deactivating a learner or moving them out at year end also warns about these.' },
     { path: '/dashboard/principal/subscription', name: 'Subscription', who: ADMINS, notes: 'What the school pays BrightCampus, its invoices, and BrightCampus Pro.' },
     { path: '/dashboard/principal/audit-logs', name: 'Audit log', who: ADMINS, notes: 'Who changed what, and when.' },
     { path: '/dashboard/principal/settings', name: 'Settings', who: ADMINS, notes: 'School logo, main colour, term dates and the grades on the application form.' },
@@ -54,7 +54,7 @@ export const APP_GUIDE: GuidePage[] = [
     { path: '/dashboard/teacher/quizzes', name: 'Quizzes', who: TEACHERS, notes: 'Multiple-choice quizzes that learners do in the app. New quiz writes one by hand; Draft with AI writes one to check. Learners see it once it is published. Results shows how they did.' },
     { path: '/dashboard/teacher/lesson-materials', name: 'Lesson materials', who: TEACHERS, notes: 'AI drafts of lesson plans, worksheets, homework, and tests or exam papers with a memorandum, based on the school\'s documents. Download them for Word: they are not saved in the app.' },
     { path: '/dashboard/teacher/meetings', name: 'Meetings', who: TEACHERS, notes: 'New session opens times that parents of the teacher\'s learners can book.' },
-    { path: '/dashboard/teacher/assets', name: 'Books & assets', who: TEACHERS, notes: '"Lend to a class" hands out textbooks or devices. Record what comes back, is damaged or is lost.' },
+    { path: '/dashboard/teacher/assets', name: 'Books & assets', who: TEACHERS, notes: '"Lend items" hands out textbooks or devices to a whole class or to one or more learners, and can record the number written inside each book. Tick items to change their Book numbers or to record what comes back, is damaged or is lost. Learners, parents and the teacher are reminded in the app the day after the return date, then weekly.' },
 
     // Everyone
     { path: '/dashboard/performance', name: 'Performance', who: EVERYONE, notes: 'Results by grade, class, subject, teacher and learner, with who needs support. Filter by year, term, grade, class and subject, and Download Excel.' },

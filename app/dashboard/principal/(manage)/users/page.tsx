@@ -25,6 +25,8 @@ import LearnerMultiSelect, { useSchoolLearners } from '../../_components/Learner
 import { useUrlQuickFilter } from '@/app/components/useUrlQuickFilter';
 import { isLearnerNumber } from '@/lib/sign-in-id';
 import type { ClassOption, UserData } from '../../_components/types';
+import { useFeedback } from '@/app/components/ui/Feedback';
+import OpenLoansWarning, { findOpenLoans } from '@/app/components/OpenLoansWarning';
 import { useResetPassword } from '../../_components/useResetPassword';
 import ExcelDownloadButton from '@/app/components/ExcelDownloadButton';
 
@@ -56,6 +58,7 @@ export default function PrincipalUsersPage() {
     const [alsoTeaches, setAlsoTeaches] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const { confirm } = useFeedback();
     const [linking, setLinking] = useState<UserData | null>(null);
     const [linkIds, setLinkIds] = useState<string[]>([]);
     const [linkError, setLinkError] = useState('');
@@ -91,6 +94,18 @@ export default function PrincipalUsersPage() {
 
     const saveEdit = async () => {
         if (!editing) return;
+        if (editing.role === 'LEARNER' && editing.isActive && !isActive) {
+            const openLoans = await findOpenLoans([editing.id]);
+            if (openLoans === null || openLoans.items > 0) {
+                const ok = await confirm({
+                    title: `Deactivate ${editing.firstName} ${editing.lastName}?`,
+                    message: <OpenLoansWarning loans={openLoans} />,
+                    confirmLabel: 'Deactivate',
+                    danger: true,
+                });
+                if (!ok) return;
+            }
+        }
         setSaving(true);
         setError('');
         try {

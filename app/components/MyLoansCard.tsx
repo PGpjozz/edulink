@@ -5,6 +5,7 @@ import { Box, Chip, Stack, Typography } from '@mui/material';
 import { LibraryBooks } from '@mui/icons-material';
 import ContentPanel from '@/app/components/ui/ContentPanel';
 import { formatDate } from '@/lib/format';
+import { daysLate } from '@/lib/asset-loan-rules';
 
 type Loan = {
     id: string;
@@ -25,7 +26,7 @@ export default function MyLoansCard({ learnerProfileId }: { learnerProfileId?: s
         <ContentPanel title="Books & items on loan" subtitle="Look after these: a replacement fee applies if they are lost." sx={{ mb: 3 }}>
             <Stack spacing={1}>
                 {list.map((l) => {
-                    const late = l.dueAt && new Date(l.dueAt) < new Date();
+                    const late = daysLate(l.dueAt) > 0;
                     return (
                         <Box key={l.id} display="flex" alignItems="center" gap={1.5}>
                             <LibraryBooks color="primary" fontSize="small" />

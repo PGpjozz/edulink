@@ -1094,6 +1094,8 @@ model AssetLoan {
   note       String?
   /// The replacement charge raised when the item was lost.
   invoiceId  String?
+  /// When the learner and parents were last reminded that it is late.
+  remindedAt DateTime?
   createdAt  DateTime       @default(now())
 
   @@index([schoolId, status])
