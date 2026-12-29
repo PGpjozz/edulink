@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import bcrypt from 'bcryptjs';
 import { checkLearnerCapacity } from '@/lib/school-subscription';
-import { validateSaId, normalizeSaId } from '@/lib/sa-id';
+import { parseLearnerId, phoneLogin } from '@/lib/sign-in-id';
+import { findParent, newLearnerNumber } from '@/lib/accounts';
 import { validatePassword, generateTemporaryPassword } from '@/lib/password';
 import { isProduction } from '@/lib/env';
 import { canManageUsers } from '@/lib/permissions';
@@ -17,6 +18,7 @@ const USER_LIST_SELECT = {
     lastName: true,
     email: true,
     idNumber: true,
+    phoneNumber: true,
     role: true,
     isActive: true,
     permissions: true,
@@ -107,7 +109,7 @@ export async function POST(req: Request) {
     try {
         const body = await readJson<any>(req);
         if (body instanceof NextResponse) return body;
-        const { firstName, lastName, email, role, idNumber, password: rawPassword, grade, classId, learnerProfileId, learnerProfileIds, departmentId, alsoTeaches, parent: parentInput } = body;
+        const { firstName, lastName, email, role, idNumber: typedId, phone, password: rawPassword, grade, classId, learnerProfileId, learnerProfileIds, departmentId, alsoTeaches, parent: parentInput } = body;
 
         if (!firstName || !lastName || !role) {
             return new NextResponse('Missing required fields', { status: 400 });
@@ -118,12 +120,14 @@ export async function POST(req: Request) {
             return new NextResponse('Invalid role', { status: 400 });
         }
 
-        if (role !== 'LEARNER' && !email) {
+        const typedPhone = typeof phone === 'string' ? phone.trim() : '';
+        // Parents without an email sign in with their cellphone number; learners with an ID or learner number.
+        let signInId: string | null = null;
+        if (role === 'PARENT' && !String(email ?? '').trim()) {
+            signInId = phoneLogin(typedPhone);
+            if (!signInId) return new NextResponse('Enter an email or a full cellphone number', { status: 400 });
+        } else if (role !== 'LEARNER' && !email) {
             return new NextResponse('Email is required', { status: 400 });
-        }
-
-        if (role === 'LEARNER' && !idNumber) {
-            return new NextResponse('idNumber is required for learners', { status: 400 });
         }
 
         if (role === 'LEARNER' && !grade) {
@@ -151,17 +155,10 @@ export async function POST(req: Request) {
                 return NextResponse.json({ error: capacity.message }, { status: 403 });
             }
 
-            const idCheck = validateSaId(idNumber);
-            if (!idCheck.valid) {
-                return new NextResponse(idCheck.error || 'Invalid SA ID number', { status: 400 });
-            }
-
-            const normalizedId = normalizeSaId(idNumber);
-            const existingLearner = await prisma.user.findFirst({
-                where: { idNumber: normalizedId },
-                select: { id: true, schoolId: true }
-            });
-            if (existingLearner) {
+            const id = parseLearnerId(typedId);
+            if (!id.ok) return new NextResponse(id.error, { status: 400 });
+            signInId = id.id ?? (await newLearnerNumber());
+            if (await prisma.user.findUnique({ where: { idNumber: signInId }, select: { id: true } })) {
                 return new NextResponse('A user with this ID number already exists', { status: 409 });
             }
         }
@@ -185,7 +182,7 @@ export async function POST(req: Request) {
         // Optional parent when creating a LEARNER: link an existing parent, or create a new one.
         let parentPlan:
             | { kind: 'existing'; userId: string; otherSchool?: boolean }
-            | { kind: 'new'; firstName: string; lastName: string; email: string; password: string }
+            | { kind: 'new'; firstName: string; lastName: string; email: string | null; idNumber: string | null; phoneNumber: string | null; password: string }
             | null = null;
         if (role === 'LEARNER' && parentInput && typeof parentInput === 'object') {
             if (parentInput.userId) {
@@ -200,25 +197,18 @@ export async function POST(req: Request) {
                 const pFirst = String(parentInput.firstName ?? '').trim();
                 const pLast = String(parentInput.lastName ?? '').trim();
                 const pPassword = String(parentInput.password ?? '').trim();
-                if (!pEmail || !pFirst || !pLast) {
-                    return new NextResponse("Enter the parent's first name, last name and email", { status: 400 });
-                }
-                const sameEmail = await prisma.user.findFirst({
-                    where: { email: { equals: pEmail, mode: 'insensitive' } },
-                    select: { id: true, role: true, schoolId: true },
-                });
-                if (sameEmail) {
-                    if (sameEmail.role === 'PARENT') {
-                        // Brother or sister of a child already at this school, or a child at another
-                        // school: reuse the parent, so one login shows all their children.
-                        parentPlan = { kind: 'existing', userId: sameEmail.id, otherSchool: sameEmail.schoolId !== auth.schoolId };
-                    } else {
-                        return new NextResponse('That parent email already belongs to another account', { status: 409 });
-                    }
+                const pPhone = String(parentInput.phone ?? '').trim();
+                if (!pFirst || !pLast) return new NextResponse("Enter the parent's first and last name", { status: 400 });
+                const match = await findParent(auth.schoolId as string, { firstName: pFirst, lastName: pLast, email: pEmail, phone: pPhone });
+                if (match.kind === 'clash') return new NextResponse(match.error, { status: 409 });
+                if (match.kind === 'existing') {
+                    // Brother or sister of a child already at this school, or a child at another
+                    // school: reuse the parent, so one login shows all their children.
+                    parentPlan = { kind: 'existing', userId: match.user.id, otherSchool: match.otherSchool };
                 } else {
                     const parentPasswordError = validatePassword(pPassword);
                     if (parentPasswordError) return new NextResponse(`Parent password: ${parentPasswordError}`, { status: 400 });
-                    parentPlan = { kind: 'new', firstName: pFirst, lastName: pLast, email: pEmail, password: pPassword };
+                    parentPlan = { ...match, firstName: pFirst, lastName: pLast, password: pPassword };
                 }
             }
         }
@@ -229,11 +219,16 @@ export async function POST(req: Request) {
         const trimmedEmail = typeof email === 'string' ? email.trim() : '';
         const emailValue = role === 'LEARNER' || !trimmedEmail ? null : trimmedEmail;
 
-        if (emailValue) {
-            const existingEmail = await prisma.user.findFirst({
-                where: { email: { equals: emailValue, mode: 'insensitive' } },
-                select: { id: true, role: true, schoolId: true, firstName: true, lastName: true },
-            });
+        if (emailValue || role === 'PARENT') {
+            const existingSelect = { id: true, role: true, schoolId: true, firstName: true, lastName: true, email: true, idNumber: true } as const;
+            let existingEmail: Prisma.UserGetPayload<{ select: typeof existingSelect }> | null;
+            if (role === 'PARENT') {
+                const match = await findParent(auth.schoolId as string, { firstName, lastName, email: trimmedEmail, phone: typedPhone });
+                if (match.kind === 'clash') return new NextResponse(match.error, { status: 409 });
+                existingEmail = match.kind === 'existing' ? await prisma.user.findUnique({ where: { id: match.user.id }, select: existingSelect }) : null;
+            } else {
+                existingEmail = await prisma.user.findFirst({ where: { email: { equals: emailValue!, mode: 'insensitive' } }, select: existingSelect });
+            }
             if (existingEmail && role === 'PARENT' && existingEmail.role === 'PARENT' && childIds.length) {
                 // The parent already has an account (a child at this or another school):
                 // link these children to it instead of making a second login.
@@ -261,7 +256,8 @@ export async function POST(req: Request) {
                     id: existingEmail.id,
                     firstName: existingEmail.firstName,
                     lastName: existingEmail.lastName,
-                    email: emailValue,
+                    email: existingEmail.email,
+                    idNumber: existingEmail.idNumber,
                     role: 'PARENT',
                     linkedExisting: true,
                     message: 'This parent already had an account, so the children were linked to it. They sign in with their existing password.',
@@ -304,7 +300,8 @@ export async function POST(req: Request) {
                 firstName,
                 lastName,
                 email: emailValue,
-                idNumber: role === 'LEARNER' ? normalizeSaId(idNumber) : idNumber,
+                idNumber: signInId,
+                ...(role === 'PARENT' && typedPhone ? { phoneNumber: typedPhone } : {}),
                 password: hashedPassword,
                 role: role as any,
                 schoolId: auth.schoolId as string,
@@ -331,7 +328,7 @@ export async function POST(req: Request) {
             await linkParentToLearners(auth.schoolId as string, user.id, childIds, 'add');
         }
 
-        let parentResult: { id: string; email: string | null; name: string; created: boolean } | null = null;
+        let parentResult: { id: string; login: string; name: string; created: boolean } | null = null;
         if (role === 'LEARNER' && parentPlan && user.learnerProfile) {
             let parentUserId: string;
             if (parentPlan.kind === 'new') {
@@ -340,6 +337,8 @@ export async function POST(req: Request) {
                         firstName: parentPlan.firstName,
                         lastName: parentPlan.lastName,
                         email: parentPlan.email,
+                        idNumber: parentPlan.idNumber,
+                        phoneNumber: parentPlan.phoneNumber,
                         password: await bcrypt.hash(parentPlan.password, 10),
                         role: 'PARENT',
                         schoolId: auth.schoolId as string,
@@ -369,10 +368,10 @@ export async function POST(req: Request) {
             }
             const p = await prisma.user.findUnique({
                 where: { id: parentUserId },
-                select: { id: true, email: true, firstName: true, lastName: true },
+                select: { id: true, email: true, idNumber: true, firstName: true, lastName: true },
             });
             if (p) {
-                parentResult = { id: p.id, email: p.email, name: `${p.firstName} ${p.lastName}`, created: parentPlan.kind === 'new' };
+                parentResult = { id: p.id, login: p.email ?? p.idNumber ?? '', name: `${p.firstName} ${p.lastName}`, created: parentPlan.kind === 'new' };
             }
         }
 

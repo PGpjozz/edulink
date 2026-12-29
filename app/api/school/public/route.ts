@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { applicationGrades } from '@/lib/grades-offered';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function GET(req: Request) {
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
             logoUrl: true,
             gradesOffered: true,
             contactEmail: true,
+            classes: { select: { grade: true }, distinct: ['grade'] },
         },
     });
 
@@ -32,5 +34,6 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: 'School not found' }, { status: 404 });
     }
 
-    return NextResponse.json(school);
+    const { classes, gradesOffered, ...rest } = school;
+    return NextResponse.json({ ...rest, gradesOffered: applicationGrades(gradesOffered, classes.map((c) => c.grade)) });
 }

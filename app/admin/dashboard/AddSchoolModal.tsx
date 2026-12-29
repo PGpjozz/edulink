@@ -38,7 +38,7 @@ export default function AddSchoolModal({ open, onClose, onCreated }: AddSchoolMo
             const res = await fetch('/api/schools', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, contactEmail, tier, gradesOffered: ['8', '9', '10', '11', '12'] }),
+                body: JSON.stringify({ name, contactEmail, tier, gradesOffered: [] }),
             });
 
             if (!res.ok) throw new Error('Failed to create school');

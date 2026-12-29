@@ -18,6 +18,7 @@ import { useThemeContext } from '@/app/theme/ThemeContext';
 import { Palette, CloudUpload } from '@mui/icons-material';
 import FileOrLinkInput from '@/app/components/FileOrLinkInput';
 import TermDates from './TermDates';
+import GradesOffered from './GradesOffered';
 
 export default function BrandingSettings() {
     const [loading, setLoading] = useState(true);
@@ -72,7 +73,7 @@ export default function BrandingSettings() {
         <Container maxWidth="md" sx={{ mt: 4 }}>
             <Box mb={4}>
                 <Typography variant="h4" fontWeight="bold">School settings</Typography>
-                <Typography color="text.secondary">Logo, colours and term dates.</Typography>
+                <Typography color="text.secondary">Logo, colours, term dates and the grades on your application form.</Typography>
             </Box>
 
             {message.text && (
@@ -160,7 +161,8 @@ export default function BrandingSettings() {
                 </Grid>
             </form>
 
-            <Box mt={4} mb={6}>
+            <Box mt={4} mb={6} display="grid" gap={3}>
+                <GradesOffered />
                 <TermDates />
             </Box>
         </Container>

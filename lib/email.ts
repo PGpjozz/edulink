@@ -5,6 +5,8 @@ type SendEmailParams = {
     subject: string;
     html: string;
     text?: string;
+    /** Try again this many times when the email service says we are sending too fast. */
+    retries?: number;
 };
 
 function emailLayout(body: string): string {
@@ -47,6 +49,11 @@ export async function sendEmail(params: SendEmailParams): Promise<{ sent: boolea
                 text: params.text,
             }),
         });
+
+        if (res.status === 429 && params.retries) {
+            await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000));
+            return sendEmail({ ...params, retries: params.retries - 1 });
+        }
 
         if (!res.ok) {
             const body = await res.text();

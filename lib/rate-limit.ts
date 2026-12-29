@@ -33,6 +33,16 @@ export function checkRateLimit(
     return { allowed: true, retryAfterSec: 0 };
 }
 
+/** Give back an attempt that turned out to be fine, e.g. a correct password. */
+export function refundRateLimit(key: string) {
+    const bucket = buckets.get(key);
+    if (bucket && bucket.count > 0) bucket.count -= 1;
+}
+
+export function clearRateLimit(key: string) {
+    buckets.delete(key);
+}
+
 export function getClientIp(req: Request): string {
     const forwarded = req.headers.get('x-forwarded-for');
     if (forwarded) return forwarded.split(',')[0].trim();

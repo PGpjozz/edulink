@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     Alert,
     Autocomplete,
@@ -20,7 +20,7 @@ import {
     Typography,
 } from '@mui/material';
 import { Refresh as RefreshIcon } from '@mui/icons-material';
-import { validateSaId } from '@/lib/sa-id';
+import { isLearnerNumber, parseLearnerId, phoneLogin } from '@/lib/sign-in-id';
 import { generateFriendlyPassword } from '@/lib/friendly-password';
 import CredentialsDialog, { type Credential } from './_components/CredentialsDialog';
 
@@ -32,7 +32,7 @@ interface AddLearnerModalProps {
 }
 
 type ParentMode = 'none' | 'existing' | 'new';
-type ParentOption = { id: string; name: string; email: string; children: string[] };
+type ParentOption = { id: string; name: string; email: string; login: string; children: string[] };
 
 function errorText(msg: string) {
     try {
@@ -57,6 +57,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
     const [parentLast, setParentLast] = useState('');
     const [parentLastTouched, setParentLastTouched] = useState(false);
     const [parentEmail, setParentEmail] = useState('');
+    const [parentPhone, setParentPhone] = useState('');
     const [parentPassword, setParentPassword] = useState('');
 
     const [loading, setLoading] = useState(false);
@@ -74,6 +75,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
         setParentLast('');
         setParentLastTouched(false);
         setParentEmail('');
+        setParentPhone('');
         setParentPassword(generateFriendlyPassword());
         setError('');
     };
@@ -93,6 +95,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                                   id: u.id,
                                   name: `${u.firstName} ${u.lastName}`,
                                   email: u.email ?? '',
+                                  login: u.email ?? u.idNumber ?? '',
                                   children: u.children ?? [],
                               }))
                         : [],
@@ -106,16 +109,12 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
         if (!parentLastTouched) setParentLast(lastName);
     }, [lastName, parentLastTouched]);
 
-    const idDigits = idNumber.replace(/\D/g, '');
-    const idCheck = useMemo(() => (idDigits.length === 13 ? validateSaId(idDigits) : null), [idDigits]);
-    const idHelper =
-        idDigits.length === 0
-            ? '13-digit South African ID number. The learner signs in with it.'
-            : idDigits.length !== 13
-              ? `${idDigits.length} of 13 digits`
-              : idCheck?.valid
-                ? 'Valid ID number'
-                : idCheck?.error;
+    const idCheck = parseLearnerId(idNumber);
+    const idHelper = !idNumber.trim()
+        ? 'SA ID or passport number. The learner signs in with it. Leave empty if there is none: they get a learner number.'
+        : idCheck.ok
+          ? 'The learner signs in with this number.'
+          : idCheck.error;
 
     const emailMatchesParent = parentMode === 'new'
         ? parents.find((p) => p.email && p.email.toLowerCase() === parentEmail.trim().toLowerCase())
@@ -126,8 +125,12 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
         if (!classInfo) return;
         setError('');
 
-        if (!idCheck?.valid) {
-            setError(idCheck?.error || 'Enter a valid 13-digit ID number');
+        if (!idCheck.ok) {
+            setError(idCheck.error);
+            return;
+        }
+        if (parentMode === 'new' && !parentEmail.trim() && !phoneLogin(parentPhone)) {
+            setError('Enter an email or a full cellphone number for the parent');
             return;
         }
         if (parentMode === 'existing' && !existingParent) {
@@ -141,7 +144,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                 : parentMode === 'new'
                   ? emailMatchesParent
                       ? { userId: emailMatchesParent.id }
-                      : { firstName: parentFirst.trim(), lastName: parentLast.trim(), email: parentEmail.trim(), password: parentPassword }
+                      : { firstName: parentFirst.trim(), lastName: parentLast.trim(), email: parentEmail.trim(), phone: parentPhone.trim(), password: parentPassword }
                   : undefined;
 
         setLoading(true);
@@ -153,7 +156,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                     firstName: firstName.trim(),
                     lastName: lastName.trim(),
                     role: 'LEARNER',
-                    idNumber: idDigits,
+                    idNumber: idNumber.trim(),
                     password,
                     grade: classInfo.grade,
                     classId: classInfo.id,
@@ -164,15 +167,15 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
             const data = await res.json();
 
             const items: Credential[] = [
-                { who: `Learner: ${firstName.trim()} ${lastName.trim()} (${classInfo.name})`, login: idDigits, password },
+                { who: `Learner: ${firstName.trim()} ${lastName.trim()} (${classInfo.name})`, login: data.idNumber, password, note: isLearnerNumber(data.idNumber) ? 'This is their learner number. You can add an ID later under People & accounts.' : undefined },
             ];
             if (data.parent) {
                 items.push(
                     data.parent.created
-                        ? { who: `Parent: ${data.parent.name}`, login: data.parent.email, password: parentPassword }
+                        ? { who: `Parent: ${data.parent.name}`, login: data.parent.login, password: parentPassword }
                         : {
                               who: `Parent: ${data.parent.name}`,
-                              login: data.parent.email,
+                              login: data.parent.login,
                               note: 'Existing account: this child now also shows when they sign in.',
                           },
                 );
@@ -227,11 +230,9 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                         margin="dense"
                         label="ID number"
                         fullWidth
-                        required
                         value={idNumber}
                         onChange={(e) => setIdNumber(e.target.value)}
-                        inputProps={{ inputMode: 'numeric' }}
-                        error={idDigits.length === 13 && !idCheck?.valid}
+                        error={!idCheck.ok}
                         helperText={idHelper}
                     />
                     <TextField
@@ -271,7 +272,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                             options={parents}
                             value={existingParent}
                             onChange={(_e, v) => setExistingParent(v)}
-                            getOptionLabel={(p) => `${p.name} (${p.email})`}
+                            getOptionLabel={(p) => `${p.name} (${p.login})`}
                             isOptionEqualToValue={(a, b) => a.id === b.id}
                             renderOption={(props, p) => {
                                 const { key, ...rest } = props as typeof props & { key: string };
@@ -280,7 +281,7 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                                         <Box>
                                             <Typography variant="body2">{p.name}</Typography>
                                             <Typography variant="caption" color="text.secondary">
-                                                {p.email}{p.children.length ? ` · parent of ${p.children.join(', ')}` : ''}
+                                                {p.login}{p.children.length ? ` · parent of ${p.children.join(', ')}` : ''}
                                             </Typography>
                                         </Box>
                                     </li>
@@ -313,15 +314,26 @@ export default function AddLearnerModal({ open, onClose, onSuccess, classInfo }:
                                 label="Parent email"
                                 type="email"
                                 fullWidth
-                                required
                                 value={parentEmail}
                                 onChange={(e) => setParentEmail(e.target.value)}
                                 helperText={
                                     emailMatchesParent
                                         ? `${emailMatchesParent.name} already has this email. They will be linked to this child instead.`
-                                        : 'The parent signs in with this email.'
+                                        : 'The parent signs in with this email. No email? Leave it empty.'
                                 }
                             />
+                            {!emailMatchesParent && (
+                                <TextField
+                                    margin="dense"
+                                    label="Parent cellphone"
+                                    type="tel"
+                                    fullWidth
+                                    required={!parentEmail.trim()}
+                                    value={parentPhone}
+                                    onChange={(e) => setParentPhone(e.target.value)}
+                                    helperText={parentEmail.trim() ? 'Optional.' : 'Without an email, the parent signs in with this number.'}
+                                />
+                            )}
                             {!emailMatchesParent && (
                                 <TextField
                                     margin="dense"

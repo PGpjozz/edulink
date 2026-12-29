@@ -4,13 +4,17 @@ import { prisma } from "./prisma";
 import bcrypt from "bcryptjs";
 import { getNextAuthSecret } from "./env";
 import { verifyImpersonationToken } from "./impersonation-token";
-import { checkRateLimit } from "./rate-limit";
+import { checkRateLimit, clearRateLimit, refundRateLimit } from "./rate-limit";
+import { signInCandidates } from "./sign-in-id";
 import { parentSchoolIds } from "./parent-links";
 import {
     type DashboardRole,
     defaultDashboardRole,
     resolveAvailableDashboards,
 } from "./dashboard-roles";
+
+/** Wrong passwords allowed from one IP address in 15 minutes, for everyone behind it together. */
+const WRONG_PASSWORDS_PER_IP = 200;
 
 async function authorizeImpersonation(impersonationToken: string) {
     const parsed = verifyImpersonationToken(impersonationToken);
@@ -115,23 +119,30 @@ export const authOptions: NextAuthOptions = {
                 const { password } = credentials;
                 const normalizedIdentifier = credentials.identifier.trim();
 
-                // Slow down password guessing: per account, and per client IP.
+                // An email, or whatever the person signs in with instead (ID, learner number, cellphone).
+                const isEmail = normalizedIdentifier.includes('@');
+                const names = isEmail ? [] : signInCandidates(normalizedIdentifier);
+
+                // Slow down password guessing: per account, and per client IP. A whole school can share one
+                // IP address, so correct passwords are not counted and the limit per IP is far above one class.
                 const headers = (req?.headers ?? {}) as Record<string, string | string[] | undefined>;
                 const forwarded = headers['x-forwarded-for'];
                 const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0].trim()
                     || (headers['x-real-ip'] as string | undefined)
                     || 'unknown';
                 const windowMs = 15 * 60 * 1000;
-                const byAccount = checkRateLimit(`login:id:${normalizedIdentifier.toLowerCase()}`, 10, windowMs);
-                const byIp = checkRateLimit(`login:ip:${ip}`, 30, windowMs);
+                const accountKey = `login:id:${(names.at(-1) ?? normalizedIdentifier).toLowerCase()}`;
+                const ipKey = `login:ip:${ip}`;
+                const byAccount = checkRateLimit(accountKey, 10, windowMs);
+                const byIp = checkRateLimit(ipKey, WRONG_PASSWORDS_PER_IP, windowMs);
                 if (!byAccount.allowed || !byIp.allowed) {
                     throw new Error("Too many sign-in attempts. Please wait 15 minutes and try again.");
                 }
 
-                const user = await prisma.user.findFirst({
-                    where: normalizedIdentifier.includes('@')
+                const matches = await prisma.user.findMany({
+                    where: isEmail
                         ? { email: { equals: normalizedIdentifier, mode: 'insensitive' } }
-                        : { idNumber: normalizedIdentifier },
+                        : { idNumber: { in: names } },
                     select: {
                         id: true,
                         email: true,
@@ -145,9 +156,12 @@ export const authOptions: NextAuthOptions = {
                         permissions: true,
                         teacherProfile: { select: { id: true } },
                         departmentsLed: { select: { id: true } },
+                        idNumber: true,
                         school: { select: { isActive: true, name: true } },
                     }
                 });
+                // The most exact match first.
+                const user = isEmail ? matches[0] : names.map((n) => matches.find((m) => m.idNumber === n)).find(Boolean);
 
                 if (!user || !user.isActive || !user.password) {
                     throw new Error("Invalid credentials");
@@ -165,6 +179,8 @@ export const authOptions: NextAuthOptions = {
                 if (!passwordMatch) {
                     throw new Error("Invalid credentials");
                 }
+                clearRateLimit(accountKey);
+                refundRateLimit(ipKey);
 
                 return {
                     id: user.id,

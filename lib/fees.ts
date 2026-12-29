@@ -2,6 +2,7 @@
  * School fees on the server: accounts, statements, billing runs and reminders.
  * Money is never deleted: invoices are voided and payments reversed, with a reason.
  */
+import { escapeHtml } from './escape-html';
 import { prisma } from './prisma';
 import { createNotifications } from './notifications';
 import { sendEmail } from './email';
@@ -288,10 +289,6 @@ export async function sendFeeReminders(schoolId: string, learnerIds: string[], o
         await prisma.learnerProfile.updateMany({ where: { id: { in: reminded } }, data: { feeReminderAt: new Date() } });
     }
     return { parents: notes.length, learners: reminded.length, emailed, skippedNoParent, skippedNothingOwed };
-}
-
-function escapeHtml(s: string) {
-    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
 /** Next receipt number for the school: R00001, R00002, … */

@@ -8,7 +8,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
     const ip = getClientIp(req);
-    const limit = checkRateLimit(`reset-password:${ip}`, 10, 15 * 60 * 1000);
+    const limit = checkRateLimit(`reset-password:${ip}`, 50, 15 * 60 * 1000);
     if (!limit.allowed) {
         return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
