@@ -1,10 +1,21 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import type { Enquiry } from '@prisma/client';
 import { requireAuth, readJson } from '@/lib/api-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { createNotifications } from '@/lib/notifications';
+import { enquiryEmailHtml, sendEmail } from '@/lib/email';
 
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** Sent after the visitor has their answer. The enquiry is already saved, so a failed email loses nothing. */
+async function emailProviders(addresses: string[], enquiry: Enquiry) {
+    const html = enquiryEmailHtml({ ...enquiry, enquiriesUrl: `${(process.env.NEXTAUTH_URL ?? '').replace(/\/$/, '')}/dashboard/provider/enquiries` });
+    const from = (enquiry.school || enquiry.name).replace(/\s+/g, ' ');
+    for (const to of addresses) {
+        await sendEmail({ to, subject: `Website enquiry from ${from}`, html, replyTo: enquiry.email, retries: 2 });
+    }
+}
 
 /** POST (public): the website contact form. */
 export async function POST(req: Request) {
@@ -43,9 +54,10 @@ export async function POST(req: Request) {
         },
     });
 
-    // Let the provider team know in the app.
+    // Let the provider team know in the app and by email.
     try {
-        const providers = await prisma.user.findMany({ where: { role: 'PROVIDER', isActive: true }, select: { id: true } });
+        const providers = await prisma.user.findMany({ where: { role: 'PROVIDER', isActive: true }, select: { id: true, email: true } });
+        after(() => emailProviders(providers.flatMap((p) => p.email ?? []), enquiry));
         await createNotifications(
             providers.map((p) => ({
                 userId: p.id,
