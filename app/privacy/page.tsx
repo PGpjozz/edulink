@@ -56,16 +56,23 @@ export default function PrivacyPage() {
                     <Typography variant="h6" fontWeight="bold" gutterBottom>4. AI features</Typography>
                     <Typography paragraph>
                         Schools on {BRAND.name} Pro can use AI to draft quizzes, tests, exam papers, lesson plans, worksheets, homework and school
-                        notices, and staff can ask an AI chat for help with a lesson topic or with the app. It runs only when a staff member asks, and they check a draft before anyone else sees it. AI does not mark learners or make decisions
+                        notices, and staff can ask an AI chat for help with a lesson topic, with the app or, if the principal turns this on, about the school&apos;s records. It runs only when a staff member asks, and they check a draft before anyone else sees it. AI does not mark learners or make decisions
                         about them.
                     </Typography>
                     <Typography paragraph>
                         The AI is Claude, provided by Anthropic, which processes the request for us outside South Africa.
                         We send the subject, grade, the topic the teacher types and any lesson documents, past papers or textbook pages the teacher selects. For a notice we send what the
                         staff member types about it. For the chat we send their role, the subject and documents they choose, and the messages in that chat.
-                        The chat cannot look up school records.
-                        We do not send learner names, ID numbers, marks or messages from school records. Staff should not
-                        type or select anything that contains personal information about learners or parents.
+                        We do not send ID numbers, contact details or messages from school records. Staff should not
+                        select documents that contain personal information about learners or parents.
+                    </Typography>
+                    <Typography paragraph>
+                        The chat can look up school records only if the school&apos;s principal or owner turns this on, and they can turn it off again.
+                        It then looks up what a question needs, and only what the person asking may already see: marks, attendance, homework handed in,
+                        merits and demerits, and total fees per grade. We replace learners&apos; names with codes before sending this, and
+                        put the names back in the answer on our own servers. We also replace learners&apos; names that staff type in the chat, but a name that is
+                        misspelled, or is also an everyday word, may be sent as typed. The records sent are still personal information, because
+                        we can link the codes to learners. While this is off, no school records are sent to the AI.
                     </Typography>
                     <Typography paragraph>
                         Under its commercial terms, Anthropic does not train its AI models on this content. It deletes the

@@ -34,6 +34,12 @@ async function isOnPro(schoolId: string) {
     return Boolean(school?.proSince);
 }
 
+/** Whether the school lets the chat look things up in its records. */
+export async function aiMaySeeRecords(schoolId: string): Promise<boolean> {
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { aiRecordsSince: true } });
+    return Boolean(school?.aiRecordsSince);
+}
+
 /** Drafts the school has left this month, or null when it can't use AI. */
 export async function aiDraftsLeft(schoolId: string): Promise<number | null> {
     if (!isAiConfigured() || !(await isOnPro(schoolId))) return null;
@@ -118,7 +124,13 @@ export async function respondWithDraft<Raw, Draft>(
 
     await prisma.aiUsage.update({
         where: { id: usage.id },
-        data: { model: result.model, inputTokens: result.inputTokens, outputTokens: result.outputTokens },
+        data: {
+            model: result.model,
+            inputTokens: result.inputTokens,
+            outputTokens: result.outputTokens,
+            // Looking things up takes several requests, so that question costs a whole draft.
+            ...(result.lookedUp.length && drafts === 0 && { drafts: 1 }),
+        },
     });
 
     if (!result.draft) {
@@ -128,5 +140,6 @@ export async function respondWithDraft<Raw, Draft>(
             : chat ? 'The AI did not finish its answer. Try a shorter or simpler question.' : 'The AI draft was not usable. Please try again.';
         return NextResponse.json({ error }, { status: 422 });
     }
-    return NextResponse.json({ draft: result.draft, documentsCoverTopic: result.documentsCoverTopic, remaining: Math.max(0, limit - used) });
+    const nowUsed = result.lookedUp.length ? await usedThisMonth(schoolId) : used;
+    return NextResponse.json({ draft: result.draft, documentsCoverTopic: result.documentsCoverTopic, lookedUp: result.lookedUp, remaining: Math.max(0, limit - nowUsed) });
 }
