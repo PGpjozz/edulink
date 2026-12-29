@@ -143,14 +143,14 @@ export const AI_TOOLS = {
         { icon: <MenuBook />, title: 'Lesson plans and worksheets', desc: 'Lesson plans, worksheets and homework on your topic. Edit them, then download them for Word.' },
         { icon: <Quiz />, title: 'Quizzes', desc: 'Multiple-choice questions to check and change before you publish the quiz to learners.' },
         { icon: <Campaign />, title: 'Notices to parents', desc: 'Say what the notice is about and get a first version to edit and send.' },
-        { icon: <Forum />, title: 'Ask BrightCampus', desc: 'A chat for staff: get help with a topic you teach, or with how to do something in the app.' },
+        { icon: <Forum />, title: 'Ask BrightCampus', desc: 'A chat for staff: ask which learners need help first, how a class is doing, about a topic you teach, or how to do something in the app.' },
     ],
     trust: [
         'Staff check every draft before anyone else sees it',
-        'AI does not mark learners or look up their records',
+        'AI does not mark learners, and sees school records only if the principal allows it',
         'Past papers can be uploaded for teachers only',
     ],
-    allowance: `Each month a school gets 1 AI draft for every ${PRO_LEARNERS_PER_DRAFT} learners, shared by all staff. A test or exam paper uses ${DRAFTS_PER_ASSESSMENT}, and ${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1. A chat question about documents uses 1.`,
+    allowance: `Each month a school gets 1 AI draft for every ${PRO_LEARNERS_PER_DRAFT} learners, shared by all staff. A test or exam paper uses ${DRAFTS_PER_ASSESSMENT}, and ${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1. A chat question about documents or school records uses 1.`,
 };
 
 export const AUDIENCES = [
@@ -225,11 +225,11 @@ export function faq(proPrice: string | null) {
 const AI_FAQ = [
     {
         q: 'What can the AI tools do?',
-        a: `Teachers draft tests, exam papers with a memorandum, lesson plans, worksheets, homework and quizzes, based on the school’s own documents if they choose some. Staff also draft notices to parents and can ask a chat for help. AI can make mistakes, so staff check every draft. ${AI_TOOLS.allowance}`,
+        a: `Teachers draft tests, exam papers with a memorandum, lesson plans, worksheets, homework and quizzes, based on the school’s own documents if they choose some. Staff also draft notices to parents and can ask a chat for help, also about their classes’ marks and attendance if the principal turns that on. AI can make mistakes, so staff check every draft. ${AI_TOOLS.allowance}`,
     },
     {
         q: 'Does the AI see our learners’ information?',
-        a: 'BrightCampus does not send learners’ names, ID numbers, marks or messages from your school’s records to the AI. It sends what the staff member types and the documents they choose, so staff should leave personal details out of those. The AI is Claude, made by Anthropic, and works outside South Africa. Our privacy notice explains more.',
+        a: 'Only if your principal turns it on. The chat can then look up marks, attendance, homework, behaviour and fee totals, and each staff member gets answers only about what they can already see. Learners’ names are replaced with codes before anything is sent, and ID numbers, contact details and messages are never sent from your records. Otherwise the AI gets only what staff type and the documents they choose, so personal details should be left out of those. The AI is Claude, made by Anthropic, and works outside South Africa. Our privacy notice explains more.',
     },
 ];
 

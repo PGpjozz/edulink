@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from 'react';
 
-let pending: Promise<number | null> | null = null;
+type AiStatus = { remaining: number | null; records: boolean };
+
+let pending: Promise<AiStatus> | null = null;
 
 /** Asks once when several parts of a page want to know at the same time. */
-function fetchRemaining(): Promise<number | null> {
+export function fetchAiStatus(): Promise<AiStatus> {
     pending ??= fetch('/api/school/ai-drafts')
         .then((res) => (res.ok ? res.json() : null))
-        .then((json) => (typeof json?.remaining === 'number' ? json.remaining : null))
-        .catch(() => null)
+        .then((json) => ({ remaining: typeof json?.remaining === 'number' ? json.remaining : null, records: json?.records === true }))
+        .catch(() => ({ remaining: null, records: false }))
         .finally(() => { pending = null; });
     return pending;
 }
@@ -23,7 +25,7 @@ export function useAiDrafts(ask = true) {
     useEffect(() => {
         if (!ask) return;
         let current = true;
-        fetchRemaining().then((n) => { if (current) setRemaining(n); });
+        fetchAiStatus().then((s) => { if (current) setRemaining(s.remaining); });
         return () => { current = false; };
     }, [ask]);
     return [remaining, setRemaining] as const;

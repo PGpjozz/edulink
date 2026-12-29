@@ -1,20 +1,23 @@
 import { NextResponse } from 'next/server';
 import { requireAuth, readJson } from '@/lib/api-auth';
-import { AI_STAFF, aiDraftsLeft, aiUnavailable, respondWithDraft, subjectForAi } from '@/lib/ai-allowance';
+import { AI_STAFF, aiDraftsLeft, aiMaySeeRecords, aiUnavailable, respondWithDraft, subjectForAi } from '@/lib/ai-allowance';
 import { assessmentJob, lessonJob, noticeJob, worksheetJob } from '@/lib/ai-tools';
 import { chatJob } from '@/lib/ai-chat';
+import { schoolRecords } from '@/lib/ai-records';
 import { checkChatRequest } from '@/lib/ai-chat-input';
 import { checkAiToolRequest } from '@/lib/ai-tools-input';
 import { canManageAnnouncements } from '@/lib/permissions';
 
 export const maxDuration = 300;
 
-/** GET: AI drafts the school has left this month. remaining is null when it can't use AI. */
+/** GET: AI drafts the school has left this month (remaining is null when it can't use AI), and whether the chat may use school records. */
 export async function GET() {
     const auth = await requireAuth({ roles: AI_STAFF, requireSchoolId: true });
     if (auth instanceof NextResponse) return auth;
     try {
-        return NextResponse.json({ remaining: await aiDraftsLeft(auth.schoolId as string) });
+        const schoolId = auth.schoolId as string;
+        const [remaining, records] = await Promise.all([aiDraftsLeft(schoolId), aiMaySeeRecords(schoolId)]);
+        return NextResponse.json({ remaining, records });
     } catch (error) {
         console.error('AI status error:', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
@@ -38,8 +41,9 @@ export async function POST(req: Request) {
             const { messages, subjectId, resourceIds } = chat.request;
             const subject = subjectId ? await subjectForAi(auth, { subjectId, resourceIds }) : null;
             if (subject instanceof NextResponse) return subject;
+            const records = (await aiMaySeeRecords(auth.schoolId as string)) ? await schoolRecords(auth) : null;
             return await respondWithDraft(auth, 'CHAT', subject?.files ?? [], (documents) =>
-                chatJob({ messages, role: auth.role, teaches: auth.hasTeacherProfile, subject, documents })
+                chatJob({ messages, role: auth.role, teaches: auth.hasTeacherProfile, subject, documents, records })
             );
         }
 

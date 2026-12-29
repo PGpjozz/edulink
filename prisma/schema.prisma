@@ -80,6 +80,8 @@ model School {
   proFreeUntil         DateTime?
   /// When the school asked for Pro; cleared once BrightCampus turns it on or off.
   proRequestedAt       DateTime?
+  /// When the principal let the AI chat look things up in the school's records; null: it can't.
+  aiRecordsSince       DateTime?
   departments    Department[]
   ownerId        String?       @unique
   owner          User?         @relation("SchoolOwner", fields: [ownerId], references: [id], onDelete: SetNull)

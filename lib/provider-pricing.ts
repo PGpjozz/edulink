@@ -24,7 +24,7 @@ export const DRAFTS_PER_ASSESSMENT = 2;
 /** This many Ask BrightCampus questions use one draft. A question about documents costs more to answer and uses a whole one. */
 export const CHAT_QUESTIONS_PER_DRAFT = 5;
 
-export const CHAT_COST_TEXT = `${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1 AI draft. A question about documents uses 1.`;
+export const CHAT_COST_TEXT = `${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1 AI draft. A question about documents or school records uses 1.`;
 
 export function proMonthlyFee(learnerCount: number): number {
     return Math.round(learnerCount * PRO_PRICE_PER_LEARNER * 100) / 100;
