@@ -88,6 +88,9 @@ export async function GET(req: Request) {
                     'CAPS level',
                 ],
                 rows,
+                // For filling a SA-SAMS sheet: the learner of each row, and the task of each mark column.
+                learnerIds,
+                assessments: assessments.map((a) => ({ id: a.id, title: a.title, totalMarks: a.totalMarks, date: a.date.toISOString().slice(0, 10) })),
             });
         }
 

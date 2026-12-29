@@ -27,8 +27,10 @@ import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import { useSchoolTermDefault } from '@/app/components/useSchoolTerm';
 import { toCsv } from '@/lib/csv';
+import type { OurTask } from '@/lib/sasams-sheet';
 import { useExcelDownload } from '@/app/components/useExcelDownload';
 
+import SaSamsFiller from '@/app/components/SaSamsFiller';
 import HelpPanel from '@/app/components/ui/HelpPanel';
 type Schedule = {
     title: string;
@@ -36,6 +38,8 @@ type Schedule = {
     columns: string[];
     rows: (string | number)[][];
     subjects?: { id: string; name: string }[];
+    learnerIds?: string[];
+    assessments?: OurTask[];
 };
 
 export default function MarkSchedulesPage() {
@@ -120,7 +124,7 @@ export default function MarkSchedulesPage() {
             <Container maxWidth="xl">
                 <PageHeader
                     title="Mark schedules"
-                    subtitle="Term marks per class or per subject, with ID numbers, ready to capture in SA-SAMS, print or file."
+                    subtitle="Term marks per class or per subject, with ID numbers, ready to paste into a SA-SAMS mark sheet, print or file."
                     actions={
                         <Box display="flex" gap={1} className="no-print">
                             <Button startIcon={<Print />} onClick={() => window.print()} disabled={!data}>Print</Button>
@@ -139,7 +143,7 @@ export default function MarkSchedulesPage() {
                         <ol>
                             <li>Pick a class and term. Leave Subject empty for the class schedule (every subject&apos;s term mark), or pick a subject to see each task.</li>
                             <li>Check the marks, then Download Excel or Print. CSV is there for systems that only take CSV files.</li>
-                            <li>In SA-SAMS, capture the marks per learner using the ID numbers in the schedule.</li>
+                            <li>To get the marks into SA-SAMS without retyping them, pick a subject and use <strong>Fill a SA-SAMS mark sheet</strong> below. You can also capture them by hand from the schedule.</li>
                         </ol>
                         Term marks are weighted averages of the term&apos;s tasks, using the weights set on each assessment.
                     </HelpPanel>
@@ -174,6 +178,24 @@ export default function MarkSchedulesPage() {
                     Term marks are weighted by each assessment&apos;s weight, including marks not yet released to parents.
                     Empty cells mean no mark has been captured.
                 </Alert>
+
+                {!loading && data?.learnerIds && data.assessments && (
+                    <SaSamsFiller
+                        key={`${classId}-${subjectId}-${term}`}
+                        title={data.title}
+                        term={term}
+                        tasks={data.assessments}
+                        learners={data.learnerIds.map((id, i) => ({
+                            id,
+                            surname: String(data.rows[i][0]),
+                            firstName: String(data.rows[i][1]),
+                            scores: data.assessments!.map((_, j) => {
+                                const v = data.rows[i][3 + j];
+                                return typeof v === 'number' ? v : null;
+                            }),
+                        }))}
+                    />
+                )}
 
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
                 {loading ? (
