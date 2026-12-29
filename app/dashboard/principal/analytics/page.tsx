@@ -126,7 +126,7 @@ export default function DataHubPage() {
         },
         { field: 'className', headerName: 'Class', width: 90 },
         {
-            field: 'signCount', headerName: 'Warning signs', flex: 2, minWidth: 310,
+            field: 'signCount', headerName: 'Warning signs', flex: 2, minWidth: 440,
             renderCell: (p) => (
                 <Stack direction="row" gap={0.5} alignItems="center" height="100%" sx={{ overflowX: 'auto' }}>
                     {p.row.signs.map((s) => <Chip key={s.sign} size="small" variant="outlined" label={s.text} />)}
@@ -134,7 +134,6 @@ export default function DataHubPage() {
             ),
         },
         percent('average', 'Average', 85),
-        percent('attendance', 'Attendance', 105),
         {
             field: 'parents', headerName: 'Parent', width: 190, sortable: false, valueGetter: (_v, row) => row.parents.map((x) => x.name).join(', '),
             renderCell: (p) =>
