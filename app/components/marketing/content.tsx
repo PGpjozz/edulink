@@ -1,6 +1,7 @@
 import {
+    Article,
     Assignment,
-    AutoAwesome,
+    AttachFile,
     BarChart,
     Campaign,
     EmojiEvents,
@@ -9,7 +10,9 @@ import {
     Forum,
     Groups,
     HowToReg,
+    Insights,
     Inventory2,
+    LockReset,
     MenuBook,
     Payments,
     Quiz,
@@ -20,10 +23,11 @@ import {
     WhatsApp,
 } from '@mui/icons-material';
 import type { ReactNode } from 'react';
+import { CHAT_QUESTIONS_PER_DRAFT, DRAFTS_PER_ASSESSMENT, PRO_LEARNERS_PER_DRAFT } from '@/lib/provider-pricing';
 
 /** Everything on the public website that is words, in one place. Keep each claim true to what the product does. */
 
-export const NAV = [
+const NAV = [
     { label: 'Features', href: '#features' },
     { label: 'WhatsApp', href: '#communication' },
     { label: 'Why BrightCampus', href: '#why' },
@@ -31,6 +35,11 @@ export const NAV = [
     { label: 'FAQ', href: '#faq' },
     { label: 'Contact', href: '#contact' },
 ];
+
+/** The menu. AI tools has a link only while its section is shown. */
+export function navItems(showAi: boolean) {
+    return showAi ? [NAV[0], { label: 'AI tools', href: '#ai' }, ...NAV.slice(1)] : NAV;
+}
 
 export type Feature = { icon: ReactNode; title: string; desc: string };
 
@@ -56,7 +65,7 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
         items: [
             { icon: <RateReview />, title: 'Report cards and comments', desc: 'Term and full-year reports with teacher comments, ready to print or read on a phone.' },
             { icon: <BarChart />, title: 'SA-SAMS mark schedules', desc: 'Class and subject mark schedules with ID numbers, ready to capture in SA-SAMS or download to Excel.' },
-            { icon: <AutoAwesome />, title: 'Performance analytics', desc: 'Results by learner, class, subject and department, so principals and HODs see who needs help. Learners get study tips based on their marks.' },
+            { icon: <Insights />, title: 'Performance analytics', desc: 'Results by learner, class, subject and department, so principals and HODs see who needs help. Learners get study tips based on their marks.' },
         ],
     },
     {
@@ -64,6 +73,7 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
         items: [
             { icon: <WhatsApp />, title: 'WhatsApp on your school’s number', desc: 'Send messages and announcements to parents on WhatsApp from your school’s own WhatsApp Business number. Parents reply, and the reply lands in BrightCampus.' },
             { icon: <Campaign />, title: 'Announcements', desc: 'Reach the whole school, a grade, a class or one family. Send now or schedule for later, and see how many were delivered and read.' },
+            { icon: <AttachFile />, title: 'Messages with files', desc: 'Parents and learners write to staff, and staff to each other, with documents and photos attached. Only the sender and the person who receives a file can open it.' },
             { icon: <Groups />, title: 'Parent-teacher meetings', desc: 'Open meeting slots and let parents book their own time. Reschedule a session and every booking moves with it.' },
         ],
     },
@@ -75,6 +85,7 @@ export const FEATURE_GROUPS: { title: string; items: Feature[] }[] = [
             { icon: <Inventory2 />, title: 'Library and assets', desc: 'Keep track of textbooks, library books and equipment, and who has borrowed what.' },
             { icon: <SummarizeOutlined />, title: 'Staff reports', desc: 'Teachers send weekly reports, concerns and requests to their HOD and the principal, and see when they are dealt with.' },
             { icon: <UploadFile />, title: 'Import from Excel', desc: 'Load learners, parents and staff from a spreadsheet. Every row is checked before anything is saved.' },
+            { icon: <LockReset />, title: 'Sign-in help', desc: 'Learners sign in without an email address. When someone forgets a password, the school office gives them a temporary one on the spot.' },
             { icon: <EventRepeat />, title: 'Year end', desc: 'Promote, repeat or release learners in a few clicks, with marks on screen and an undo.' },
         ],
     },
@@ -125,6 +136,23 @@ export const COMMUNICATION = {
     ],
 };
 
+/** The AI tools (Pro) section. Shown only once AI is set up, like the Pro price. */
+export const AI_TOOLS = {
+    points: [
+        { icon: <Article />, title: 'Tests and exam papers', desc: 'A draft paper with its memorandum, in the style of the past papers you choose.' },
+        { icon: <MenuBook />, title: 'Lesson plans and worksheets', desc: 'Lesson plans, worksheets and homework on your topic. Edit them, then download them for Word.' },
+        { icon: <Quiz />, title: 'Quizzes', desc: 'Multiple-choice questions to check and change before you publish the quiz to learners.' },
+        { icon: <Campaign />, title: 'Notices to parents', desc: 'Say what the notice is about and get a first version to edit and send.' },
+        { icon: <Forum />, title: 'Ask BrightCampus', desc: 'A chat for staff: get help with a topic you teach, or with how to do something in the app.' },
+    ],
+    trust: [
+        'Staff check every draft before anyone else sees it',
+        'AI does not mark learners or look up their records',
+        'Past papers can be uploaded for teachers only',
+    ],
+    allowance: `Each month a school gets 1 AI draft for every ${PRO_LEARNERS_PER_DRAFT} learners, shared by all staff. A test or exam paper uses ${DRAFTS_PER_ASSESSMENT}, and ${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1. A chat question about documents uses 1.`,
+};
+
 export const AUDIENCES = [
     {
         title: 'Principals',
@@ -153,7 +181,7 @@ export const WHY = [
     },
     {
         title: 'Works on any phone',
-        desc: 'No app store needed. It runs in the phone’s browser and can be added to the home screen like an app.',
+        desc: 'No app store needed. It runs in the phone’s browser, and installs on the home screen with its own icon so it opens like any other app.',
     },
     {
         title: 'Your school’s own look',
@@ -183,12 +211,27 @@ export const STEPS = [
     },
 ];
 
-/** The questions on the website. Pro is mentioned only once it can be bought. */
+/** The questions on the website. Pro and AI are mentioned only once they can be bought. */
 export function faq(proPrice: string | null) {
-    return proPrice
-        ? FAQ.map((f, i) => (i === 0 ? { ...f, a: `R12,50 per learner per month for everything except AI. The optional Pro plan adds AI tools for teachers for ${proPrice} more per learner per month. You pay only for active learners: learners who have left are not charged.` } : f))
-        : FAQ;
+    if (!proPrice) return FAQ;
+    const [cost, ...rest] = FAQ;
+    return [
+        { ...cost, a: `R12,50 per learner per month for everything except AI. The optional Pro plan adds AI tools for staff for ${proPrice} more per learner per month. You pay only for active learners: learners who have left are not charged.` },
+        ...AI_FAQ,
+        ...rest,
+    ];
 }
+
+const AI_FAQ = [
+    {
+        q: 'What can the AI tools do?',
+        a: `Teachers draft tests, exam papers with a memorandum, lesson plans, worksheets, homework and quizzes, based on the school’s own documents if they choose some. Staff also draft notices to parents and can ask a chat for help. AI can make mistakes, so staff check every draft. ${AI_TOOLS.allowance}`,
+    },
+    {
+        q: 'Does the AI see our learners’ information?',
+        a: 'BrightCampus does not send learners’ names, ID numbers, marks or messages from your school’s records to the AI. It sends what the staff member types and the documents they choose, so staff should leave personal details out of those. The AI is Claude, made by Anthropic, and works outside South Africa. Our privacy notice explains more.',
+    },
+];
 
 const FAQ = [
     {
@@ -197,7 +240,15 @@ const FAQ = [
     },
     {
         q: 'Do parents need to download an app?',
-        a: 'No. BrightCampus works in any phone’s web browser. Parents can add it to their home screen so it opens like an app.',
+        a: 'No. BrightCampus works in any phone’s web browser, with nothing to download from an app store.',
+    },
+    {
+        q: 'How do I put BrightCampus on my phone’s home screen?',
+        a: 'Open www.brightcampus.co.za on the phone. On Android, in Chrome, open the menu and tap Install app or Add to Home screen. On an iPhone, in Safari, tap Share and then Add to Home Screen. BrightCampus then opens from its own icon. You still need the internet to see school information.',
+    },
+    {
+        q: 'What if a learner has no email address or forgets the password?',
+        a: 'Learners sign in with their ID number, so they do not need an email address. If they forget the password, the school admin, principal or owner gives them a temporary one, and they choose their own the next time they sign in. The office can do the same for parents and teachers.',
     },
     {
         q: 'Can we bring our learners in from Excel?',
