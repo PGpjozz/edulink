@@ -9,8 +9,8 @@ export type ExcelCell = string | number | Date | null | undefined;
 
 export type ExcelColumn = {
     header: string;
-    /** text: keep exactly as written. number/percent: a number. date/datetime: an Excel date. auto (default): numbers stay numbers, long digit strings stay text. */
-    type?: 'auto' | 'text' | 'number' | 'percent' | 'date' | 'datetime';
+    /** text: keep exactly as written. number/percent/money: a number (money always shows cents). date/datetime: an Excel date. auto (default): numbers stay numbers, long digit strings stay text. */
+    type?: 'auto' | 'text' | 'number' | 'percent' | 'money' | 'date' | 'datetime';
     /** Width in characters. Worked out from the content when left out. */
     width?: number;
 };
@@ -83,7 +83,7 @@ export function excelValue(v: ExcelCell, type: ExcelColumn['type'] = 'auto'): st
     if (/^-?\d+([.,]\d+)?$/.test(s) && !/^-?0\d/.test(s) && s.replace(/\D/g, '').length <= 10) {
         return Number(s.replace(',', '.'));
     }
-    if (type === 'number' || type === 'percent') {
+    if (type === 'number' || type === 'percent' || type === 'money') {
         const n = Number(s.replace(',', '.'));
         return Number.isFinite(n) && s !== '' ? n : s;
     }
@@ -168,7 +168,7 @@ export async function buildExcel({ sheets, color }: Omit<ExcelOptions, 'fileName
                 if (value instanceof Date) {
                     cell.numFmt = c.type === 'date' ? 'yyyy-mm-dd' : 'yyyy-mm-dd hh:mm';
                 } else if (typeof value === 'number') {
-                    cell.numFmt = c.type === 'percent' ? '0.0' : Number.isInteger(value) ? '0' : '0.0#';
+                    cell.numFmt = c.type === 'money' ? '#,##0.00' : c.type === 'percent' ? '0.0' : Number.isInteger(value) ? '0' : '0.0#';
                     cell.alignment = { ...cell.alignment, horizontal: 'right' };
                 } else if (typeof value === 'string') {
                     cell.numFmt = '@';

@@ -36,7 +36,7 @@ export const ALLOWED_UPLOADS: Record<string, string> = {
 /** Types a browser may show inline; everything else downloads. */
 export const INLINE_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'text/plain']);
 
-export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo', 'message', 'staffdoc'] as const;
+export const UPLOAD_KINDS = ['handin', 'homework', 'resource', 'logo', 'message', 'staffdoc', 'slip'] as const;
 export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 export const ACCEPT_ATTR = Object.keys(ALLOWED_UPLOADS)
@@ -70,6 +70,9 @@ export function checkUpload(file: { name: string; size: number }): { ok: true; c
     return { ok: true, contentType };
 }
 
+/** A slip is a photo or a PDF. */
+export const SLIP_TYPES = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'];
+
 /** Path inside the store: schools/<schoolId>/<kind>/<random>/<name>. */
 export function blobPath(schoolId: string, kind: UploadKind, fileName: string, random: string): string {
     return `schools/${schoolId}/${kind}/${random}/${safeFileName(fileName)}`;
@@ -100,6 +103,11 @@ export function isStaffOnlyPath(pathname: string): boolean {
 /** Files attached to a message: only the people in that conversation may open them. */
 export function isMessagePath(pathname: string): boolean {
     return schoolOfPath(pathname) !== null && pathname.split('/')[2] === 'message';
+}
+
+/** Slips and invoices on School finances: only people who manage the school's money may open them. */
+export function isSlipPath(pathname: string): boolean {
+    return schoolOfPath(pathname) !== null && pathname.split('/')[2] === 'slip';
 }
 
 /** App URL that serves a stored file. */
@@ -136,6 +144,7 @@ export function checkFileLink(raw: unknown, schoolId: string): { ok: true; url: 
         if (!school) return { ok: false, error: 'Invalid file link' };
         if (school !== schoolId) return { ok: false, error: 'That file belongs to another school' };
         if (isMessagePath(path)) return { ok: false, error: 'That file was sent in a private message. Upload it here instead.' };
+        if (isSlipPath(path)) return { ok: false, error: 'That file belongs to School finances. Upload it here instead.' };
         return { ok: true, url };
     }
     try {
