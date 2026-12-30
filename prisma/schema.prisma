@@ -89,6 +89,9 @@ model School {
   homework       Homework[]
   inviteTokens   InviteToken[]
   feeItems       FeeItem[]
+  financeCategories FinanceCategory[]
+  financeEntries FinanceEntry[]
+  financeBudgets FinanceBudget[]
   /// Shown to parents on statements: bank, account number, branch code.
   bankDetails    String?
   /// A short note on every statement, e.g. "Fees are due by the 7th of each month."
@@ -1074,6 +1077,86 @@ model FeeItem {
 
   @@index([schoolId, year])
   @@map("fee_items")
+}
+
+enum FinanceKind {
+  INCOME
+  EXPENSE
+}
+
+enum FinanceEntryStatus {
+  ACTIVE
+  CANCELLED
+}
+
+/// What a school's own income and spending is grouped by. School fees are not a category: they come from payments.
+model FinanceCategory {
+  id        String         @id @default(uuid())
+  schoolId  String
+  school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  kind      FinanceKind
+  name      String
+  /// Off: no new entries. Past entries and reports keep it.
+  active    Boolean        @default(true)
+  entries   FinanceEntry[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([schoolId, kind, name])
+  @@map("finance_categories")
+}
+
+/// Money the school spent, or received other than school fees. Never deleted: a mistake is cancelled, with a reason.
+model FinanceEntry {
+  id            String             @id @default(uuid())
+  schoolId      String
+  school        School             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  kind          FinanceKind
+  /// Counts up per school and kind, shown as E00001 or I00001.
+  number        Int
+  categoryId    String
+  category      FinanceCategory    @relation(fields: [categoryId], references: [id], onDelete: NoAction)
+  /// The day the money was paid or received (a calendar day, no time zone).
+  date          DateTime           @db.Date
+  amount        Decimal            @db.Decimal(14, 2)
+  /// Paid to (expenses) or received from (income).
+  party         String
+  description   String?
+  /// EFT, CASH, CARD, DEBIT_ORDER, OTHER
+  method        String
+  /// Supplier's invoice number, bank reference or receipt number.
+  reference     String?
+  slipUrl       String?
+  slipName      String?
+  status        FinanceEntryStatus @default(ACTIVE)
+  cancelReason  String?
+  cancelledAt   DateTime?
+  cancelledById String?
+  /// Made by the form, so a double tap or a retry never records the same entry twice.
+  requestKey    String?
+  createdById   String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([schoolId, kind, number])
+  @@unique([schoolId, requestKey])
+  @@index([schoolId, date])
+  @@index([categoryId])
+  @@map("finance_entries")
+}
+
+/// The yearly budget for one line: a category's id, or FEES for school fees.
+model FinanceBudget {
+  id        String   @id @default(uuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  year      Int
+  line      String
+  amount    Decimal  @db.Decimal(14, 2)
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, year, line])
+  @@map("finance_budgets")
 }
 
 /// A book or device lent to a learner: who has it, until when, and whether it came back.

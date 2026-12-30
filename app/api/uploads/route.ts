@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { put } from '@vercel/blob';
-import { requireAuth, writeAuditLog } from '@/lib/api-auth';
-import { canManageSchool } from '@/lib/permissions';
+import { requireAuth, writeAuditLog, type AuthContext } from '@/lib/api-auth';
+import { canManageFinance, canManageSchool } from '@/lib/permissions';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { messageFileFolder } from '@/lib/message-files';
-import { blobPath, checkUpload, fileUrlFor, UPLOAD_KINDS, uploadsConfigured, type UploadKind } from '@/lib/uploads';
+import { blobPath, checkUpload, fileExtension, fileUrlFor, SLIP_TYPES, UPLOAD_KINDS, uploadsConfigured, type UploadKind } from '@/lib/uploads';
 
 export const runtime = 'nodejs';
 
 /** Who may upload which kind of file. */
-const KIND_ROLES: Record<UploadKind, (role: string) => boolean> = {
+const KIND_ROLES: Record<UploadKind, (role: string, auth: AuthContext) => boolean> = {
     handin: (r) => r === 'LEARNER',
     homework: (r) => r === 'LEARNER',
     resource: (r) => ['TEACHER', 'HOD'].includes(r) || canManageSchool(r),
@@ -18,6 +18,7 @@ const KIND_ROLES: Record<UploadKind, (role: string) => boolean> = {
     logo: (r) => canManageSchool(r),
     // Files attached to a message: anyone who can send messages.
     message: () => true,
+    slip: (_r, auth) => canManageFinance(auth),
 };
 
 /** GET: tells the page whether uploads are switched on. */
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
     if (!(UPLOAD_KINDS as readonly string[]).includes(kind)) {
         return new NextResponse('Unknown upload type', { status: 400 });
     }
-    if (!KIND_ROLES[kind](auth.role)) {
+    if (!KIND_ROLES[kind](auth.role, auth)) {
         return new NextResponse('Forbidden', { status: 403 });
     }
 
@@ -63,6 +64,9 @@ export async function POST(req: Request) {
 
     const check = checkUpload(file);
     if (!check.ok) return new NextResponse(check.error, { status: 400 });
+    if (kind === 'slip' && !SLIP_TYPES.includes(fileExtension(file.name))) {
+        return new NextResponse('A slip must be a photo or a PDF', { status: 400 });
+    }
 
     try {
         const folder = kind === 'message' ? messageFileFolder(auth.userId) : randomUUID();

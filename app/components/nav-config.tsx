@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+    AccountBalanceWallet,
     AppRegistration,
     AutoAwesome,
     WhatsApp,
@@ -122,6 +123,7 @@ function adminSections(): NavSection[] {
             collapsedByDefault: true,
             items: [
                 { label: 'School fees', icon: <ReceiptLong />, path: '/dashboard/principal/fees', keywords: 'fees invoices payments outstanding debtors statement' },
+                { label: 'School finances', icon: <AccountBalanceWallet />, path: '/dashboard/principal/finances', keywords: 'accounting expenses income budget suppliers slips spending governing body sgb report' },
                 { label: 'Year end', icon: <EventRepeat />, path: '/dashboard/principal/year-end', keywords: 'promote promotion next year' },
                 { label: 'Library & assets', icon: <Inventory />, path: '/dashboard/principal/assets', keywords: 'books inventory' },
                 { label: 'Subscription', icon: <ReceiptLong />, path: '/dashboard/principal/subscription', keywords: 'plan billing pay' },

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requireFinance } from '@/lib/fees-auth';
 import { feeAccounts } from '@/lib/fees';
 import { money } from '@/lib/fees-math';
+import { feeIncomeByMonth } from '@/lib/finances';
 
 /** Every learner's fee account, with school totals and money collected per month this year. */
 export async function GET() {
@@ -12,27 +13,20 @@ export async function GET() {
     try {
         const now = new Date();
         const yearStart = new Date(Date.UTC(now.getFullYear(), 0, 1));
-        const [accounts, payments, invoices, school] = await Promise.all([
+        const [accounts, received, invoices, school] = await Promise.all([
             feeAccounts(schoolId, now),
-            prisma.payment.findMany({
-                where: { status: 'COMPLETED', OR: [{ schoolId }, { invoice: { schoolId } }], AND: [{ OR: [{ paidAt: { gte: yearStart } }, { paidAt: null, createdAt: { gte: yearStart } }] }] },
-                select: { amount: true, paidAt: true, createdAt: true },
-            }),
+            feeIncomeByMonth(schoolId, now.getFullYear()),
             prisma.feeInvoice.findMany({ where: { schoolId, status: { not: 'VOID' }, dueDate: { gte: yearStart } }, select: { amount: true, dueDate: true } }),
             prisma.school.findUnique({ where: { id: schoolId }, select: { bankDetails: true, feeNote: true } }),
         ]);
 
-        const months = Array.from({ length: now.getMonth() + 1 }, (_, m) => ({ month: m + 1, billed: 0, collected: 0 }));
-        for (const p of payments) {
-            const d = p.paidAt ?? p.createdAt;
-            if (d.getFullYear() === now.getFullYear() && months[d.getMonth()]) months[d.getMonth()].collected = money(months[d.getMonth()].collected + p.amount);
-        }
+        const months = Array.from({ length: now.getMonth() + 1 }, (_, m) => ({ month: m + 1, billed: 0, collected: received[m] / 100 }));
         for (const i of invoices) {
             if (i.dueDate.getFullYear() === now.getFullYear() && months[i.dueDate.getMonth()]) months[i.dueDate.getMonth()].billed = money(months[i.dueDate.getMonth()].billed + i.amount);
         }
         const sum = (f: (a: (typeof accounts)[number]) => number) => money(accounts.reduce((s, a) => s + f(a), 0));
         const billedThisYear = sum((a) => a.billedThisYear);
-        const collectedThisYear = money(payments.reduce((s, p) => s + p.amount, 0));
+        const collectedThisYear = received.reduce((s, c) => s + c, 0) / 100;
 
         return NextResponse.json({
             accounts,
