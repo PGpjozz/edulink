@@ -24,6 +24,7 @@ import {
     Tooltip,
     CircularProgress,
     Alert,
+    Autocomplete,
     Tab,
     Tabs,
     FormControlLabel,
@@ -72,6 +73,8 @@ interface Booking {
     createdAt: string;
 }
 
+type Borrower = { id: string; name: string; class: { name: string } | null };
+
 function AssetManagerInner() {
     const { toast, confirm } = useFeedback();
     const searchParams = useSearchParams();
@@ -93,7 +96,9 @@ function AssetManagerInner() {
         replacementPrice: 0
     });
 
-    const [assignUserId, setAssignUserId] = useState('');
+    const [borrowers, setBorrowers] = useState<Borrower[]>([]);
+    const [borrower, setBorrower] = useState<Borrower | null>(null);
+    const [returnBy, setReturnBy] = useState('');
 
     useEffect(() => {
         const targetTab = searchParams.get('tab');
@@ -101,6 +106,8 @@ function AssetManagerInner() {
 
         if (targetTab === 'bookings') {
             setTab(1);
+        } else if (targetTab === 'loans') {
+            setTab(2);
         }
 
         if (add === '1' || add === 'true') {
@@ -152,16 +159,39 @@ function AssetManagerInner() {
         }
     };
 
-    const handleUpdateStatus = async (id: string, status: string, assignedToId: string | null = null) => {
+    const openLend = (asset: Asset) => {
+        setSelectedAsset(asset);
+        setBorrower(null);
+        setReturnBy('');
+        setOpenAssign(true);
+        fetch('/api/school/assets/loans/options').then((r) => (r.ok ? r.json() : null)).then((d) => setBorrowers(d?.learners ?? [])).catch(() => {});
+    };
+
+    const handleLend = async () => {
+        if (!selectedAsset || !borrower) return;
+        const res = await fetch('/api/school/assets/loans', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ learnerIds: [borrower.id], assetIds: [selectedAsset.id], replacementPrice: selectedAsset.replacementPrice ?? 0, dueAt: returnBy || undefined }),
+        });
+        if (!res.ok) {
+            const out = await res.json().catch(() => ({}));
+            toast(out.error || 'Could not lend the item', { severity: 'error' });
+            return;
+        }
+        toast(`Lent to ${borrower.name}`);
+        setOpenAssign(false);
+        fetchData();
+    };
+
+    const handleUpdateStatus = async (id: string, status: string) => {
         try {
             const res = await fetch('/api/school/assets', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, status, assignedToId })
+                body: JSON.stringify({ id, status })
             });
             if (!res.ok) throw new Error('Could not update the item');
-            setOpenAssign(false);
-            setAssignUserId('');
             fetchData();
         } catch (err) {
             toast(err instanceof Error ? err.message : 'Something went wrong', { severity: 'error' });
@@ -264,7 +294,10 @@ function AssetManagerInner() {
                         <TableBody>
                             {assets.map((asset) => (
                                 <TableRow key={asset.id} hover>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>{asset.name}</TableCell>
+                                    <TableCell sx={{ fontWeight: 'bold' }}>
+                                        {asset.name}
+                                        {asset.identifier && <Typography variant="caption" color="text.secondary" display="block">{asset.identifier}</Typography>}
+                                    </TableCell>
                                     <TableCell>
                                         <Chip label={asset.category} size="small" variant="outlined" />
                                     </TableCell>
@@ -292,7 +325,7 @@ function AssetManagerInner() {
                                     <TableCell align="right">
                                         {asset.status === 'AVAILABLE' ? (
                                             <Tooltip title="Check Out">
-                                                <IconButton aria-label="Lend out" onClick={() => { setSelectedAsset(asset); setOpenAssign(true); }}>
+                                                <IconButton aria-label="Lend out" onClick={() => openLend(asset)}>
                                                     <AssignmentTurnedIn color="primary" />
                                                 </IconButton>
                                             </Tooltip>
@@ -424,24 +457,26 @@ function AssetManagerInner() {
                 </DialogActions>
             </Dialog>
 
-            {/* Assign Dialog remains mostly same */}
             <Dialog open={openAssign} onClose={() => setOpenAssign(false)} maxWidth="xs" fullWidth>
-                <DialogTitle>Manual Checkout</DialogTitle>
+                <DialogTitle>Lend to a learner</DialogTitle>
                 <DialogContent dividers>
-                    <Box mt={1}>
-                        <Typography variant="body2" gutterBottom>Manual checkout for: <strong>{selectedAsset?.name}</strong></Typography>
-                        <TextField
-                            label="User ID"
-                            fullWidth
-                            sx={{ mt: 2 }}
-                            value={assignUserId}
-                            onChange={(e) => setAssignUserId(e.target.value)}
+                    <Box display="flex" flexDirection="column" gap={2} mt={1}>
+                        <Typography variant="body2"><strong>{selectedAsset?.name}</strong>{selectedAsset?.identifier ? ` (copy ${selectedAsset.identifier})` : ''}</Typography>
+                        <Autocomplete
+                            options={borrowers}
+                            value={borrower}
+                            onChange={(_, v) => setBorrower(v)}
+                            getOptionLabel={(l) => `${l.name}${l.class ? ` (${l.class.name})` : ''}`}
+                            getOptionKey={(l) => l.id}
+                            isOptionEqualToValue={(a, b) => a.id === b.id}
+                            renderInput={(p) => <TextField {...p} label="Learner" placeholder="Type a name" />}
                         />
+                        <TextField label="Return by (optional)" type="date" value={returnBy} onChange={(e) => setReturnBy(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
                     </Box>
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setOpenAssign(false)}>Cancel</Button>
-                    <Button variant="contained" onClick={() => selectedAsset && handleUpdateStatus(selectedAsset.id, 'CHECKED_OUT', assignUserId)}>Assign</Button>
+                    <Button variant="contained" onClick={handleLend} disabled={!borrower}>Lend</Button>
                 </DialogActions>
             </Dialog>
         </Box>

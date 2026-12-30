@@ -31,6 +31,7 @@ import PageHeader from '@/app/components/ui/PageHeader';
 import PageTransition from '@/app/components/ui/PageTransition';
 import { CHOOSE, LEAVE, chunk, gradeNum, isUsualLeavingGrade, suggestTarget, type YearRisk } from '@/lib/year-end';
 
+import OpenLoansWarning, { findOpenLoans, type OpenLoans } from '@/app/components/OpenLoansWarning';
 import HelpPanel from '@/app/components/ui/HelpPanel';
 type Klass = {
     id: string;
@@ -70,6 +71,7 @@ export default function YearEndPage() {
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState<'run' | 'undo' | null>(null);
+    const [openLoans, setOpenLoans] = useState<OpenLoans | null | undefined>(undefined);
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -152,6 +154,14 @@ export default function YearEndPage() {
         for (const { k, l } of highRisk) next[l.id] = k.id;
         setLearnerTarget(next);
         setMessage({ type: 'success', text: `${highRisk.length} learner(s) set to repeat their grade. Check each one before you move learners.` });
+    };
+
+    const askToRun = async () => {
+        const leaving = plan.moves.filter((m) => !m.toClassId).map((m) => m.learnerId);
+        setBusy(true);
+        setOpenLoans(leaving.length ? await findOpenLoans(leaving) : undefined);
+        setBusy(false);
+        setConfirm('run');
     };
 
     const run = async () => {
@@ -292,7 +302,7 @@ export default function YearEndPage() {
                             <Button
                                 variant="contained"
                                 startIcon={<SchoolIcon />}
-                                onClick={() => setConfirm('run')}
+                                onClick={askToRun}
                                 disabled={busy || plan.moves.length === 0 || plan.unchosen > 0}
                             >
                                 {busy ? 'Working...' : `Move ${plan.moves.length} learner(s)`}
@@ -393,6 +403,7 @@ export default function YearEndPage() {
                             school (their accounts are switched off). Teachers will see the learners in their new classes straight away.
                             {' '}You can undo this from this page.
                         </DialogContentText>
+                        <OpenLoansWarning loans={openLoans} />
                         {plan.earlyLeavers.length > 0 && (
                             <Alert severity="warning" sx={{ mt: 2 }}>
                                 Leaving the school, not from Grade 7 or 12:{' '}
