@@ -17,7 +17,7 @@ import { ContentCopy as CopyIcon } from '@mui/icons-material';
 export type Credential = {
     /** e.g. "Learner: Lerato Mokoena" */
     who: string;
-    /** What they type in the sign-in box: an email or ID number. */
+    /** What they type in the sign-in box: an email, ID number, learner number or cellphone number. */
     login: string;
     /** Only for accounts created just now; omitted for an existing parent who was linked. */
     password?: string;
@@ -45,12 +45,15 @@ export default function CredentialsDialog({
     items,
     onClose,
     onAddAnother,
+    notice,
 }: {
     open: boolean;
     title: string;
     items: Credential[];
     onClose: () => void;
     onAddAnother?: () => void;
+    /** Something the person must know before they close this. */
+    notice?: string;
 }) {
     const [copied, setCopied] = useState(false);
     const signInUrl = typeof window !== 'undefined' ? `${window.location.origin}/auth/signin` : '/auth/signin';
@@ -72,6 +75,7 @@ export default function CredentialsDialog({
                 <Alert severity="info" sx={{ mb: 2 }}>
                     Share these details now. Passwords are not shown again.
                 </Alert>
+                {notice && <Alert severity="warning" sx={{ mb: 2 }}>{notice}</Alert>}
                 <Typography variant="body2" color="text.secondary" gutterBottom>
                     Sign in at <strong>{signInUrl}</strong>
                 </Typography>

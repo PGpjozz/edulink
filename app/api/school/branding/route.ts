@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { cleanGrades } from '@/lib/grades-offered';
 import { checkFileLink } from '@/lib/uploads';
 
 export async function GET() {
@@ -18,6 +19,7 @@ export async function GET() {
                 primaryColor: true,
                 name: true,
                 subdomain: true,
+                gradesOffered: true,
             }
         });
         return NextResponse.json(school);
@@ -45,12 +47,16 @@ export async function PATCH(req: Request) {
                 ? body.primaryColor
                 : undefined;
 
+        // Only when sent: the logo and the grades are saved from different forms.
+        const gradesOffered = Array.isArray(body.gradesOffered) ? cleanGrades(body.gradesOffered) : undefined;
+
         const [updatedSchool] = await prisma.$transaction([
             prisma.school.update({
                 where: { id: session.user.schoolId },
                 data: {
-                    logoUrl,
-                    primaryColor
+                    logoUrl: 'logoUrl' in body ? logoUrl : undefined,
+                    primaryColor,
+                    gradesOffered,
                 }
             }),
             prisma.auditLog.create({
@@ -60,7 +66,7 @@ export async function PATCH(req: Request) {
                     action: 'Update School Branding',
                     entity: 'School',
                     entityId: session.user.schoolId,
-                    details: { logoUrl, primaryColor }
+                    details: { ...('logoUrl' in body ? { logoUrl } : {}), primaryColor, gradesOffered }
                 }
             })
         ]);

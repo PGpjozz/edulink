@@ -5,7 +5,10 @@
  * The terms page and every link to it stay hidden until all of these are filled in.
  */
 export type LegalDetails = {
-    /** Full legal name of the business. */
+    /**
+     * Full legal name of the business. The owner gave "Pjozz Technologies" on 30 December 2026, before
+     * registering it: check it against the registration. A sole proprietor adds their own full name.
+     */
     legalName: string;
     /** For example "private company" or "sole proprietor". */
     businessType: string;
@@ -25,7 +28,7 @@ export type LegalDetails = {
 };
 
 export const LEGAL: LegalDetails = {
-    legalName: '',
+    legalName: 'Pjozz Technologies',
     businessType: '',
     registrationNumber: '',
     placeOfRegistration: '',

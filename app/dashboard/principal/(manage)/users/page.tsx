@@ -23,7 +23,9 @@ import { DataGrid, GridColDef, GridToolbar } from '@mui/x-data-grid';
 import AddUserModal from '../../AddUserModal';
 import LearnerMultiSelect, { useSchoolLearners } from '../../_components/LearnerMultiSelect';
 import { useUrlQuickFilter } from '@/app/components/useUrlQuickFilter';
+import { isLearnerNumber } from '@/lib/sign-in-id';
 import type { ClassOption, UserData } from '../../_components/types';
+import { useResetPassword } from '../../_components/useResetPassword';
 import ExcelDownloadButton from '@/app/components/ExcelDownloadButton';
 
 
@@ -48,6 +50,8 @@ export default function PrincipalUsersPage() {
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
     const [classId, setClassId] = useState('');
+    const [idNumber, setIdNumber] = useState('');
+    const [phone, setPhone] = useState('');
     const [isActive, setIsActive] = useState(true);
     const [alsoTeaches, setAlsoTeaches] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -56,6 +60,8 @@ export default function PrincipalUsersPage() {
     const [linkIds, setLinkIds] = useState<string[]>([]);
     const [linkError, setLinkError] = useState('');
     const { learners, loading: learnersLoading } = useSchoolLearners(!!linking);
+
+    const { canReset, resetPassword, resetting, resetDialog } = useResetPassword();
 
     const fetchUsers = () => {
         setLoading(true);
@@ -76,6 +82,8 @@ export default function PrincipalUsersPage() {
         setLastName(row.lastName);
         setEmail(row.email || '');
         setClassId(row.classId || '');
+        setIdNumber(isLearnerNumber(row.idNumber) ? '' : row.idNumber || '');
+        setPhone(row.phoneNumber || row.idNumber || '');
         setIsActive(row.isActive);
         setAlsoTeaches(Boolean(row.teacherProfileId));
         setError('');
@@ -93,6 +101,8 @@ export default function PrincipalUsersPage() {
                     firstName,
                     lastName,
                     email: editing.role === 'LEARNER' ? undefined : email,
+                    idNumber: editing.role === 'LEARNER' ? idNumber : undefined,
+                    phone: editing.role === 'PARENT' && !email.trim() && (phone.trim() || editing.idNumber) ? phone : undefined,
                     isActive,
                     classId: editing.role === 'LEARNER' ? classId || null : undefined,
                     alsoTeaches: ['PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER', 'HOD'].includes(editing.role) ? alsoTeaches : undefined,
@@ -137,7 +147,7 @@ export default function PrincipalUsersPage() {
     const userColumns: GridColDef[] = [
         { field: 'firstName', headerName: 'First Name', flex: 1 },
         { field: 'lastName', headerName: 'Last Name', flex: 1 },
-        { field: 'email', headerName: 'Email / ID', flex: 1.5, valueGetter: (_v, row) => row?.email || row?.idNumber || '-' },
+        { field: 'email', headerName: 'Signs in with', flex: 1.5, valueGetter: (_v, row) => (row?.role === 'LEARNER' ? row?.idNumber || row?.email : row?.email || row?.idNumber) || '-' },
         { field: 'role', headerName: 'Role', width: 130 },
         {
             field: 'className',
@@ -159,12 +169,15 @@ export default function PrincipalUsersPage() {
         {
             field: 'actions',
             headerName: 'Actions',
-            width: 200,
+            width: 340,
             renderCell: (params) => (
                 <Box display="flex" gap={1} alignItems="center" height="100%">
                     <Button size="small" variant="outlined" onClick={() => openEdit(params.row)}>Edit</Button>
                     {params.row.role === 'PARENT' && (
                         <Button size="small" variant="outlined" onClick={() => openLink(params.row)}>Children</Button>
+                    )}
+                    {canReset(params.row) && (
+                        <Button size="small" variant="outlined" disabled={resetting} onClick={() => resetPassword(params.row)}>Reset password</Button>
                     )}
                 </Box>
             ),
@@ -178,7 +191,7 @@ export default function PrincipalUsersPage() {
             <Box display="flex" justifyContent="space-between" mb={2}>
                 <Box>
                     <Typography variant="h6">School Users</Typography>
-                    <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, link parents to their children, or deactivate an account.</Typography>
+                    <Typography variant="body2" color="text.secondary">Edit learners and staff, move a learner to another class, link parents to their children, reset a forgotten password, or deactivate an account.</Typography>
                 </Box>
                 <Box display="flex" gap={1} alignItems="flex-start" flexWrap="wrap" justifyContent="flex-end">
                     <ExcelDownloadButton query={{ type: 'people' }} label="Download everyone" />
@@ -186,7 +199,7 @@ export default function PrincipalUsersPage() {
                 </Box>
             </Box>
             <Box sx={{ height: 480, width: '100%' }}>
-                <DataGrid rows={users} columns={userColumns} loading={loading} disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No people yet. Use Import to add learners, parents and staff from a spreadsheet.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
+                <DataGrid rows={users} columns={userColumns} loading={loading} showToolbar disableRowSelectionOnClick {...quickFilter} localeText={{ noRowsLabel: 'No people yet. Use Import to add learners, parents and staff from a spreadsheet.' }} slots={{ toolbar: GridToolbar }} slotProps={{ toolbar: { showQuickFilter: true } }} />
             </Box>
             <Dialog open={!!linking} onClose={() => setLinking(null)} maxWidth="sm" fullWidth>
                 <DialogTitle>Children of {linking?.firstName} {linking?.lastName}</DialogTitle>
@@ -205,13 +218,28 @@ export default function PrincipalUsersPage() {
 
             <AddUserModal open={isUserModalOpen} onClose={() => setIsUserModalOpen(false)} onSuccess={fetchUsers} />
 
+            {resetDialog}
+
             <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth="xs" fullWidth>
-                <DialogTitle>Edit {editing?.role === 'LEARNER' ? 'learner' : 'staff'}</DialogTitle>
+                <DialogTitle>Edit {editing?.role === 'LEARNER' ? 'learner' : editing?.role === 'PARENT' ? 'parent' : 'staff'}</DialogTitle>
                 <DialogContent>
                     {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
                     <TextField margin="dense" label="First name" fullWidth value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                     <TextField margin="dense" label="Last name" fullWidth value={lastName} onChange={(e) => setLastName(e.target.value)} />
                     {isLearner ? (
+                        <>
+                        <TextField
+                            margin="dense"
+                            label="ID or passport number"
+                            fullWidth
+                            value={idNumber}
+                            onChange={(e) => setIdNumber(e.target.value)}
+                            helperText={
+                                isLearnerNumber(editing?.idNumber)
+                                    ? `Signs in with learner number ${editing?.idNumber}. Once you add an ID, they sign in with that instead.`
+                                    : 'The learner signs in with this number. Tell them if you change it.'
+                            }
+                        />
                         <FormControl fullWidth margin="dense">
                             <InputLabel>Class</InputLabel>
                             <Select value={classId} label="Class" onChange={(e) => setClassId(e.target.value)}>
@@ -220,8 +248,20 @@ export default function PrincipalUsersPage() {
                                 ))}
                             </Select>
                         </FormControl>
+                        </>
                     ) : (
                         <TextField margin="dense" label="Email" type="email" fullWidth value={email} onChange={(e) => setEmail(e.target.value)} />
+                    )}
+                    {editing?.role === 'PARENT' && !email.trim() && (
+                        <TextField
+                            margin="dense"
+                            label="Cellphone"
+                            type="tel"
+                            fullWidth
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            helperText="Without an email, the parent signs in with this number. Tell them if you change it."
+                        />
                     )}
                     {editing && ['PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER', 'HOD'].includes(editing.role) && (
                         <FormControlLabel

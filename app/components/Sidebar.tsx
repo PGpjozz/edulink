@@ -23,6 +23,7 @@ import { useEffect, useMemo, useState } from 'react';
 import RoleSwitcher from '@/app/components/RoleSwitcher';
 import RoleChip from '@/app/components/ui/RoleChip';
 import { useAiDrafts } from '@/app/components/useAiDrafts';
+import { isStaffRole } from '@/lib/permissions';
 import { getNavSections, type NavLink } from '@/app/components/nav-config';
 import { openQuickSearch } from '@/app/components/QuickSearch';
 
@@ -82,7 +83,7 @@ export default function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
     const primaryRole = session?.user?.primaryRole ?? session?.user?.role ?? '';
     const activeRole = session?.user?.activeRole ?? primaryRole;
     const teaches = Boolean(session?.user?.hasTeacherProfile);
-    const [aiDrafts] = useAiDrafts(teaches);
+    const [aiDrafts] = useAiDrafts(isStaffRole(primaryRole));
     const hasAi = typeof aiDrafts === 'number';
     const sections = useMemo(
         () => getNavSections(activeRole, primaryRole, teaches, hasAi),

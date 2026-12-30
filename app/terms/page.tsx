@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { Box, Container, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { BRAND } from '@/lib/branding';
 import { LEGAL, TERMS_PUBLISHED } from '@/lib/legal';
-import { DRAFTS_PER_ASSESSMENT, PRICE_PER_LEARNER, PRO_LEARNERS_PER_DRAFT, PRO_PRICE_PER_LEARNER } from '@/lib/provider-pricing';
+import { CHAT_COST_TEXT, DRAFTS_PER_ASSESSMENT, PRICE_PER_LEARNER, PRO_LEARNERS_PER_DRAFT, PRO_PRICE_PER_LEARNER } from '@/lib/provider-pricing';
 import { SUSPENSION_DAYS, SUSPENSION_NOTICE_DAYS, TRIAL_DAYS } from '@/lib/subscription';
 import BrandLogo from '@/app/components/BrandLogo';
 
@@ -104,7 +104,7 @@ export default function TermsPage() {
                         head={['Plan', 'Price per active learner, per month', 'What it covers']}
                         rows={[
                             [BRAND.name, rand(PRICE_PER_LEARNER), 'Every feature except AI'],
-                            ['Pro (optional)', `${rand(PRO_PRICE_PER_LEARNER)} extra`, `AI drafts of quizzes, tests, exam papers, lesson plans, worksheets, homework and notices: each month, one draft for every ${PRO_LEARNERS_PER_DRAFT} active learners. A test or exam paper counts as ${DRAFTS_PER_ASSESSMENT} drafts.`],
+                            ['Pro (optional)', `${rand(PRO_PRICE_PER_LEARNER)} extra`, `AI drafts of quizzes, tests, exam papers, lesson plans, worksheets, homework and notices, and an AI chat for staff: each month, one draft for every ${PRO_LEARNERS_PER_DRAFT} active learners. A test or exam paper counts as ${DRAFTS_PER_ASSESSMENT} drafts. ${CHAT_COST_TEXT}`],
                         ]}
                     />
                     <List items={[
@@ -159,7 +159,7 @@ export default function TermsPage() {
                             ['Neon', 'Stores the database', 'Always'],
                             ['Resend', 'Sends emails', 'Always'],
                             ['PayFast', 'Processes subscription payments', 'When a school pays online'],
-                            ['Anthropic', 'Writes AI drafts', 'Only on Pro, when a staff member asks'],
+                            ['Anthropic', 'Writes AI drafts and answers the AI chat', 'Only on Pro, when a staff member asks'],
                         ]}
                     />
                 </Section>
@@ -175,9 +175,10 @@ export default function TermsPage() {
 
                 <Section title="9. AI on the Pro plan">
                     <List items={[
-                        <>AI drafts can contain mistakes, also in memorandums and mark allocations. <strong>A staff member must check and correct every draft before learners or parents see it.</strong></>,
+                        <>AI drafts and answers can contain mistakes, also in memorandums and mark allocations. <strong>A staff member must check and correct every draft before learners or parents see it, and check an AI answer before acting on it.</strong></>,
                         'AI does not mark learners or make decisions about them.',
-                        'Staff must not type or select anything that contains personal information about learners or parents.',
+                        <><strong>The AI chat can look up the school’s records only if the principal or owner turns this on, and they can turn it off again.</strong> By turning it on, the school instructs us to send the records a question needs to Anthropic, outside South Africa. We replace learners’ names with codes first, but the records are still personal information, and a name that is misspelled or is also an everyday word may be sent as typed.</>,
+                        'Staff must not select documents that contain personal information about learners or parents, or type it into a request for a draft.',
                         <><strong>Staff may upload past papers, textbook pages and other documents, or use them with AI, only if the school has the right or the permission to do so.</strong> Textbooks are usually protected by copyright. The school is responsible for getting any permission it needs.</>,
                         'As far as the law allows, the school may use, change and share its AI drafts for its own work. We do not claim any rights in them. The school must check that a draft does not copy someone else’s work too closely.',
                         'The privacy policy explains what we send to Anthropic and how long it is kept.',

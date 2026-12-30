@@ -84,7 +84,7 @@ const SHARED_PREFIXES = [
 ];
 
 /** Staff-only pages that are not under one role's folder. */
-const STAFF_PREFIXES = ['/dashboard/staff-reports'];
+const STAFF_PREFIXES = ['/dashboard/staff-reports', '/dashboard/ask'];
 
 export function pathRequiredDashboard(pathname: string): DashboardRole | 'SHARED' | 'STAFF' | null {
     if (SHARED_PREFIXES.some((p) => pathname.startsWith(p))) return 'SHARED';

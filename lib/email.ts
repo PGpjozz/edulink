@@ -1,10 +1,15 @@
 import { BRAND, brandEmailFrom } from './branding';
+import { escapeHtml } from './escape-html';
 
 type SendEmailParams = {
     to: string;
     subject: string;
     html: string;
     text?: string;
+    /** Where a reply goes, when not to the sender. */
+    replyTo?: string;
+    /** Try again this many times when the email service says we are sending too fast. */
+    retries?: number;
 };
 
 function emailLayout(body: string): string {
@@ -45,8 +50,14 @@ export async function sendEmail(params: SendEmailParams): Promise<{ sent: boolea
                 subject: params.subject,
                 html: params.html,
                 text: params.text,
+                reply_to: params.replyTo,
             }),
         });
+
+        if (res.status === 429 && params.retries) {
+            await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000));
+            return sendEmail({ ...params, retries: params.retries - 1 });
+        }
 
         if (!res.ok) {
             const body = await res.text();
@@ -183,5 +194,32 @@ export function subscriptionInvoiceEmailHtml(params: {
         ${params.proAmount > 0 ? `<p>Pro (AI features): <strong>R ${params.proAmount.toFixed(2)}</strong></p>` : ''}
         <p><strong>Total due: R ${params.totalAmount.toFixed(2)}</strong></p>
         <p><a href="${params.payUrl}">Pay subscription</a> · <a href="${params.invoiceUrl}">View invoice</a></p>
+    `);
+}
+
+/** Tells the provider about a message from the website's contact form. Everything in it was typed by a visitor. */
+export function enquiryEmailHtml(params: {
+    name: string;
+    email: string;
+    message: string;
+    school: string | null;
+    role: string | null;
+    phone: string | null;
+    learners: number | null;
+    enquiriesUrl: string;
+}) {
+    const rows = [
+        ['Name', params.name],
+        ['School', params.school],
+        ['Role', params.role],
+        ['Learners', params.learners?.toString()],
+        ['Email', params.email],
+        ['Phone', params.phone],
+    ].filter((row): row is [string, string] => Boolean(row[1]));
+    return emailLayout(`
+        <p>Someone sent a message from the ${BRAND.name} website.</p>
+        <p>${rows.map(([label, value]) => `<strong>${label}:</strong> ${escapeHtml(value)}`).join('<br/>')}</p>
+        <p style="white-space: pre-wrap;">${escapeHtml(params.message)}</p>
+        <p>Reply to this email to answer them, or <a href="${params.enquiriesUrl}">open your enquiries</a>.</p>
     `);
 }

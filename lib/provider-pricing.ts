@@ -5,9 +5,7 @@ export type BillingTier = 'SMALL' | 'MEDIUM' | 'LARGE';
 export type PlanFeature =
     | 'admissions'
     | 'finance'
-    | 'sms_alerts'
-    | 'advanced_analytics'
-    | 'api_access';
+    | 'advanced_analytics';
 
 /** BrightCampus price: per active learner, per month (rand). Every school gets every feature except Pro. */
 export const PRICE_PER_LEARNER = 12.5;
@@ -17,10 +15,14 @@ export const PRICE_PER_LEARNER = 12.5;
  * Change these two numbers to change the offer everywhere: invoices, the website and the app.
  */
 export const PRO_PRICE_PER_LEARNER = 5;
-/** Pro schools get one AI draft a month (for a quiz, lesson plan, worksheet or notice) for every this many learners. */
+/** Pro schools get one AI draft a month (for a quiz, lesson plan, worksheet, notice or some chat questions) for every this many learners. */
 export const PRO_LEARNERS_PER_DRAFT = 2;
 /** A test or exam paper reads and writes more than other drafts, so it uses this many. */
 export const DRAFTS_PER_ASSESSMENT = 2;
+/** This many Ask BrightCampus questions use one draft. A question about documents costs more to answer and uses a whole one. */
+export const CHAT_QUESTIONS_PER_DRAFT = 5;
+
+export const CHAT_COST_TEXT = `${CHAT_QUESTIONS_PER_DRAFT} chat questions use 1 AI draft. A question about documents or school records uses 1.`;
 
 export function proMonthlyFee(learnerCount: number): number {
     return Math.round(learnerCount * PRO_PRICE_PER_LEARNER * 100) / 100;
@@ -41,7 +43,7 @@ export function proMonthlyDrafts(learnerCount: number): number {
 /** What pricing needs to know about a school. proSince is null when the school is not on Pro. */
 export type PricedSchool = { tier: BillingTier; monthlyFee: number; proSince: Date | null; proFreeUntil: Date | null };
 
-const ALL_FEATURES: PlanFeature[] = ['admissions', 'finance', 'sms_alerts', 'advanced_analytics', 'api_access'];
+const ALL_FEATURES: PlanFeature[] = ['admissions', 'finance', 'advanced_analytics'];
 
 /**
  * Tiers are now only a size label for the provider's own records. Pricing is
@@ -126,7 +128,5 @@ export function tierHasFeature(tier: BillingTier, feature: PlanFeature): boolean
 export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
     admissions: 'Online admissions',
     finance: 'Fee management & invoicing',
-    sms_alerts: 'SMS absence alerts',
     advanced_analytics: 'Advanced analytics',
-    api_access: 'API access',
 };

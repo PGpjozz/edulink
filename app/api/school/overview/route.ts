@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/api-auth';
+import { getLearnerCount } from '@/lib/provider-billing';
 
 export const runtime = 'nodejs';
 
@@ -31,7 +32,7 @@ export async function GET() {
             recentBookings,
             recentBehavior
         ] = await Promise.all([
-            prisma.learnerProfile.count({ where: { user: { schoolId } } }),
+            getLearnerCount(schoolId),
             prisma.user.count({
                 where: {
                     schoolId,

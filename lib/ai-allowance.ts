@@ -7,21 +7,37 @@ import { loadLessonDocument, UnreadableDocumentError, type AiDocument } from './
 import { monthStart } from './ai-quiz-input';
 import { isAiConfigured } from './env';
 import { getLearnerCount } from './provider-billing';
-import { DRAFTS_PER_ASSESSMENT, proMonthlyDrafts } from './provider-pricing';
+import { CHAT_QUESTIONS_PER_DRAFT, DRAFTS_PER_ASSESSMENT, proMonthlyDrafts } from './provider-pricing';
 import { canAccessSubject } from './staff-context';
 
 export const AI_STAFF = ['TEACHER', 'HOD', 'PRINCIPAL', 'SCHOOL_ADMIN', 'SCHOOL_OWNER'];
-export type AiFeature = 'QUIZ_DRAFT' | 'LESSON_PLAN' | 'WORKSHEET' | 'NOTICE' | 'ASSESSMENT';
+export type AiFeature = 'QUIZ_DRAFT' | 'LESSON_PLAN' | 'WORKSHEET' | 'NOTICE' | 'ASSESSMENT' | 'CHAT';
 
 /** Every AI tool draws on the same monthly drafts, so this counts all of them. */
 async function usedThisMonth(schoolId: string): Promise<number> {
-    const used = await prisma.aiUsage.aggregate({ where: { schoolId, createdAt: { gte: monthStart() } }, _sum: { drafts: true } });
-    return used._sum.drafts ?? 0;
+    const thisMonth = { schoolId, createdAt: { gte: monthStart() } };
+    const [used, chatQuestions] = await Promise.all([
+        prisma.aiUsage.aggregate({ where: thisMonth, _sum: { drafts: true } }),
+        // Saved with 0 drafts, because a few of them share one.
+        prisma.aiUsage.count({ where: { ...thisMonth, feature: 'CHAT', drafts: 0 } }),
+    ]);
+    return (used._sum.drafts ?? 0) + Math.ceil(chatQuestions / CHAT_QUESTIONS_PER_DRAFT);
+}
+
+function draftsFor(feature: AiFeature, hasDocuments: boolean): number {
+    if (feature === 'ASSESSMENT') return DRAFTS_PER_ASSESSMENT;
+    return feature === 'CHAT' && !hasDocuments ? 0 : 1;
 }
 
 async function isOnPro(schoolId: string) {
     const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { proSince: true } });
     return Boolean(school?.proSince);
+}
+
+/** Whether the school lets the chat look things up in its records. */
+export async function aiMaySeeRecords(schoolId: string): Promise<boolean> {
+    const school = await prisma.school.findUnique({ where: { id: schoolId }, select: { aiRecordsSince: true } });
+    return Boolean(school?.aiRecordsSince);
 }
 
 /** Drafts the school has left this month, or null when it can't use AI. */
@@ -64,7 +80,7 @@ export async function respondWithDraft<Raw, Draft>(
     makeJob: (documents: AiDocument[]) => AiJob<Raw, Draft>
 ): Promise<NextResponse> {
     const schoolId = auth.schoolId as string;
-    const drafts = feature === 'ASSESSMENT' ? DRAFTS_PER_ASSESSMENT : 1;
+    const drafts = draftsFor(feature, files.length > 0);
     const limit = proMonthlyDrafts(await getLearnerCount(schoolId));
 
     // Take a place first and then count, so requests at the same moment can't pass the limit together.
@@ -108,14 +124,22 @@ export async function respondWithDraft<Raw, Draft>(
 
     await prisma.aiUsage.update({
         where: { id: usage.id },
-        data: { model: result.model, inputTokens: result.inputTokens, outputTokens: result.outputTokens },
+        data: {
+            model: result.model,
+            inputTokens: result.inputTokens,
+            outputTokens: result.outputTokens,
+            // Looking things up takes several requests, so that question costs a whole draft.
+            ...(result.lookedUp.length && drafts === 0 && { drafts: 1 }),
+        },
     });
 
     if (!result.draft) {
+        const chat = feature === 'CHAT';
         const error = result.declined
-            ? 'The AI could not write about this. Try wording it differently.'
-            : 'The AI draft was not usable. Please try again.';
+            ? `The AI could not ${chat ? 'answer' : 'write about'} this. Try wording it differently.`
+            : chat ? 'The AI did not finish its answer. Try a shorter or simpler question.' : 'The AI draft was not usable. Please try again.';
         return NextResponse.json({ error }, { status: 422 });
     }
-    return NextResponse.json({ draft: result.draft, documentsCoverTopic: result.documentsCoverTopic, remaining: Math.max(0, limit - used) });
+    const nowUsed = result.lookedUp.length ? await usedThisMonth(schoolId) : used;
+    return NextResponse.json({ draft: result.draft, documentsCoverTopic: result.documentsCoverTopic, lookedUp: result.lookedUp, remaining: Math.max(0, limit - nowUsed) });
 }

@@ -15,6 +15,7 @@ import {
     Container,
     Divider,
     Drawer,
+    FormControlLabel,
     Grid,
     IconButton,
     List,
@@ -23,16 +24,17 @@ import {
     MenuItem,
     Paper,
     Stack,
+    Switch,
     TextField,
     Toolbar,
     Typography,
 } from '@mui/material';
 import { createTheme, ThemeProvider, alpha } from '@mui/material/styles';
-import { CheckCircle, Close, DoneAll, ExpandMore, Menu as MenuIcon, WhatsApp } from '@mui/icons-material';
+import { AutoAwesome, CheckCircle, Close, DoneAll, ExpandMore, Menu as MenuIcon, WhatsApp } from '@mui/icons-material';
 import { getTheme } from '@/app/theme/theme';
 import { BRAND } from '@/lib/branding';
 import BrandLogo from '@/app/components/BrandLogo';
-import { AUDIENCES, COMMUNICATION, faq, FEATURE_GROUPS, NAV, SCREENS, STEPS, WHY, type Screen } from './content';
+import { AI_TOOLS, AUDIENCES, COMMUNICATION, faq, FEATURE_GROUPS, navItems, SCREENS, STEPS, WHY, type Screen } from './content';
 import { TERMS_PUBLISHED } from '@/lib/legal';
 
 // The public site keeps its own palette: the signed-in school theme (and dark
@@ -154,6 +156,40 @@ function WhatsAppPreview() {
     );
 }
 
+/** A stylised AI draft: the documents chosen and the start of a paper to check. Not a screenshot, and not real AI output. */
+function AiDraftPreview() {
+    return (
+        <Paper aria-hidden elevation={6} sx={{ borderRadius: 4, p: { xs: 2.5, sm: 3 }, maxWidth: 460, mx: 'auto' }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>MATHEMATICS · GRADE 10</Typography>
+            <Typography fontWeight={700} sx={{ mb: 1.5 }}>Class test: algebra, 25 marks</Typography>
+            <Stack direction="row" flexWrap="wrap" useFlexGap gap={1} sx={{ mb: 2.5 }}>
+                {['Past paper, June', 'Term 2 notes'].map((d) => (
+                    <Chip key={d} size="small" icon={<CheckCircle />} label={d} variant="outlined" color="primary" />
+                ))}
+            </Stack>
+            <Divider />
+            {[
+                { q: '1.1  Factorise x² + 5x + 6.', marks: 3, memo: '(x + 2)(x + 3)' },
+                { q: '1.2  Solve for x: 2x + 3 = 11.', marks: 2, memo: 'x = 4' },
+            ].map((i) => (
+                <Box key={i.q} sx={{ mt: 2 }}>
+                    <Stack direction="row" justifyContent="space-between" spacing={2}>
+                        <Typography variant="body2" fontWeight={600}>{i.q}</Typography>
+                        <Typography variant="body2" color="text.secondary">({i.marks})</Typography>
+                    </Stack>
+                    <Typography variant="body2" sx={{ mt: 0.75, px: 1.5, py: 0.75, borderRadius: 1.5, bgcolor: alpha(BRAND_MAIN, 0.07), color: 'primary.dark' }}>
+                        Memorandum: {i.memo}
+                    </Typography>
+                </Box>
+            ))}
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2.5 }}>
+                <AutoAwesome sx={{ fontSize: 18, color: 'primary.main' }} />
+                <Typography variant="body2" fontWeight={600}>Draft ready. Check it before you use it.</Typography>
+            </Stack>
+        </Paper>
+    );
+}
+
 /** A real screen in a simple device frame. */
 function DeviceShot({ shot }: { shot: Screen }) {
     const phone = shot.device === 'phone';
@@ -252,10 +288,11 @@ function ContactForm() {
     );
 }
 
-function PriceCalculator({ price }: { price: number }) {
+function PriceCalculator({ price, proPrice }: { price: number; proPrice: number | null }) {
     const [learners, setLearners] = useState('400');
+    const [withPro, setWithPro] = useState(false);
     const n = Math.max(0, Math.floor(Number(learners) || 0));
-    const total = n * price;
+    const total = n * (price + (withPro && proPrice ? proPrice : 0));
     const fmt = (v: number) => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(v);
     return (
         <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, bgcolor: alpha(BRAND_MAIN, 0.04) }}>
@@ -267,12 +304,16 @@ function PriceCalculator({ price }: { price: number }) {
                     <Typography variant="body2" color="text.secondary">per month ({fmt(total * 12)} a year)</Typography>
                 </Box>
             </Stack>
+            {proPrice && (
+                <FormControlLabel sx={{ mt: 1.5 }} control={<Switch checked={withPro} onChange={(e) => setWithPro(e.target.checked)} />} label="Add Pro (AI tools)" />
+            )}
         </Paper>
     );
 }
 
 export default function HomePage({ pricePerLearner, proPricePerLearner }: { pricePerLearner: number; proPricePerLearner: number | null }) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const nav = navItems(proPricePerLearner !== null);
     const price = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(pricePerLearner);
     const proPrice = proPricePerLearner && new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(proPricePerLearner);
 
@@ -288,14 +329,14 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                             <Box component={Link} href="/" aria-label={`${BRAND.name} home`} sx={{ display: 'flex', mr: 'auto' }}>
                                 <BrandLogo height={52} />
                             </Box>
-                            <Stack direction="row" spacing={0.5} component="nav" aria-label="Main" sx={{ display: { xs: 'none', md: 'flex' } }}>
-                                {NAV.map((item) => (
+                            <Stack direction="row" spacing={0.5} component="nav" aria-label="Main" sx={{ display: { xs: 'none', lg: 'flex' } }}>
+                                {nav.map((item) => (
                                     <Button key={item.href} href={item.href} color="inherit" size="small">{item.label}</Button>
                                 ))}
                             </Stack>
                             <Button component={Link} href="/auth/signin" color="inherit" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>Sign in</Button>
                             <Button href="#contact" variant="contained">Book a demo</Button>
-                            <IconButton aria-label="Open menu" onClick={() => setMenuOpen(true)} sx={{ display: { md: 'none' } }}>
+                            <IconButton aria-label="Open menu" onClick={() => setMenuOpen(true)} sx={{ display: { lg: 'none' } }}>
                                 <MenuIcon />
                             </IconButton>
                         </Toolbar>
@@ -309,7 +350,7 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                             <IconButton aria-label="Close menu" onClick={() => setMenuOpen(false)}><Close /></IconButton>
                         </Stack>
                         <List>
-                            {NAV.map((item) => (
+                            {nav.map((item) => (
                                 <ListItemButton key={item.href} component="a" href={item.href} onClick={() => setMenuOpen(false)}>
                                     <ListItemText primary={item.label} />
                                 </ListItemButton>
@@ -431,6 +472,41 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                         </Container>
                     </Box>
 
+                    {/* AI tools: hidden until schools can buy Pro */}
+                    {proPrice && (
+                        <Box id="ai" sx={section}>
+                            <Container maxWidth="lg">
+                                <Grid container spacing={{ xs: 5, md: 6 }} alignItems="center">
+                                    <Grid size={{ xs: 12, md: 6 }} order={{ xs: 2, md: 1 }}>
+                                        <AiDraftPreview />
+                                        <Stack spacing={1} sx={{ mt: 3, maxWidth: 460, mx: 'auto' }}>
+                                            {AI_TOOLS.trust.map((t) => (
+                                                <Stack key={t} direction="row" spacing={1} alignItems="flex-start">
+                                                    <CheckCircle sx={{ fontSize: 18, color: 'primary.main', mt: 0.2 }} />
+                                                    <Typography variant="body2" fontWeight={600}>{t}</Typography>
+                                                </Stack>
+                                            ))}
+                                        </Stack>
+                                    </Grid>
+                                    <Grid size={{ xs: 12, md: 6 }} order={{ xs: 1, md: 2 }}>
+                                        <SectionTitle kicker="AI tools · Pro" title="A first draft to start from, checked by the teacher" desc={`Teachers choose their own notes, past papers or textbook pages, and AI drafts from them. An optional extra at ${proPrice} per learner a month.`} />
+                                        <Grid container spacing={2.5}>
+                                            {AI_TOOLS.points.map((p) => (
+                                                <Grid size={{ xs: 12, sm: 6 }} key={p.title}>
+                                                    <Box sx={{ width: 40, height: 40, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: alpha(BRAND_MAIN, 0.1), color: 'primary.main', mb: 1.5 }}>
+                                                        {p.icon}
+                                                    </Box>
+                                                    <Typography fontWeight={700} gutterBottom component="h3">{p.title}</Typography>
+                                                    <Typography variant="body2" color="text.secondary">{p.desc}</Typography>
+                                                </Grid>
+                                            ))}
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </Container>
+                        </Box>
+                    )}
+
                     {/* For whom */}
                     <Box sx={{ ...section, bgcolor: NAVY, color: '#f8fafc' }}>
                         <Container maxWidth="lg">
@@ -519,7 +595,8 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                                         {proPrice && (
                                             <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 3 }}>
                                                 <Typography fontWeight={700}>Pro: add {proPrice} per learner, per month</Typography>
-                                                <Typography variant="body2" color="text.secondary">Teachers draft quizzes, tests, exam papers, lesson plans, worksheets and homework with AI from your school&apos;s own lesson documents, and staff draft notices to parents. They check everything before anyone else sees it.</Typography>
+                                                <Typography variant="body2" color="text.secondary">Teachers draft quizzes, tests, exam papers, lesson plans, worksheets and homework with AI from your school&apos;s own lesson documents, and staff draft notices to parents. A chat helps staff with lesson topics and with using the app. They check every draft before anyone else sees it.</Typography>
+                                                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{AI_TOOLS.allowance}</Typography>
                                             </Paper>
                                         )}
                                         <Button href="#contact" variant="contained" size="large" fullWidth>Book a demo</Button>
@@ -527,7 +604,7 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                                 </Grid>
                                 <Grid size={{ xs: 12, md: 7 }}>
                                     <Stack spacing={3} height="100%">
-                                        <PriceCalculator price={pricePerLearner} />
+                                        <PriceCalculator price={pricePerLearner} proPrice={proPricePerLearner} />
                                         <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, flexGrow: 1 }}>
                                             <Typography fontWeight={700} gutterBottom>Everything included</Typography>
                                             <Grid container spacing={1}>
@@ -594,7 +671,7 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: 360 }}>{BRAND.tagline}</Typography>
                             </Box>
                             <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.5} component="nav" aria-label="Footer">
-                                {NAV.map((item) => (
+                                {nav.map((item) => (
                                     <Button key={item.href} href={item.href} color="inherit" size="small">{item.label}</Button>
                                 ))}
                                 <Button component={Link} href="/privacy" color="inherit" size="small">Privacy</Button>

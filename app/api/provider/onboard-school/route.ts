@@ -108,7 +108,8 @@ export async function POST(req: Request) {
                     contactEmail,
                     subdomain: subdomainValue,
                     isActive: true,
-                    gradesOffered: ['8', '9', '10', '11', '12'],
+                    // Empty until the school chooses: the application form then follows its classes.
+                    gradesOffered: [],
                     subscriptionStatus: 'TRIALING',
                     trialEndsAt: trialEndDate(),
                 },

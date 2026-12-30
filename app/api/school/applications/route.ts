@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, readJson, writeAuditLog } from '@/lib/api-auth';
 import { canManageAdmissions } from '@/lib/permissions';
-import bcrypt from 'bcryptjs';
-import { generateTemporaryPassword } from '@/lib/password';
-import { validateSaId, normalizeSaId } from '@/lib/sa-id';
+import { approveApplication, ApprovalError } from '@/lib/admissions';
+import { createNotification } from '@/lib/notifications';
+import { parseLearnerId } from '@/lib/sign-in-id';
 import { sendEmail } from '@/lib/email';
 import { checkLearnerCapacity } from '@/lib/school-subscription';
 import { BRAND } from '@/lib/branding';
+import { escapeHtml } from '@/lib/escape-html';
 
 export async function GET() {
     const auth = await requireAuth({ requireSchoolId: true });
@@ -42,6 +43,8 @@ export async function PATCH(req: Request) {
             status?: string;
             classId?: string;
             idNumber?: string;
+            parentFirstName?: string;
+            parentLastName?: string;
         }>(req);
         if (body instanceof NextResponse) return body;
         const { id, status, classId, idNumber } = body;
@@ -66,69 +69,50 @@ export async function PATCH(req: Request) {
         }
 
         if (status === 'APPROVED' && application.status !== 'APPROVED') {
-            const saId = normalizeSaId(idNumber ?? application.idNumber ?? '');
-            if (!saId) {
-                return new NextResponse('SA ID number required to approve application', { status: 400 });
-            }
-            const idCheck = validateSaId(saId);
-            if (!idCheck.valid) {
-                return new NextResponse(idCheck.error ?? 'Invalid SA ID', { status: 400 });
-            }
-
-            let targetClassId = classId;
-            if (!targetClassId) {
-                const cls = await prisma.class.findFirst({
-                    where: { schoolId: application.schoolId, grade: application.grade },
-                    orderBy: { name: 'asc' },
-                });
-                targetClassId = cls?.id;
-            }
-
-            const tempPassword = generateTemporaryPassword();
-            const hashedPassword = await bcrypt.hash(tempPassword, 10);
-
-            const existingId = await prisma.user.findFirst({ where: { idNumber: saId } });
-            if (existingId) {
-                return new NextResponse('A learner with this ID number already exists', { status: 409 });
-            }
+            const id = parseLearnerId(idNumber ?? application.idNumber);
+            if (!id.ok) return new NextResponse(id.error, { status: 400 });
 
             const capacity = await checkLearnerCapacity(application.schoolId);
             if (!capacity.allowed) {
                 return NextResponse.json({ error: capacity.message }, { status: 403 });
             }
 
-            const newUser = await prisma.user.create({
-                data: {
-                    schoolId: application.schoolId,
-                    email: application.email,
-                    idNumber: saId,
-                    firstName: application.firstName,
-                    lastName: application.lastName,
-                    role: 'LEARNER',
-                    password: hashedPassword,
-                    isActive: true,
-                    mustChangePassword: true,
-                    learnerProfile: {
-                        create: {
-                            grade: application.grade,
-                            ...(targetClassId ? { classId: targetClassId } : {}),
-                        },
-                    },
-                },
+            const accounts = await approveApplication(application, {
+                idNumber: id.id,
+                classId: classId || undefined,
+                parentFirstName: body.parentFirstName,
+                parentLastName: body.parentLastName,
             });
+            const { learner, parent } = accounts;
 
-            const baseUrl = process.env.NEXTAUTH_URL ?? 'http://localhost:3000';
-            await sendEmail({
-                to: application.email,
-                subject: `Welcome to ${application.school.name}`,
-                html: `
-                    <p>Dear ${application.firstName},</p>
-                    <p>Your application to <strong>${application.school.name}</strong> has been approved.</p>
-                    <p>Sign in with your SA ID <strong>${saId}</strong> and temporary password <strong>${tempPassword}</strong>.</p>
-                    <p><a href="${baseUrl}/auth/signin?school=${application.school.subdomain}">Sign in to ${BRAND.name}</a></p>
-                    <p>You will be asked to change your password on first login.</p>
+            if (parent?.otherSchool) {
+                await createNotification({
+                    userId: parent.userId,
+                    title: 'Child linked to your account',
+                    message: `${application.school.name} linked ${application.firstName} ${application.lastName} to your account. Choose the child on your dashboard to see their school.`,
+                    type: 'SYSTEM',
+                    link: '/dashboard/parent',
+                }).catch((e) => console.error('admission notify', e));
+            }
+
+            const signInUrl = `${process.env.NEXTAUTH_URL ?? 'http://localhost:3000'}/auth/signin${application.school.subdomain ? `?school=${encodeURIComponent(application.school.subdomain)}` : ''}`;
+            const child = escapeHtml(application.firstName);
+            // The details are also shown on screen once, for families we can't email.
+            const email = application.email
+                ? await sendEmail({
+                      to: application.email,
+                      subject: `Welcome to ${application.school.name}`,
+                      html: `
+                    <p>Dear ${escapeHtml(parent?.name || 'parent')},</p>
+                    <p>${child}'s application to <strong>${escapeHtml(application.school.name)}</strong> has been approved.</p>
+                    <p>${child} signs in with <strong>${escapeHtml(learner.login)}</strong> and the temporary password <strong>${learner.password}</strong>.</p>
+                    ${parent?.password ? `<p>You sign in with <strong>${escapeHtml(parent.login)}</strong> and the temporary password <strong>${parent.password}</strong>.</p>` : ''}
+                    ${parent && !parent.password ? `<p>${child} is now on your existing ${BRAND.name} account. Sign in as you always do.</p>` : ''}
+                    <p><a href="${signInUrl}">Sign in to ${BRAND.name}</a></p>
+                    <p>New passwords are changed at the first sign-in.</p>
                 `,
-            });
+                  })
+                : { sent: false };
 
             await writeAuditLog({
                 schoolId: application.schoolId,
@@ -136,8 +120,13 @@ export async function PATCH(req: Request) {
                 action: 'APPROVE_APPLICATION',
                 entity: 'APPLICATION',
                 entityId: application.id,
-                details: { learnerUserId: newUser.id, classId: targetClassId },
+                details: { learnerUserId: learner.userId, className: learner.className, parentUserId: parent?.userId ?? null },
             });
+
+            return NextResponse.json(
+                { id: application.id, status: 'APPROVED', learner, parent, parentNote: accounts.parentNote, emailed: email.sent },
+                { headers: { 'Cache-Control': 'no-store' } },
+            );
         }
 
         if (status === 'REJECTED' && application.status !== 'REJECTED') {
@@ -155,12 +144,12 @@ export async function PATCH(req: Request) {
             where: { id },
             data: {
                 status: status as 'PENDING' | 'APPROVED' | 'REJECTED',
-                ...(idNumber ? { idNumber: normalizeSaId(idNumber) } : {}),
             },
         });
 
         return NextResponse.json(updated);
     } catch (error) {
+        if (error instanceof ApprovalError) return new NextResponse(error.message, { status: error.status });
         console.error(error);
         return new NextResponse('Internal Error', { status: 500 });
     }

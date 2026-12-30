@@ -65,6 +65,7 @@ export async function notifyParent(params: ParentAlertParams): Promise<void> {
                 ${params.link ? `<p><a href="${params.link}">View in ${BRAND.name}</a></p>` : ''}
             `,
             text: smsBody,
+            retries: 3,
         });
     }
 }

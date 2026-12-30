@@ -6,10 +6,12 @@
 
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
-import { normalizeSaId, validateSaId } from './sa-id';
+import { findParent, newLearnerNumber, parentCandidates } from './accounts';
+import { matchParent } from './parent-match';
+import { isLearnerNumber, parseLearnerId, phoneLogin } from './sign-in-id';
 import { linkParentToLearners } from './parent-links';
 import { checkLearnerCapacity } from './school-subscription';
-import { generateFriendlyPassword } from '@/app/dashboard/principal/_components/passwords';
+import { generateFriendlyPassword } from './friendly-password';
 
 export const LEARNER_COLUMNS = [
     'first_name',
@@ -37,13 +39,16 @@ export type CreatedAccount = {
     row: number;
     role: string;
     name: string;
-    signIn: string; // email or ID number
+    signIn: string; // email, ID number, learner number or cellphone number
     password: string | null; // null when the account already existed
     note?: string;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** Like s, with "none", "n/a" or "-" counted as empty. */
+const opt = (v: unknown) => (/^(n\/?a|none|nil|no|unknown|-+)$/i.test(s(v)) ? '' : s(v));
+const nameKey = (classId: string, first: string, last: string) => `${classId}|${first} ${last}`.toLowerCase().replace(/\s+/g, ' ');
 
 function normaliseRole(raw: string): string {
     const r = raw.trim().toUpperCase().replace(/[\s-]+/g, '_');
@@ -59,13 +64,11 @@ type Prepared =
               row: number;
               firstName: string;
               lastName: string;
-              idNumber: string;
+              idNumber: string | null; // null: give them a learner number
               grade: string;
               classId: string | null;
               className: string;
               parent: { firstName: string; lastName: string; email: string; phone: string } | null;
-              parentAction: 'none' | 'create' | 'link-existing' | 'link-in-file';
-              existingParentId: string | null;
           }[];
       }
     | {
@@ -128,19 +131,18 @@ async function prepare(
     const data = rows.map((r, i) => {
         const pFirst = s(r.parent_first_name);
         const pLast = s(r.parent_last_name);
-        const pEmail = s(r.parent_email).toLowerCase();
-        const anyParent = !!(pFirst || pLast || pEmail);
+        const pEmail = opt(r.parent_email).toLowerCase();
+        const pPhone = opt(r.parent_phone);
+        const anyParent = !!(pFirst || pLast || pEmail || pPhone);
         return {
             row: firstRowNumber + i,
             firstName: s(r.first_name),
             lastName: s(r.last_name),
-            idNumber: normalizeSaId(s(r.id_number)),
+            idNumber: null as string | null,
             grade: s(r.grade).replace(/^grade\s*/i, ''),
             className: s(r.class),
             classId: null as string | null,
-            parent: anyParent ? { firstName: pFirst, lastName: pLast, email: pEmail, phone: s(r.parent_phone) } : null,
-            parentAction: 'none' as 'none' | 'create' | 'link-existing' | 'link-in-file',
-            existingParentId: null as string | null,
+            parent: anyParent ? { firstName: pFirst, lastName: pLast, email: pEmail, phone: pPhone } : null,
         };
     });
 
@@ -148,13 +150,10 @@ async function prepare(
     data.forEach((d, i) => {
         if (!d.firstName) fail(i, 'First name is missing');
         if (!d.lastName) fail(i, 'Last name is missing');
-        const rawId = s(rows[i].id_number);
-        if (/e\+?\d+$/i.test(rawId) || /\.\d/.test(rawId)) {
-            fail(i, 'Excel changed this ID number (e.g. 9.3E+12). Format the ID column as Text, retype the IDs and save again.');
-        } else {
-            const idCheck = validateSaId(d.idNumber);
-            if (!idCheck.valid) fail(i, idCheck.error || 'SA ID number is not valid');
-        }
+        const id = parseLearnerId(opt(rows[i].id_number));
+        if (!id.ok) fail(i, id.error);
+        else if (id.id) d.idNumber = id.id;
+        else results[i].notes.push('No ID: gets a learner number to sign in with');
         if (d.idNumber && seenIds.has(d.idNumber)) fail(i, `Same ID number as row ${seenIds.get(d.idNumber)}`);
         else if (d.idNumber) seenIds.set(d.idNumber, d.row);
 
@@ -171,44 +170,70 @@ async function prepare(
             d.grade = klass.grade;
         }
 
+        // A parent we can't make an account for never holds the learner back; a mistake in the details does.
         if (d.parent) {
-            if (!d.parent.firstName || !d.parent.lastName) fail(i, "Parent's first and last name are both needed");
-            if (!EMAIL_RE.test(d.parent.email)) fail(i, 'Parent email is missing or not valid');
+            const p = d.parent;
+            if (!p.firstName && !p.lastName && !p.email) {
+                results[i].notes.push('Parent not added: the name is missing');
+                d.parent = null;
+            } else if (!p.firstName || !p.lastName) fail(i, "Parent's first and last name are both needed");
+            else if (!p.email && !p.phone) {
+                results[i].notes.push('Parent not added: no email or cellphone number');
+                d.parent = null;
+            } else if (p.email && !EMAIL_RE.test(p.email)) fail(i, 'Parent email is not valid');
+            else if (!p.email && !phoneLogin(p.phone)) fail(i, 'Parent cellphone number is not complete');
         }
     });
 
-    const ids = data.map((d) => d.idNumber).filter(Boolean);
+    const ids = data.map((d) => d.idNumber).filter((v): v is string => !!v);
     const existingIds = await prisma.user.findMany({ where: { idNumber: { in: ids } }, select: { idNumber: true } });
     const existingIdSet = new Set(existingIds.map((u) => u.idNumber));
     data.forEach((d, i) => {
-        if (existingIdSet.has(d.idNumber)) fail(i, 'A learner with this ID number already has an account');
+        if (d.idNumber && existingIdSet.has(d.idNumber)) fail(i, 'A learner with this ID number already has an account');
     });
 
-    const parentEmails = [...new Set(data.map((d) => d.parent?.email).filter((e): e is string => !!e))];
-    const existingParents = await prisma.user.findMany({
-        where: { email: { in: parentEmails, mode: 'insensitive' } },
-        select: { id: true, email: true, role: true, schoolId: true },
-    });
-    const parentByEmail = new Map(existingParents.map((p) => [(p.email ?? '').toLowerCase(), p]));
-    const firstUseInFile = new Map<string, number>();
+    // Without an ID, the name and class are all there is to stop the same child being added twice.
+    const classIds = [...new Set(data.map((d) => d.classId).filter((v): v is string => !!v))];
+    const classmates = classIds.length
+        ? await prisma.learnerProfile.findMany({
+              where: { classId: { in: classIds }, user: { isActive: true } },
+              select: { classId: true, user: { select: { firstName: true, lastName: true, idNumber: true } } },
+          })
+        : [];
+    const inClass = new Map<string, boolean>(); // true: at least one of them has no ID
+    for (const c of classmates) {
+        const k = nameKey(c.classId!, c.user.firstName, c.user.lastName);
+        inClass.set(k, !!inClass.get(k) || isLearnerNumber(c.user.idNumber));
+    }
+    const noIdInFile = new Map<string, number>();
     data.forEach((d, i) => {
-        if (!d.parent || !EMAIL_RE.test(d.parent.email)) return;
-        const existing = parentByEmail.get(d.parent.email);
-        if (existing) {
-            if (existing.role === 'PARENT' && existing.schoolId === schoolId) {
-                d.parentAction = 'link-existing';
-                d.existingParentId = existing.id;
-                results[i].notes.push('Parent already has an account: will be linked');
-            } else {
-                fail(i, 'Parent email belongs to another kind of account or another school');
-            }
-        } else if (firstUseInFile.has(d.parent.email)) {
-            d.parentAction = 'link-in-file';
-            results[i].notes.push(`Same parent as row ${firstUseInFile.get(d.parent.email)}: will be linked`);
+        if (!results[i].ok || !d.classId) return;
+        const k = nameKey(d.classId, d.firstName, d.lastName);
+        if (d.idNumber) {
+            if (inClass.get(k)) fail(i, 'This learner is already in the class without an ID. Add the ID with Edit under People & accounts');
+            return;
+        }
+        if (inClass.has(k)) fail(i, 'A learner with this name is already in this class. If this is someone else, use Add learner in the class');
+        else if (noIdInFile.has(k)) fail(i, `Same learner as row ${noIdInFile.get(k)}`);
+        else noIdInFile.set(k, d.row);
+    });
+
+    const candidates = await parentCandidates(schoolId, data.flatMap((d) => (d.parent ? [d.parent] : [])));
+    const rowOfNewParent = new Map<string, number>();
+    data.forEach((d, i) => {
+        if (!d.parent || !results[i].ok) return;
+        const m = matchParent(d.parent, candidates, schoolId);
+        if (m.kind === 'clash') fail(i, m.error);
+        else if (m.kind === 'existing') {
+            const row = rowOfNewParent.get(m.user.id);
+            if (row) results[i].notes.push(`Same parent as row ${row}: will be linked`);
+            else if (m.otherSchool) fail(i, 'This parent has an account at another school. Add this learner by hand, with Add learner in the class, to link them');
+            else results[i].notes.push(`Parent already has an account (${m.user.firstName} ${m.user.lastName}): will be linked`);
         } else {
-            d.parentAction = 'create';
-            firstUseInFile.set(d.parent.email, d.row);
-            results[i].notes.push('New parent account');
+            results[i].notes.push(m.email ? 'New parent account' : 'New parent account: signs in with their cellphone number');
+            const id = `row:${d.row}`;
+            rowOfNewParent.set(id, d.row);
+            candidates.push({ id, role: 'PARENT', schoolId, firstName: d.parent.firstName, lastName: d.parent.lastName, email: m.email, idNumber: m.idNumber, phoneNumber: m.phoneNumber });
         }
     });
 
@@ -282,7 +307,6 @@ export async function importRows(opts: {
     const cap = await checkLearnerCapacity(opts.schoolId);
     let room = Number.isFinite(cap.learnerLimit) ? Math.max(0, cap.learnerLimit - cap.learnerCount) : Infinity;
 
-    const parentIdByEmail = new Map<string, string>();
     for (let i = 0; i < prepared.rows.length; i++) {
         if (!results[i].ok) continue;
         const d = prepared.rows[i];
@@ -293,11 +317,12 @@ export async function importRows(opts: {
         }
         const password = generateFriendlyPassword();
         try {
+            const idNumber = d.idNumber ?? (await newLearnerNumber());
             const learner = await prisma.user.create({
                 data: {
                     firstName: d.firstName,
                     lastName: d.lastName,
-                    idNumber: d.idNumber,
+                    idNumber,
                     password: await bcrypt.hash(password, 10),
                     role: 'LEARNER',
                     schoolId: opts.schoolId,
@@ -308,25 +333,23 @@ export async function importRows(opts: {
                 select: { learnerProfile: { select: { id: true } } },
             });
             room--;
-            created.push({ row: d.row, role: 'LEARNER', name: `${d.firstName} ${d.lastName}`, signIn: d.idNumber, password });
+            created.push({ row: d.row, role: 'LEARNER', name: `${d.firstName} ${d.lastName}`, signIn: idNumber, password, ...(d.idNumber ? {} : { note: 'Learner number, because no ID was given' }) });
 
             if (d.parent && learner.learnerProfile) {
-                let parentId = d.existingParentId ?? parentIdByEmail.get(d.parent.email) ?? null;
-                if (!parentId) {
-                    const again = await prisma.user.findFirst({
-                        where: { email: { equals: d.parent.email, mode: 'insensitive' }, role: 'PARENT', schoolId: opts.schoolId },
-                        select: { id: true },
-                    });
-                    parentId = again?.id ?? null;
-                }
-                if (!parentId) {
+                // Looked up again here: an earlier row may just have created this parent.
+                const m = await findParent(opts.schoolId, d.parent);
+                const name = `${d.parent.firstName} ${d.parent.lastName}`;
+                let parentId: string;
+                if (m.kind === 'clash') throw new Error(m.error);
+                if (m.kind === 'new') {
                     const parentPassword = generateFriendlyPassword();
                     const parent = await prisma.user.create({
                         data: {
                             firstName: d.parent.firstName,
                             lastName: d.parent.lastName,
-                            email: d.parent.email,
-                            phoneNumber: d.parent.phone || null,
+                            email: m.email,
+                            idNumber: m.idNumber,
+                            phoneNumber: m.phoneNumber,
                             password: await bcrypt.hash(parentPassword, 10),
                             role: 'PARENT',
                             schoolId: opts.schoolId,
@@ -337,25 +360,18 @@ export async function importRows(opts: {
                         select: { id: true },
                     });
                     parentId = parent.id;
+                    created.push({ row: d.row, role: 'PARENT', name, signIn: (m.email ?? m.idNumber)!, password: parentPassword, note: `Parent of ${d.firstName} ${d.lastName}` });
+                } else {
+                    parentId = m.user.id;
                     created.push({
                         row: d.row,
                         role: 'PARENT',
-                        name: `${d.parent.firstName} ${d.parent.lastName}`,
-                        signIn: d.parent.email,
-                        password: parentPassword,
-                        note: `Parent of ${d.firstName} ${d.lastName}`,
-                    });
-                } else if (!parentIdByEmail.has(d.parent.email)) {
-                    created.push({
-                        row: d.row,
-                        role: 'PARENT',
-                        name: `${d.parent.firstName} ${d.parent.lastName}`,
-                        signIn: d.parent.email,
+                        name,
+                        signIn: m.user.email ?? m.user.idNumber ?? '',
                         password: null,
                         note: `Existing account, now linked to ${d.firstName} ${d.lastName}`,
                     });
                 }
-                parentIdByEmail.set(d.parent.email, parentId);
                 await linkParentToLearners(opts.schoolId, parentId, [learner.learnerProfile.id], 'add');
             }
         } catch (err) {

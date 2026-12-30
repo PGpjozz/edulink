@@ -11,8 +11,10 @@ export interface UserData {
     id: string;
     firstName: string;
     lastName: string;
-    email: string;
+    email: string | null;
+    /** Also what people without an email sign in with (lib/sign-in-id.ts). */
     idNumber?: string | null;
+    phoneNumber?: string | null;
     role: string;
     isActive: boolean;
     teacherProfileId?: string | null;
@@ -23,6 +25,8 @@ export interface UserData {
     childLearnerProfileIds?: string[];
     children?: string[];
     parents?: string[];
+    /** A parent whose account belongs to another school but who has a child here. */
+    otherSchool?: boolean;
 }
 
 export type ClassOption = { id: string; name: string; grade: string };

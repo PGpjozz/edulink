@@ -46,6 +46,7 @@ const EXAMPLE: Record<Kind, string[][]> = {
     learners: [
         ['Thandi', 'Mokoena', '(13-digit SA ID)', '8', '8A', 'Lerato', 'Mokoena', 'lerato.mokoena@example.com', '0821234567'],
         ['Sipho', 'Mokoena', '(13-digit SA ID)', '8', '8B', 'Lerato', 'Mokoena', 'lerato.mokoena@example.com', '0821234567'],
+        ['Tariro', 'Moyo', '(passport number, or empty)', '8', '8B', 'Rudo', 'Moyo', '', '0731234567'],
     ],
     staff: [
         ['Nomsa', 'Dlamini', 'nomsa.dlamini@example.com', 'TEACHER', '0831234567'],
@@ -240,13 +241,13 @@ export default function ImportPage() {
                         <Typography variant="body2" color="text.secondary" mb={1}>
                             Columns: <code>{COLUMNS[kind].join(', ')}</code>.{' '}
                             {kind === 'learners'
-                                ? 'Parent columns are optional. Brothers and sisters with the same parent email share one parent account. Classes must exist already (e.g. class 8A in grade 8).'
+                                ? 'Parent columns are optional. A parent without an email signs in with their cellphone number. Brothers and sisters with the same parent email, or the same parent name and cellphone, share one parent account. Classes must exist already (e.g. class 8A in grade 8).'
                                 : 'Role is TEACHER, HOD or SCHOOL_ADMIN (TEACHER if empty).'}
                         </Typography>
                         {kind === 'learners' && (
                             <Alert severity="info" sx={{ mb: 2 }}>
                                 Use the template: its ID number column is set to text, so Excel keeps all 13 digits and leading zeros.
-                                When pasting IDs from another file, use Paste Values.
+                                When pasting IDs from another file, use Paste Values. A passport number works too. Learners with no ID get a learner number to sign in with.
                             </Alert>
                         )}
                         <Button
@@ -308,7 +309,7 @@ export default function ImportPage() {
                                                 <TableCell>{r.row}</TableCell>
                                                 <TableCell>{d.first_name} {d.last_name}</TableCell>
                                                 <TableCell>
-                                                    {kind === 'learners' ? `${d.id_number} · ${d.class}` : `${d.email} · ${d.role || 'TEACHER'}`}
+                                                    {kind === 'learners' ? `${d.id_number || 'No ID'} · ${d.class}` : `${d.email} · ${d.role || 'TEACHER'}`}
                                                 </TableCell>
                                                 <TableCell>
                                                     {r.ok ? (
@@ -336,7 +337,7 @@ export default function ImportPage() {
                         </Alert>
                         <Alert severity="warning" sx={{ mb: 2 }}>
                             Download the sign-in details now. The passwords are shown only once. Everyone is asked to choose their own
-                            password when they first sign in. Learners sign in with their ID number.
+                            password when they first sign in. The Sign in with column shows what each person types to sign in.
                         </Alert>
                         <Box display="flex" gap={1} mb={2}>
                             <Button variant="contained" startIcon={<Download />} onClick={downloadCredentials}>

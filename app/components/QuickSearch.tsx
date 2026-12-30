@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { Class, Book, Person, Search, ArrowForward, ChildCare } from '@mui/icons-material';
 import { useAiDrafts } from '@/app/components/useAiDrafts';
+import { isStaffRole } from '@/lib/permissions';
 import { flatNav, getNavSections } from '@/app/components/nav-config';
 
 const OPEN_EVENT = 'quicksearch:open';
@@ -103,7 +104,7 @@ export default function QuickSearch() {
         };
     }, [q]);
 
-    const [aiDrafts] = useAiDrafts(Boolean(session?.user?.hasTeacherProfile));
+    const [aiDrafts] = useAiDrafts(isStaffRole(session?.user?.primaryRole ?? session?.user?.role ?? ''));
     const hasAi = typeof aiDrafts === 'number';
     const pages = useMemo(() => {
         if (!session) return [];
