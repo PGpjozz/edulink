@@ -16,7 +16,7 @@ async function findProviderUserId(): Promise<string | null> {
 async function runBilling(providerUserId: string, automated: boolean) {
     try {
         const results = await generateBillsForAllSchools(providerUserId);
-        const suspended = await processOverdueSuspensions(providerUserId);
+        const { warned, warningFailed, suspended } = await processOverdueSuspensions(providerUserId);
         return NextResponse.json({
             ok: true,
             automated,
@@ -24,9 +24,13 @@ async function runBilling(providerUserId: string, automated: boolean) {
                 created: results.filter((r) => r.status === 'created').length,
                 skipped: results.filter((r) => r.status === 'skipped').length,
                 errors: results.filter((r) => r.status === 'error').length,
+                warned: warned.length,
+                warningFailed: warningFailed.length,
                 suspended: suspended.length,
             },
             results,
+            warnedSchools: warned,
+            warningFailedSchools: warningFailed,
             suspendedSchools: suspended,
         });
     } catch (error) {
@@ -45,7 +49,7 @@ async function runAutomated() {
 
 /**
  * Scheduled billing run (Vercel Cron sends GET with `Authorization: Bearer $CRON_SECRET`).
- * Safe to run daily: bills are issued once per calendar month, and overdue schools are suspended.
+ * Safe to run daily: bills are issued once per calendar month, and overdue schools are warned, then suspended.
  */
 export async function GET(req: Request) {
     if (!isAuthorizedCronRequest(req)) {

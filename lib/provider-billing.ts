@@ -2,8 +2,8 @@ import { DEMO_SCHOOL_SUBDOMAIN } from '@/lib/demo';
 import { prisma } from '@/lib/prisma';
 import { calculateSchoolBill, type BillingTier } from '@/lib/provider-pricing';
 import { writeAuditLog } from '@/lib/api-auth';
-import { calendarBillingPeriod } from '@/lib/subscription';
-import { sendEmail, subscriptionInvoiceEmailHtml } from '@/lib/email';
+import { calendarBillingPeriod, overdueStep, suspensionDate } from '@/lib/subscription';
+import { sendEmail, subscriptionInvoiceEmailHtml, suspensionWarningEmailHtml } from '@/lib/email';
 import { BRAND } from '@/lib/branding';
 
 export async function getLearnerCount(schoolId: string): Promise<number> {
@@ -194,33 +194,79 @@ export async function generateBillsForAllSchools(providerUserId: string) {
     return results;
 }
 
-/** Suspend schools with invoices overdue 30+ days. */
+/**
+ * Warn schools whose invoices are nearly 30 days unpaid, and suspend those still
+ * unpaid after the notice period. If the warning email cannot be sent, the school
+ * is not suspended and the next daily run tries again.
+ */
 export async function processOverdueSuspensions(providerUserId: string) {
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 30);
-
+    const now = new Date();
     const overdue = await prisma.billing.findMany({
-        where: { status: 'PAST_DUE', createdAt: { lte: cutoff } },
-        include: { school: { select: { id: true, name: true, isActive: true } } },
+        where: { status: 'PAST_DUE', school: { isActive: true } },
+        include: {
+            school: { select: { id: true, name: true, contactEmail: true, owner: { select: { email: true, firstName: true } } } },
+        },
+        orderBy: { createdAt: 'asc' },
     });
 
+    const warned: string[] = [];
+    const warningFailed: string[] = [];
     const suspended: string[] = [];
+    const suspendedIds = new Set<string>();
 
     for (const bill of overdue) {
-        if (!bill.school.isActive) continue;
-        await suspendSchoolForOverdue(bill.schoolId);
-        await writeAuditLog({
-            schoolId: bill.schoolId,
-            userId: providerUserId,
-            action: 'SUSPEND_SCHOOL_OVERDUE',
-            entity: 'SCHOOL',
-            entityId: bill.schoolId,
-            details: { billingId: bill.id, schoolName: bill.school.name },
-        });
-        suspended.push(bill.school.name);
+        if (suspendedIds.has(bill.schoolId)) continue;
+        const step = overdueStep(bill, now);
+
+        if (step === 'warn') {
+            // The terms of use say notices go to the school's contact email.
+            const to = bill.school.contactEmail || bill.school.owner?.email;
+            const baseUrl = process.env.NEXTAUTH_URL ?? 'http://localhost:3000';
+            const suspendOn = suspensionDate(bill, now);
+            const result = to
+                ? await sendEmail({
+                    to,
+                    subject: `${BRAND.name}: ${bill.school.name} will be suspended if the invoice is not paid`,
+                    html: suspensionWarningEmailHtml({
+                        schoolName: bill.school.name,
+                        amount: bill.totalAmount,
+                        invoiceDate: bill.createdAt,
+                        suspendOn,
+                        payUrl: `${baseUrl}/dashboard/principal/subscription`,
+                    }),
+                })
+                : { sent: false, error: 'No contact email for school' };
+            if (!result.sent) {
+                console.error('Suspension warning not sent', bill.id, result.error);
+                warningFailed.push(bill.school.name);
+                continue;
+            }
+            await prisma.billing.update({ where: { id: bill.id }, data: { suspensionWarnedAt: now } });
+            await writeAuditLog({
+                schoolId: bill.schoolId,
+                userId: providerUserId,
+                action: 'SUSPENSION_WARNING_SENT',
+                entity: 'BILLING',
+                entityId: bill.id,
+                details: { to, suspendOn: suspendOn.toISOString() },
+            });
+            warned.push(bill.school.name);
+        } else if (step === 'suspend') {
+            await suspendSchoolForOverdue(bill.schoolId);
+            await writeAuditLog({
+                schoolId: bill.schoolId,
+                userId: providerUserId,
+                action: 'SUSPEND_SCHOOL_OVERDUE',
+                entity: 'SCHOOL',
+                entityId: bill.schoolId,
+                details: { billingId: bill.id, schoolName: bill.school.name },
+            });
+            suspendedIds.add(bill.schoolId);
+            suspended.push(bill.school.name);
+        }
     }
 
-    return suspended;
+    return { warned, warningFailed, suspended };
 }
 
 export function computeTenantHealth(input: {

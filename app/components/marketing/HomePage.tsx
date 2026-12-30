@@ -35,6 +35,7 @@ import { getTheme } from '@/app/theme/theme';
 import { BRAND } from '@/lib/branding';
 import BrandLogo from '@/app/components/BrandLogo';
 import { AI_TOOLS, AUDIENCES, COMMUNICATION, faq, FEATURE_GROUPS, navItems, SCREENS, STEPS, WHY, type Screen } from './content';
+import { TERMS_PUBLISHED } from '@/lib/legal';
 
 // The public site keeps its own palette: the signed-in school theme (and dark
 // mode) would put light text on these light backgrounds.
@@ -674,6 +675,7 @@ export default function HomePage({ pricePerLearner, proPricePerLearner }: { pric
                                     <Button key={item.href} href={item.href} color="inherit" size="small">{item.label}</Button>
                                 ))}
                                 <Button component={Link} href="/privacy" color="inherit" size="small">Privacy</Button>
+                                {TERMS_PUBLISHED && <Button component={Link} href="/terms" color="inherit" size="small">Terms</Button>}
                                 <Button component={Link} href="/auth/signin" color="inherit" size="small">Sign in</Button>
                             </Stack>
                         </Stack>
