@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuth, type AuthContext } from './api-auth';
+import { parseRand } from './finance-math';
 import { canManageFinance } from './permissions';
 
 /** Principal, owner and school admin (or anyone given the finance permission) manage fees. */
@@ -14,11 +15,11 @@ export async function requireFinance(): Promise<AuthContext | NextResponse> {
 
 export const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
-/** A rand amount from user input: above 0, at most R1 000 000, rounded to cents. */
+/** A rand amount from user input: above 0, at most R1 000 000. Typed amounts that could mean two things (1,250) are refused. */
 export function parseAmount(v: unknown): number | null {
-    const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
-    if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) return null;
-    return Math.round(n * 100) / 100;
+    if (typeof v === 'number') return Number.isFinite(v) && v > 0 && v <= 1_000_000 ? Math.round(v * 100) / 100 : null;
+    const r = parseRand(v);
+    return r.ok && r.cents > 0 && r.cents <= 100_000_000 ? r.cents / 100 : null;
 }
 
 /** "YYYY-MM-DD" to a date at midday SA time, so it never slips a day. */
